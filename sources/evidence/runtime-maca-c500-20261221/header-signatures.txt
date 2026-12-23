@@ -1,0 +1,712 @@
+SDK_VERSION_FILE /opt/maca-3.10.1/Version.txt line1: Version:3.10.1.11
+MXCC_VERSION mxcc version 1.0.0 (a4e493749b)
+
+## HEADER_HASHES sha256  bytes  lines  path
+aca8d821398ae179dac5eb38f22ef30af3cf71ebcfe4b3c586820a68b54b8516  998  35  /opt/maca/include/mcr/mc_runtime.h
+96c7d8c754398675639be056180f9a78c14235f77f2b33ab5f42f2d2038dc973  383847  8151  /opt/maca/include/mcr/mc_runtime_api.h
+fe20ece034bb687fde37a5e985dfcb2bb15115f053ec1c9b6ab008aeef873c2b  161983  3356  /opt/maca/include/mcr/mc_runtime_types.h
+d39b492c8f3ab489eee06d4ad3ffc05441ac96d222512bc5262f052b0a151371  5468  110  /opt/maca/include/mcr/maca.h
+846f738cd600d3d7da121f447a8ca0b7838aca41c00bb67b1c64431c44ba85d0  9860  273  /opt/maca/include/mcr/mc_common.h
+4a60108ad16b03a1c647ffd03b7f5d68b7cfed281f5277043efe9a72568ec6f2  27991  347  /opt/maca/include/mcr/mc_typedef.h
+448e1ded6f2e819c9129d4aa8ff6f0384b0d6eca13a17cd2647b415652d57332  5123  105  /opt/maca/include/mcr/mc_runtime_api_deprecated.h
+8db7eaaff6fee866e00ff7cce1bdb6a78d746c5d2f4cfc3d781081cc724f8e9a  86509392  -  /opt/maca/lib/libmcruntime.so
+
+## API_SIGNATURES mc_runtime_api.h (declaration line ranges)
+--- mcDeviceSynchronize mc_runtime_api.h#L570-L570
+  570 mcError_t mcDeviceSynchronize(void);
+--- mcGetDevice mc_runtime_api.h#L585-L585
+  585 mcError_t mcGetDevice(int *deviceId);
+--- mcGetDeviceCount mc_runtime_api.h#L596-L596
+  596 mcError_t mcGetDeviceCount(int *count);
+--- mcGetDeviceProperties mc_runtime_api.h#L618-L618
+  618 mcError_t mcGetDeviceProperties(mcDeviceProp_t *prop, int deviceId);
+--- mcDeviceGetAttribute mc_runtime_api.h#L337-L337
+  337 mcError_t mcDeviceGetAttribute(int *value, enum mcDeviceAttribute_t attr, int deviceId);
+--- mcSetDevice mc_runtime_api.h#L651-L651
+  651 mcError_t mcSetDevice(int deviceId);
+--- mcMalloc mc_runtime_api.h#L2579-L2579
+ 2579 mcError_t mcMalloc(void **ptr, size_t bytesize);
+--- mcFree mc_runtime_api.h#L2594-L2594
+ 2594 mcError_t mcFree(void *ptr);
+--- mcMallocHost mc_runtime_api.h#L2628-L2628
+ 2628 mcError_t mcMallocHost(void **ptr, size_t size, unsigned int flags __dparm(mcMallocHostDefault));
+--- mcFreeHost mc_runtime_api.h#L2643-L2643
+ 2643 mcError_t mcFreeHost(void *ptr);
+--- mcMemcpy mc_runtime_api.h#L2859-L2859
+ 2859 mcError_t mcMemcpy(void *dst, const void *src, size_t count, mcMemcpyKind kind);
+--- mcMemcpyAsync mc_runtime_api.h#L2891-L2892
+ 2891 mcError_t mcMemcpyAsync(void *dst, const void *src, size_t count, mcMemcpyKind kind,
+ 2892                         mcStream_t stream __dparm(0));
+--- mcMemset mc_runtime_api.h#L3494-L3494
+ 3494 mcError_t mcMemset(void *dst, int value, size_t sizeBytes);
+--- mcMemsetAsync mc_runtime_api.h#L3513-L3513
+ 3513 mcError_t mcMemsetAsync(void *dst, int value, size_t sizeBytes, mcStream_t stream);
+--- mcStreamCreate mc_runtime_api.h#L933-L933
+  933 mcError_t mcStreamCreate(mcStream_t *stream);
+--- mcStreamCreateWithFlags mc_runtime_api.h#L952-L952
+  952 mcError_t mcStreamCreateWithFlags(mcStream_t *pStream, unsigned int flags);
+--- mcStreamDestroy mc_runtime_api.h#L996-L996
+  996 mcError_t mcStreamDestroy(mcStream_t stream);
+--- mcStreamQuery mc_runtime_api.h#L1101-L1101
+ 1101 mcError_t mcStreamQuery(mcStream_t stream);
+--- mcStreamSynchronize mc_runtime_api.h#L1116-L1116
+ 1116 mcError_t mcStreamSynchronize(mcStream_t stream);
+--- mcStreamWaitEvent mc_runtime_api.h#L1138-L1138
+ 1138 mcError_t mcStreamWaitEvent(mcStream_t stream, mcEvent_t event, unsigned int flags __dparm(0));
+--- mcStreamAddCallback mc_runtime_api.h#L1180-L1181
+ 1180 mcError_t mcStreamAddCallback(mcStream_t stream, mcStreamCallback_t callback, void *userData,
+ 1181                               unsigned int flags);
+--- mcStreamBeginCapture mc_runtime_api.h#L1270-L1270
+ 1270 mcError_t mcStreamBeginCapture(mcStream_t stream, mcStreamCaptureMode mode);
+--- mcStreamEndCapture mc_runtime_api.h#L1291-L1291
+ 1291 mcError_t mcStreamEndCapture(mcStream_t stream, mcGraph_t *pGraph);
+--- mcLaunchKernel mc_runtime_api.h#L1468-L1469
+ 1468 mcError_t mcLaunchKernel(const void *function_address, dim3 numBlocks, dim3 dimBlocks, void **args,
+ 1469                          size_t sharedMemBytes __dparm(0), mcStream_t stream __dparm(0));
+--- mcModuleLaunchKernel mc_runtime_api.h#L1543-L1547
+ 1543 mcError_t mcModuleLaunchKernel(mcFunction_t f, unsigned int gridDimX, unsigned int gridDimY,
+ 1544                                unsigned int gridDimZ, unsigned int blockDimX,
+ 1545                                unsigned int blockDimY, unsigned int blockDimZ,
+ 1546                                unsigned int sharedMemBytes, mcStream_t hStream, void **kernelParams,
+ 1547                                void **extra);
+--- mcLaunchHostFunc mc_runtime_api.h#L1736-L1736
+ 1736 mcError_t mcLaunchHostFunc(mcStream_t stream, mcHostFn_t fn, void *userData);
+--- mcFuncGetAttributes mc_runtime_api.h#L1757-L1757
+ 1757 mcError_t mcFuncGetAttributes(struct mcFuncAttributes *attr, const void *func);
+--- mcEventCreate mc_runtime_api.h#L1876-L1876
+ 1876 mcError_t mcEventCreate(mcEvent_t *event);
+--- mcEventCreateWithFlags mc_runtime_api.h#L1899-L1899
+ 1899 mcError_t mcEventCreateWithFlags(mcEvent_t *event, unsigned int flags);
+--- mcEventCreate-cpp-overload mc_runtime_api.h#L8050-L8053
+ 8050 static inline mcError_t mcEventCreate(mcEvent_t *event, unsigned int flags)
+ 8051 {
+ 8052     return mcEventCreateWithFlags(event, flags);
+ 8053 }
+--- mcEventRecord mc_runtime_api.h#L1928-L1928
+ 1928 mcError_t mcEventRecord(mcEvent_t event, mcStream_t stream __dparm(nullptr));
+--- mcEventSynchronize mc_runtime_api.h#L1981-L1981
+ 1981 mcError_t mcEventSynchronize(mcEvent_t event);
+--- mcEventElapsedTime mc_runtime_api.h#L2013-L2013
+ 2013 mcError_t mcEventElapsedTime(float *ms, mcEvent_t start, mcEvent_t stop);
+--- mcEventQuery mc_runtime_api.h#L2066-L2066
+ 2066 mcError_t mcEventQuery(mcEvent_t event);
+--- mcEventDestroy mc_runtime_api.h#L2084-L2084
+ 2084 mcError_t mcEventDestroy(mcEvent_t event);
+--- mcGetLastError mc_runtime_api.h#L2296-L2296
+ 2296 mcError_t mcGetLastError(void);
+--- mcPeekAtLastError mc_runtime_api.h#L2308-L2308
+ 2308 mcError_t mcPeekAtLastError(void);
+--- mcGetErrorName mc_runtime_api.h#L2322-L2322
+ 2322 const char *mcGetErrorName(mcError_t mc_error);
+--- mcGetErrorString mc_runtime_api.h#L2336-L2336
+ 2336 const char *mcGetErrorString(mcError_t mc_error);
+--- mcModuleLoad mc_runtime_api.h#L4548-L4548
+ 4548 mcError_t mcModuleLoad(mcModule_t *module, const char *fname);
+--- mcModuleUnload mc_runtime_api.h#L4561-L4561
+ 4561 mcError_t mcModuleUnload(mcModule_t module);
+--- mcModuleGetFunction mc_runtime_api.h#L4575-L4575
+ 4575 mcError_t mcModuleGetFunction(mcFunction_t *function, mcModule_t module, const char *kname);
+--- mcGetFuncBySymbol mc_runtime_api.h#L4588-L4588
+ 4588 mcError_t mcGetFuncBySymbol(mcFunction_t *functionPtr, const void *symbolPtr);
+--- mcMallocAsync mc_runtime_api.h#L5683-L5683
+ 5683 mcError_t mcMallocAsync(void **devPtr, size_t size, mcStream_t hStream);
+--- mcFreeAsync mc_runtime_api.h#L5649-L5649
+ 5649 mcError_t mcFreeAsync(void *devPtr, mcStream_t hStream);
+--- mcMallocFromPoolAsync mc_runtime_api.h#L5712-L5712
+ 5712 mcError_t mcMallocFromPoolAsync(void **ptr, size_t size, mcMemPool_t memPool, mcStream_t stream);
+--- mcMemPoolCreate mc_runtime_api.h#L5811-L5811
+ 5811 mcError_t mcMemPoolCreate(mcMemPool_t *memPool, const struct mcMemPoolProps *poolProps);
+--- mcMemPoolDestroy mc_runtime_api.h#L5833-L5833
+ 5833 mcError_t mcMemPoolDestroy(mcMemPool_t memPool);
+--- mcMallocManaged mc_runtime_api.h#L3993-L3994
+ 3993 mcError_t mcMallocManaged(void **dev_ptr, size_t size,
+ 3994                           unsigned int flags __dparm(mcMemAttachGlobal));
+
+## DOC_EXCERPTS mc_runtime_api.h (minimal verbatim lines)
+--- device-sync mc_runtime_api.h#L564-L566
+  564  * Blocks until the device has completed all preceding requested tasks. ::mcDeviceSynchronize()
+  565  * returns an error if one of the preceding tasks has failed. If the ::mcDeviceScheduleBlockingSync
+  566  * flag was set for this device, the host thread will block until the device has finished its work.
+--- getdevice-tls mc_runtime_api.h#L579-L581
+  579  * Maintains an default device for each thread using thread-local-storage.
+  580  * This device is used implicitly for MC runtime APIs called by this thread.
+  581  * mcGetDevice returns in * @p device the default device for the calling host thread.
+--- getdevicecount mc_runtime_api.h#L594-L594
+  594  * Returns in @p *count the number of devices that have ability to run compute commands.
+--- getdeviceproperties mc_runtime_api.h#L615-L616
+  615  * Returns in @p *prop the properties of device @p dev. Populates mcGetDeviceProperties with
+  616  * information for the specified device.
+--- device-getattribute mc_runtime_api.h#L147-L148
+  147  * Returns in *value the integer value of the attribute attr on device device. The supported
+  148  * attributes are specified in mcDeviceAttribute_t:
+--- setdevice-valid-range-and-default mc_runtime_api.h#L620-L637
+  620 /**
+  621  * @brief Set default device to be used for subsequent mc API calls from this thread.
+  622  *
+  623  * @param[in] deviceId Valid device in range 0...mcGetDeviceCount().
+  624  *
+  625  * @return #mcSuccess, #mcErrorInvalidDevice, #mcErrorDeviceAlreadyInUse
+  626  *
+  627  * Sets @p device as the default device for the calling host thread.  Valid device id's are 0...
+  628  * (mcGetDeviceCount()-1).
+  629  *
+  630  * Many MC APIs implicitly use the "default device" :
+  631  *
+  632  * - Any device memory subsequently allocated from this host thread (using MCMalloc) will be
+  633  * allocated on device.
+  634  * - Any streams or events created from this host thread will be associated with device.
+  635  * - Any kernels launched from this host thread will be executed on device
+  636  * (unless a specific stream is specified, in which case the device associated with that stream will
+  637  * be used).
+--- malloc-free mc_runtime_api.h#L2571-L2592
+ 2571  * @return #mcSuccess, #mcErrorMemoryAllocation (bad context, not enough memory),
+ 2572  * #mcErrorInvalidValue (null *ptr)
+ 2573  *
+ 2574  * Allocate \p bytesize bytes of linear memory on the device and returns in
+ 2575  * \p *ptr a pointer to the allocated memory. The allocated memory is
+ 2576  * suitably aligned for any kind of variable. If there is not enough memory,
+ 2577  * mcMalloc() returns mcErrorMemoryAllocation in case of failure.
+ 2578  */
+ 2579 mcError_t mcMalloc(void **ptr, size_t bytesize);
+ 2580 
+ 2581 /**
+ 2582  * @brief Frees memory on the device or host.
+ 2583  *
+ 2584  * @param[in] ptr Pointer to memory to be freed
+ 2585  *
+ 2586  * @return#mcSuccess, #mcErrorInvalidValue (pointer is invalid)
+ 2587  *
+ 2588  * Frees the memory space pointed to by \p ptr, which must have been
+ 2589  * returned by a previous call to mcMalloc(), mcMallocPitch(), mcMallocHost()
+ 2590  * and so on. Otherwise, or if mcFree(\p ptr) has already been called before,
+ 2591  * an error is returned. If \p ptr is 0, no operation is performed.
+ 2592  * mcFree() returns mcErrorInvalidValue in case of failure.
+--- mallochost mc_runtime_api.h#L2605-L2614
+ 2605  * Allocates \p size bytes of host memory that is page-locked and accessible
+ 2606  * to the device. The driver tracks the virtual memory ranges allocated with
+ 2607  * this function and automatically accelerates calls to functions such as
+ 2608  * mcMemcpy*(). Since the memory can be accessed directly by the device,
+ 2609  * it can be read or written with much higher bandwidth than pageable memory
+ 2610  * obtained with functions such as malloc(). Allocating excessive amounts of
+ 2611  * memory with mcMallocHost() may degrade system performance, since it
+ 2612  * reduces the amount of memory available to the system for paging. As a
+ 2613  * result, this function is best used sparingly to allocate staging areas for
+ 2614  * data exchange between host and device.
+--- memcpy mc_runtime_api.h#L2850-L2856
+ 2850  * Copies \p count bytes from the memory area pointed to by \p src to the
+ 2851  * memory area pointed to by \p dst, where \p kind specifies the direction
+ 2852  * of the copy, and must be one of mcMemcpyHostToHost, mcMemcpyHostToDevice,
+ 2853  * mcMemcpyDeviceToHost,mcMemcpyDeviceToDevice, or mcMemcpyDefault.
+ 2854  * Passing mcMemcpyDefault is recommended, in which case the type of transfer is
+ 2855  * inferred from the pointer values. However, mcMemcpyDefault is only
+ 2856  * allowed on systems that support unified virtual addressing.
+--- memcpyasync mc_runtime_api.h#L2879-L2889
+ 2879  * mcMemcpyAsync() is asynchronous with respect to the host, so the call
+ 2880  * may return before the copy is complete. The copy can optionally be
+ 2881  * associated to a stream by passing a non-zero \p stream argument. If \p kind
+ 2882  * is mcMemcpyHostToDevice or mcMemcpyDeviceToHost and the \p stream is
+ 2883  * non-zero, the copy may overlap with operations in other streams.
+ 2884  * mcMemcpyAsync() does not support overlap between mcMemcpyHostToDevice
+ 2885  * and mcMemcpyDeviceToHost copies.
+ 2886  *
+ 2887  * If host or dest are not pinned, the memory copy will be performed synchronously.
+ 2888  * For best performance, use mcMallocHost to allocate host memory that is
+ 2889  * transferred asynchronously.
+--- memsetasync mc_runtime_api.h#L3506-L3511
+ 3506  * Fills the first \p sizeBytes bytes of the device memory area pointed to by \p dst
+ 3507  * with the constant byte value \p value.
+ 3508  * mcMemsetAsync() is asynchronous with respect to the host, so the call may return before the
+ 3509  * memset is complete. The operation can optionally be associated to a stream by passing a non-zero
+ 3510  * stream argument. If stream is non-zero, the operation may overlap with operations in other
+ 3511  * streams.
+--- streamcreate mc_runtime_api.h#L923-L926
+  923  * Create a new asynchronous stream.  @p stream returns an opaque handle that can be used to
+  924  * reference the newly created stream in subsequent mcStream* commands.  The stream is allocated on
+  925  * the heap and will remain allocated even if the handle goes out-of-scope.  To release the memory
+  926  * used by the stream, applicaiton must call mcStreamDestroy.
+--- streamcreateflags mc_runtime_api.h#L944-L947
+  944  * - ::mcStreamDefault: Default stream creation flag.
+  945  * - ::mcStreamNonBlocking:Specifies that work running in the created stream may run concurrently
+  946  * with work in stream 0 (the NULL stream), and that the created stream should perform no implicit
+  947  * synchronization with stream 0.
+--- streamdestroy mc_runtime_api.h#L989-L991
+  989  * In case the device is still doing work in the stream stream when mcStreamDestroy() is called,
+  990  * the function will return immediately and the resources associated with stream will be released
+  991  * automatically once the device has completed all work in stream.
+--- streamquery mc_runtime_api.h#L1094-L1096
+ 1094  * Returns mcSuccess if all operations in stream have completed, or mcErrorNotReady if not.
+ 1095  * For the purposes of Unified Memory, a return value of mcSuccess is equivalent to having called
+ 1096  * mcStreamSynchronize().
+--- streamsync mc_runtime_api.h#L1109-L1111
+ 1109  * Blocks until stream has completed all operations. If the mcDeviceScheduleBlockingSync flag was
+ 1110  * set for this device, the host thread will block until the stream is finished with all of its
+ 1111  * tasks.
+--- streamwaitevent mc_runtime_api.h#L1126-L1133
+ 1126  * Makes all future work submitted to stream wait for all work captured in event. See
+ 1127  * mcEventRecord() for details on what is captured by an event. The synchronization will be
+ 1128  * performed efficiently on the device when applicable. event may be from a different device
+ 1129  * thanstream.
+ 1130  * The supported ::flags values are:
+ 1131  * - ::mcEventWaitDefault: Default event creation flag.
+ 1132  * - ::mcEventWaitExternal:Event is captured in the graph as an external event node when performing
+ 1133  * stream capture.
+--- streamaddcallback mc_runtime_api.h#L1140-L1158
+ 1140 /**
+ 1141  * @brief Add a callback to a compute stream.
+ 1142  *
+ 1143  * @param[in] stream  Stream to add callback to
+ 1144  * @param[in] callback The function to call once preceding stream operations are complete
+ 1145  * @param[in] userData User specified data to be passed to the callback function
+ 1146  * @param[in] flags Reserved for future use, must be 0
+ 1147  * @return #mcSuccess #mcErrorInvalidValue #mcErrorInvalidResourceHandle #mcErrorNotSupported
+ 1148  *
+ 1149  * Adds a callback to be called on the host after all currently enqueued items in the stream have
+ 1150  * completed. For each mcStreamAddCallback call, a callback will be executed exactly once. The
+ 1151  * callback will block later work in the stream until it is finished.
+ 1152  *
+ 1153  * The callback may be passed mcSuccess or an error code. In the event of a device error, all
+ 1154  * subsequently executed callbacks will receive an appropriate mcError_t.
+ 1155  *
+ 1156  * Callbacks must not make any mc API calls. Attempting to use mc APIs may result in
+ 1157  * mcErrorNotPermitted. Callbacks must not perform any synchronization that may depend on
+ 1158  * outstanding device work or other callbacks that are not mandated to run earlier. Callbacks
+--- streamcapture mc_runtime_api.h#L1251-L1260
+ 1251  * Begin graph capture on \p stream. When a stream is in capture mode, all operations
+ 1252  * pushed into the stream will not be executed, but will instead be captured into
+ 1253  * a graph, which will be returned via ::mcStreamEndCapture. Capture may not be initiated
+ 1254  * if \p stream is ::mcStreamLegacy. Capture must be ended on the same stream in which
+ 1255  * it was initiated, and it may only be initiated if the stream is not already in capture
+ 1256  * mode. The capture mode may be queried via ::mcStreamIsCapturing. A unique id
+ 1257  * representing the capture sequence may be queried via ::mcStreamGetCaptureInfo.
+ 1258  *
+ 1259  * If \p mode is not ::mcStreamCaptureModeRelaxed, ::mcStreamEndCapture must be
+ 1260  * called on this stream from the same thread.
+--- launchkernel mc_runtime_api.h#L1456-L1463
+ 1456  * @param [in] function_address - kernel stub function pointer.
+ 1457  * @param [in] numBlocks - number of blocks
+ 1458  * @param [in] dimBlocks - dimension of a block
+ 1459  * @param [in] args - kernel arguments
+ 1460  * @param [in] sharedMemBytes - Amount of dynamic shared memory to allocate for this kernel. The
+ 1461  * MACA-Clang compiler provides support for extern shared declarations.
+ 1462  * @param [in] stream - Stream where the kernel should be dispatched.  May be 0, in which case th
+ 1463  *  default stream is used with associated synchronization rules.
+--- modulelaunchkernel-params mc_runtime_api.h#L1523-L1536
+ 1523  * @param [in] f         Kernel to launch.
+ 1524  * @param [in] gridDimX  X grid dimension specified as multiple of blockDimX.
+ 1525  * @param [in] gridDimY  Y grid dimension specified as multiple of blockDimY.
+ 1526  * @param [in] gridDimZ  Z grid dimension specified as multiple of blockDimZ.
+ 1527  * @param [in] blockDimX X block dimensions specified in work-items
+ 1528  * @param [in] blockDimY Y grid dimension specified in work-items
+ 1529  * @param [in] blockDimZ Z grid dimension specified in work-items
+ 1530  * @param [in] sharedMemBytes Amount of dynamic shared memory to allocate for this kernel. The
+ 1531  * mc-Clang compiler provides support for extern shared declarations.
+ 1532  * @param [in] hStream    Stream where the kernel should be dispatched.  May be 0, in which case
+ 1533  * th default stream is used with associated synchronization rules.
+ 1534  * @param [in] kernelParams
+ 1535  * @param [in] extra     Pointer to kernel arguments.   These are passed directly to the kernel
+ 1536  * and must be in the memory layout and alignment expected by the kernel.
+--- modulelaunchkernel-warning mc_runtime_api.h#L1538-L1541
+ 1538  * @return mcSuccess, mcInvalidDevice, mcErrorInitializationError, mcErrorInvalidValue
+ 1539  *
+ 1540  * @warning kernellParams argument is not yet implemented in mc. Please use extra instead.
+ 1541  * Please refer to mc_porting_driver_api.md for sample usage.
+--- launchhostfunc mc_runtime_api.h#L1704-L1716
+ 1704  * @param [in] stream          Stream where the host function should be dispatched
+ 1705  * @param [in] fn              The function to call once preceding stream operations are complete
+ 1706  * @param [in] userData        User-specified data to be passed the function
+ 1707  *
+ 1708  * @return mcSuccess, mcErrorInvalidResourceHandle, mcErrorInvalidValue, mcErrorNotSupported
+ 1709  *
+ 1710  * Enqueues a host function to run in a stream. The function will be called after currently enqueued
+ 1711  * work and will block work added after it.
+ 1712  * The host function must not make any MACA runtime API calls. Attempting to use a MACA API may
+ 1713  * result in mcErrorNotPermitted, but this is not required. The host function must not perform any
+ 1714  * synchronization that may depend on outstanding MACA work not mandated to run earlier. Host
+ 1715  * functions without a mandated order (such as in independent streams) execute in undefined order
+ 1716  * and may be serialized.
+--- launchhostfunc-contrast mc_runtime_api.h#L1733-L1734
+ 1733  * @note in constrast to mcStreamAddCallback, the function will not be called in the event of
+ 1734  * an error in the mcruntine context.
+--- funcgetattributes mc_runtime_api.h#L1746-L1755
+ 1746  * This function obtains the attributes of a function specified via func. func is a device
+ 1747  * function symbol and must be declared as a __global__ function. The fetched attributes are placed
+ 1748  * in attr. If the specified function does not exist, then mcErrorInvalidDeviceFunction is
+ 1749  * returned. For templated functions, pass the function symbol as follows:
+ 1750  * func_name<template_arg_0,...,template_arg_N>
+ 1751  *
+ 1752  * @note that some function attributes such as maxThreadsPerBlock may vary based on the device that
+ 1753  * is currently being used. The maxThreadsPerBlock is based on the user-set launch_bounds; if not
+ 1754  * set, it returns 512 by default to optimize the performance of the current device. However, it
+ 1755  * should be noted that the maximum supported value by the hardware is 1024.
+--- eventcreateflags mc_runtime_api.h#L1885-L1892
+ 1885  * #mcEventDefault : Default flag.  The event will use active synchronization and will support
+ 1886  timing.  Blocking synchronization provides lowest possible latency at the expense of dedicating a
+ 1887  CPU to poll on the event.
+ 1888  * #mcEventBlockingSync : The event will use blocking synchronization : if mcEventSynchronize is
+ 1889  called on this event, the thread will block until the event completes.  This can increase latency
+ 1890  for the synchroniation but can result in lower power and more resources for other CPU threads.
+ 1891  * #mcEventDisableTiming : Disable recording of timing information. Events created with this flag
+ 1892  would not record profiling data and provide best performance if used for synchronization.
+--- eventrecord mc_runtime_api.h#L1909-L1922
+ 1909  * mcEventQuery() or mcEventSynchronize() must be used to determine when the event
+ 1910  * transitions from "recording" (after mcEventRecord() is called) to "recorded"
+ 1911  * (when timestamps are set, if requested).
+ 1912  *
+ 1913  * Events which are recorded in a non-NULL stream will transition to
+ 1914  * from recording to "recorded" state when they reach the head of
+ 1915  * the specified stream, after all previous
+ 1916  * commands in that stream have completed executing.
+ 1917  *
+ 1918  * If mcEventRecord() has been previously called on this event, then this call will overwrite any
+ 1919  * existing state in event.
+ 1920  *
+ 1921  * If this function is called on an event that is currently being recorded, results are undefined
+ 1922  * - either outstanding recording may save state into the event, and the order is not guaranteed.
+--- eventsync mc_runtime_api.h#L1968-L1971
+ 1968  *  This function will block until the event is ready, waiting for all previous work in the stream
+ 1969  * specified when event was recorded with mcEventRecord().
+ 1970  *
+ 1971  *  If mcEventRecord() has not been called on @p event, this function returns immediately.
+--- eventelapsed mc_runtime_api.h#L1992-L2006
+ 1992  * Computes the elapsed time between two events. Time is computed in ms, with
+ 1993  * a resolution of approximately 1 us.
+ 1994  *
+ 1995  * Events which are recorded in a NULL stream will block until all commands
+ 1996  * on all other streams complete execution, and then record the timestamp.
+ 1997  *
+ 1998  * Events which are recorded in a non-NULL stream will record their timestamp
+ 1999  * when they reach the head of the specified stream, after all previous
+ 2000  * commands in that stream have completed executing.  Thus the time that
+ 2001  * the event recorded may be significantly after the host calls mcEventRecord().
+ 2002  *
+ 2003  * If mcEventRecord() has not been called on either event, then #mcErrorInvalidHandle is
+ 2004  * returned. If mcEventRecord() has been called on both events, but the timestamp has not yet been
+ 2005  * recorded on one or both events (that is, mcEventQuery() would return #mcErrorNotReady on at
+ 2006  * least one of the events), then #mcErrorNotReady is returned.
+--- eventquery mc_runtime_api.h#L2057-L2060
+ 2057  * Query the status of the specified event.  This function will return #mcErrorNotReady if all
+ 2058  * commands in the appropriate stream (specified to mcEventRecord()) have completed.  If that work
+ 2059  * has not completed, or if mcEventRecord() was not called on the event, then #mcSuccess is
+ 2060  * returned.
+--- eventdestroy mc_runtime_api.h#L2074-L2076
+ 2074  *  Releases memory associated with the event.  If the event is recording but has not completed
+ 2075  * recording when mcEventDestroy() is called, the function will return immediately and the
+ 2076  * completion_future resources will be released later, when the mcDevice is synchronized.
+--- getlasterror mc_runtime_api.h#L2291-L2292
+ 2291  * Returns the last error that has been returned by any of the runtime calls in the same
+ 2292  * host thread, and then resets the saved error to #mcSuccess.
+--- peekatlasterror mc_runtime_api.h#L2303-L2304
+ 2303  * Returns the last error that has been produced by any of the runtime calls in the same host
+ 2304  * thread. Note that this call does not reset the error to mcSuccess like mcGetLastError().
+--- geterrorname mc_runtime_api.h#L2317-L2318
+ 2317  * Returns a string containing the name of an error code in the enum. If the error code is not
+ 2318  * recognized, "unrecoginzed error code" is returned
+--- geterrorstring mc_runtime_api.h#L2331-L2332
+ 2331  * Returns the descrition string of an error code in the enum. If the error code is not
+ 2332  * recognized, "unrecoginzed error code" is returned
+--- moduleload mc_runtime_api.h#L4542-L4546
+ 4542  * Takes a filename fname and loads the corresponding module module into the current context. The
+ 4543  * MC driver API does not attempt to lazily allocate the resources needed by a module; if the
+ 4544  * memory for functions and data (constant and global) needed by the module cannot be allocated,
+ 4545  * mcModuleLoad() fails. The file should be a out file as output by mxcc, or a mcfb file as
+ 4546  * output by mxcc.
+--- modulegetfunction mc_runtime_api.h#L4572-L4573
+ 4572  * Returns in *function the handle of the function of name name located in module. If no
+ 4573  * function of that name exists, mcModuleGetFunction() returns mcErrorNotFound.
+--- mallocasync mc_runtime_api.h#L5652-L5668
+ 5652  * @brief Allocates memory with stream ordered semantics.
+ 5653  * @param[in] devPtr Returned device pointer
+ 5654  * @param[in] size Number of bytes to allocate
+ 5655  * @param[in] hStream The stream establishing the stream ordering contract and the memory pool to
+ 5656  * allocate from
+ 5657  *
+ 5658  * @return #mcSuccess, #mcErrorInvalidValue, #mcErrorNotSupported
+ 5659  *
+ 5660  * Inserts an allocation operation into \p hStream. A pointer to the allocated memory is returned
+ 5661  * immediately in \p *devPtr. The allocation must not be accessed until the the allocation operation
+ 5662  * completes. The allocation comes from the memory pool associated with the stream's device.
+ 5663  *
+ 5664  * @note
+ 5665  * * The default memory pool of a device contains device memory from that device.
+ 5666  * * Basic stream ordering allows future work submitted into the same stream to use the allocation.
+ 5667  * Stream query, stream synchronize, and MACA events can be used to guarantee that the allocation
+ 5668  * operation completes before work submitted in a separate stream runs.
+--- freeasync mc_runtime_api.h#L5628-L5641
+ 5628  * @brief Frees memory with stream ordered semantics.
+ 5629  * @param[in] devPtr device pointer
+ 5630  * @param[in] hStream The stream establishing the stream ordering promise
+ 5631  *
+ 5632  * @return #mcSuccess, #mcErrorInvalidValue, #mcErrorNotSupported
+ 5633  *
+ 5634  * Inserts a free operation into \p hStream. The allocation must not be accessed after stream
+ 5635  * execution reaches the free. After this API returns, accessing the memory from any subsequent work
+ 5636  * launched on the GPU or querying its pointer attributes results in undefined behavior.
+ 5637  *
+ 5638  * @note
+ 5639  * * During stream capture, this function results in the creation of a free node and must therefore
+ 5640  * be passed the address of a graph allocation.
+ 5641  * * Note that this function may also return error codes from previous, asynchronous launches.
+--- mallocus-pool-async mc_runtime_api.h#L5694-L5700
+ 5694  * Inserts an allocation operation into \p stream. A pointer to the allocated memory is returned
+ 5695  * immediately in \p *ptr. The allocation must not be accessed until the the allocation operation
+ 5696  * completes. The allocation comes from the specified memory pool.
+ 5697  *
+ 5698  * Basic stream ordering allows future work submitted into the same stream to use the allocation.
+ 5699  * Stream query, stream synchronize, and MACA events can be used to guarantee that the allocation
+ 5700  * operation completes before work submitted in a separate stream runs.
+--- mempool-create mc_runtime_api.h#L5800-L5806
+ 5800  * Creates a MACA memory pool and returns the handle in \p memPool.  The \p poolProps determines
+ 5801  * the properties of the pool such as the backing device and IPC capabilities.
+ 5802  *
+ 5803  * By default, the pool's memory will be accessible from the device it is allocated on.
+ 5804  *
+ 5805  * @note
+ 5806  * * Specifying mcMemHandleTypeNone creates a memory pool that will not support IPC.
+--- mallocused mc_runtime_api.h#L3912-L3920
+ 3912  * Allocates \p size bytes of managed memory on the device and returns in
+ 3913  * \p *devPtr a pointer to the allocated memory. If the device doesn't support
+ 3914  * allocating managed memory, ::mcErrorNotSupported is returned. Support
+ 3915  * for managed memory can be queried using the device attribute
+ 3916  * ::mcDevAttrManagedMemory. The allocated memory is suitably
+ 3917  * aligned for any kind of variable. The memory is not cleared. If \p size
+ 3918  * is 0, ::mcMallocManaged returns ::mcErrorInvalidValue. The pointer
+ 3919  * is valid on the CPU and on all GPUs in the system that support managed memory.
+ 3920  * All accesses to this pointer must obey the Unified Memory programming model.
+
+## TYPES_AND_FLAGS mc_runtime_types.h
+--- mcError_t mc_runtime_types.h#L178-L185
+  178 typedef enum _mcError_t {
+  179     mcSuccess                             = 0,
+  180     mcErrorInvalidValue                   = 1,
+  181     mcErrorMemoryAllocation               = 2,
+  182     mcErrorInitializationError            = 3,
+  183     mcErrorDeinitialized                  = 4,
+  184     mcErrorProfilerDisabled               = 5,
+  185     mcErrorProfilerNotInitialized         = 6,
+--- mcError_t-values mc_runtime_types.h#L256-L280
+  256     mcErrorInvalidResourceHandle          = 400,
+  257     mcErrorIllegalState                   = 401,
+  258     mcErrorSymbolNotFound                 = 500,
+  259     mcErrorNotReady                       = 600,
+  260     mcErrorIllegalAddress                 = 700,
+  261     mcErrorLaunchOutOfResources           = 701,
+  262     mcErrorLaunchTimeout                  = 702,
+  263     mcErrorLaunchIncompatibleTexturing    = 703,
+  264     mcErrorPeerAccessAlreadyEnabled       = 704,
+  265     mcErrorPeerAccessNotEnabled           = 705,
+  266     mcErrorSetOnActiveProcess             = 708,
+  267     mcErrorContextIsDestroyed             = 709,
+  268     mcErrorAssert                         = 710,
+  269     mcErrorTooManyPeers                   = 711,
+  270     mcErrorHostMemoryAlreadyRegistered    = 712,
+  271     mcErrorHostMemoryNotRegistered        = 713,
+  272     mcErrorHardwareStackError             = 714,
+  273     mcErrorIllegalInstruction             = 715,
+  274     mcErrorMisalignedAddress              = 716,
+  275     mcErrorInvalidAddressSpace            = 717,
+  276     mcErrorInvalidPc                      = 718,
+  277     mcErrorLaunchFailure                  = 719,
+  278     mcErrorCooperativeLaunchTooLarge      = 720,
+  279     mcErrorNotPermitted                   = 800,
+  280     mcErrorNotSupported                   = 801,
+--- event_flags mc_runtime_types.h#L26-L32
+   26 //! Flags that can be used with mcEventCreateWithFlags:
+   27 #define mcEventDefault 0x0 ///< Default flags
+   28 #define mcEventBlockingSync                                                                        \
+   29     0x1 ///< Waiting will yield CPU.  Power-friendly and usage-friendly but may increase latency.
+   30 #define mcEventDisableTiming                                                                       \
+   31     0x2 ///< Disable event's capability to record timing information.  May improve performance.
+   32 #define mcEventInterprocess 0x4 ///< Event can support IPC.
+--- event_wait_flags mc_runtime_types.h#L54-L56
+   54 // Flags to be used with mcStreamWaitEvent
+   55 #define mcEventWaitDefault  0x00
+   56 #define mcEventWaitExternal 0x01
+--- mcMallocHost-flags mc_runtime_types.h#L98-L114
+   98 //! Flags that can be used with mcMallocHost
+   99 #define mcMallocHostDefault  0x0
+  100 #define mcMallocHostPortable 0x1 ///< Memory is considered allocated by all contexts.
+  101 #define mcMallocHostMapped                                                                         \
+  102     0x2 ///< Map the allocation into the address space for the current device.  The device pointer
+  103         ///< can be obtained with #mcHostGetDevicePointer.
+  104 #define mcMallocHostWriteCombined 0x4 ///< Currently not supported in McRuntime.
+  105 #define mcMallocHostFromUserPtr   0x8 /// The memory allocation is from userprt domain
+  106 #define mcMallocHostNumaUser                                                                       \
+  107     0x20000000 ///< Host memory allocation will follow numa policy set by user
+  108                ///< Currently not supported in McRuntime.
+  109 #define mcMallocHostCoherent                                                                       \
+  110     0x40000000 ///< Allocate coherent memory. Overrides MC_COHERENT_HOST_ALLOC for specific
+  111                ///< allocation. Currently not supported in McRuntime.
+  112 #define mcMallocHostNonCoherent                                                                    \
+  113     0x80000000 ///< Allocate non-coherent memory. Overrides MC_COHERENT_HOST_ALLOC for specific
+  114                ///< allocation. Currently not supported in McRuntime.
+--- memattach-flags mc_runtime_types.h#L142-L152
+  142 #define mcMemAttachGlobal 0x01 ///< Memory can be accessed by any stream on any device
+  143 #define mcMemAttachHost   0x02 ///< Memory cannot be accessed by any stream on any device
+  144 #define mcMemAttachSingle                                                                          \
+  145     0x04 ///< Memory can only be accessed by a single stream on the associated device
+  146 #define mcMemAttachUncache   0x05
+  147 #define mcMemWriteCoherence   0x06 ///< Memory can keep coherence with inst wb_l2 on multigpu
+  148 #define mcMemMapPcieUncache   0x07 ///< Uncached memory is Mapped to pcie if metalink available
+  149 #define mcMemMapPcieCached    0x08 ///< Cached memory is Mapped to pcie if metalink available
+  150 #define mcMemFixedUncache   0x09 ///< Uncached memory in fixed memory region
+  151 #define mcMemFixedCached    0x0a ///< Cached memory in fixed memory region
+  152 #define mcMemMxme 0xfb ///< mxme memory region
+--- stream_flags mc_runtime_types.h#L155-L158
+  155 //! Flags that can be used with mcStreamCreateWithFlags
+  156 #define mcStreamDefault                                                                            \
+  157     0x00 ///< Default stream creation flags. These are used with mcStreamCreate().
+  158 #define mcStreamNonBlocking 0x01 ///< Stream does not implicitly synchronize with null stream
+--- launch_param_macros mc_runtime_types.h#L119-L121
+  119 #define MC_LAUNCH_PARAM_END            ((void *)0x00)
+  120 #define MC_LAUNCH_PARAM_BUFFER_POINTER ((void *)0x01)
+  121 #define MC_LAUNCH_PARAM_BUFFER_SIZE    ((void *)0x02)
+--- mcMemcpyKind mc_runtime_types.h#L951-L958
+  951 typedef enum _mcMemcpyKind {
+  952     mcMemcpyHostToHost     = 0, ///< Host-to-Host Copy
+  953     mcMemcpyHostToDevice   = 1, ///< Host-to-Device Copy
+  954     mcMemcpyDeviceToHost   = 2, ///< Device-to-Host Copy
+  955     mcMemcpyDeviceToDevice = 3, ///< Device-to-Device Copy
+  956     mcMemcpyDefault =
+  957         4 ///< Runtime will automatically determine copy-kind based on virtual addresses.
+  958 } mcMemcpyKind;
+--- mcDeviceProp_t-head mc_runtime_types.h#L1083-L1116
+ 1083 typedef struct _mcDeviceProp_t {
+ 1084     char name[256]; /* ASCII string identifying device */
+ 1085     mcUuid_t uuid;  /* 16-byte unique identifier */
+ 1086     char luid[8];   /* 8-byte locally unique identifier. Value is undefined on TCC and non-Windows
+ 1087                        platforms */
+ 1088     unsigned int luidDeviceNodeMask; /* LUID device node mask. Value is undefined on TCC and
+ 1089                                         non-Windows platforms */
+ 1090     size_t totalGlobalMem;           /* Global memory available on device in bytes */
+ 1091     size_t sharedMemPerBlock;        /* Shared memory available per block in bytes */
+ 1092     int regsPerBlock;                /* 32-bit registers available per block */
+ 1093     int warpSize;           /* Warp size in threads. Deprecated soon, use waveSize instead. */
+ 1094     int waveSize;           /* Wave size in threads */
+ 1095     size_t memPitch;        /* Max pitch in bytes allowed by memory copies */
+ 1096     int maxThreadsPerBlock; /* Max number of threads per block */
+ 1097     int maxThreadsDim[3];   /* Max size of each dimension of a block */
+ 1098     int maxGridSize[3];     /* Max size of each dimension of a grid */
+ 1099     int clockRate;          /* Max clock frequency of the multiProcessors in khz */
+ 1100     size_t totalConstMem;   /* Constant memory available on device in bytes */
+ 1101     int major; /* Major compute capability. On MC, this is an approximation and features may differ
+ 1102                    from MetaX compute capability. See the arch feature flags for portable ways to
+ 1103                   query feature caps */
+ 1104     int minor; /* Minor compute capability. On MC, this is an approximation and features may differ
+ 1105                   from MetaX compute capability.  See the arch feature flags for portable ways to
+ 1106                   query feature caps */
+ 1107     size_t textureAlignment;      /* Alignment requirement for textures */
+ 1108     size_t texturePitchAlignment; /* Pitch alignment requirement for texture references bound to
+ 1109                                      pitched memory */
+ 1110     int deviceOverlap; /* Device can concurrently copy memory and execute a kernel. Deprecated.
+ 1111                           Use instead asyncEngineCount. */
+ 1112     int multiProcessorCount;      /* Number of multiprocessors on device */
+ 1113     int kernelExecTimeoutEnabled; /* Specified whether there is a run time limit on kernels */
+ 1114     int integrated;               /* Device is integrated as opposed to discrete */
+ 1115     int canMapHostMemory;         /* Check whether MC can map host memory */
+ 1116     int computeMode;              /* Compute mode (See ::mcComputeMode) */
+--- mcDeviceProp_t-selected mc_runtime_types.h#L1150-L1159
+ 1150     int l2CacheSize;              /* Size of L2 cache in bytes */
+ 1151     int persistingL2CacheMaxSize; /* Device's maximum l2 persisting lines capacity setting in bytes
+ 1152                                    */
+ 1153     int maxThreadsPerMultiProcessor;   /* Maximum resident threads per multiprocessor */
+ 1154     int streamPrioritiesSupported;     /* Device supports stream priorities */
+ 1155     int globalL1CacheSupported;        /* Device supports caching globals in L1 */
+ 1156     int localL1CacheSupported;         /* Device supports caching locals in L1 */
+ 1157     size_t sharedMemPerMultiprocessor; /* Shared memory available per multiprocessor in bytes */
+ 1158     int regsPerMultiprocessor;         /* 32-bit registers available per multiprocessor */
+ 1159     int managedMemory;             /* Device supports allocating managed memory on this system */
+--- mcDeviceProp_t-optin mc_runtime_types.h#L1178-L1179
+ 1178     size_t sharedMemPerBlockOptin; /* Per device maximum shared memory per block usable by special
+ 1179                                       opt in */
+--- mcDeviceProp_t-mc mc_runtime_types.h#L1188-L1195
+ 1188     /* new for MC  */
+ 1189     int step;                 /* Step version */
+ 1190     size_t stackMemPerThread; /* Size of stack memory region for each gpu thread */
+ 1191     int l2CacheLineSize;      /* L2 cache line size */
+ 1192     int clockInstructionRate; /* Frequency in khz of the timer used by the device-side "clock*"
+ 1193                                instructions.  New for MC. */
+ 1194     mcDeviceArch_t arch;      /* Architectural feature flags.  New for MC. */
+ 1195     size_t maxSharedMemoryPerMultiProcessor; /* Maximum Shared Memory Per Multiprocessor. */
+--- mcDeviceProp_t-end mc_runtime_types.h#L1215-L1215
+ 1215 } mcDeviceProp_t;
+--- mcComputeMode mc_runtime_types.h#L1400-L1405
+ 1400 enum mcComputeMode {
+ 1401     mcComputeModeDefault          = 0,
+ 1402     mcComputeModeExclusive        = 1,
+ 1403     mcComputeModeProhibited       = 2,
+ 1404     mcComputeModeExclusiveProcess = 3
+ 1405 };
+--- mcDeviceAttribute-subset mc_runtime_types.h#L688-L692
+  688     mcDeviceAttributeMultiProcessorCount, // Number of multiprocessors on the device.
+  689     mcDeviceAttributeKernelExecTimeout,   // Run time limit for kernels executed on the device
+  690     mcDeviceAttributeIntegrated,          // iGPU
+  691     mcDeviceAttributeCanMapHostMemory,    // Device can map host memory into device address space
+  692     mcDeviceAttributeComputeMode,         // Compute mode that device is currently in.
+--- mcDeviceAttribute-wave mc_runtime_types.h#L844-L844
+  844     mcDeviceAttributeWaveSize,   // Wave size in threads.
+--- mcStreamCallback_t mc_runtime_types.h#L1590-L1590
+ 1590 typedef void (*mcStreamCallback_t)(mcStream_t stream, mcError_t status, void *userData);
+--- mcHostFn_t mc_runtime_types.h#L2103-L2107
+ 2103 /**
+ 2104  * Host function
+ 2105  * @param userData Argument value passed to the function
+ 2106  */
+ 2107 typedef void(MC_CB *mcHostFn_t)(void *userData);
+--- mcEvent_t_mcDevice_t mc_runtime_types.h#L1843-L1845
+ 1843 typedef int mcDevice_t;
+ 1844 // MCevent_st is a builtin type, defined in compiler
+ 1845 typedef struct MCevent_st *mcEvent_t;
+--- mcFuncAttributes mc_runtime_types.h#L1625-L1650
+ 1625 /**
+ 1626  * MACA Lazy Loading status
+ 1627  */
+ 1628 typedef enum mcModuleLoadingMode_enum {
+ 1629     MC_MODULE_EAGER_LOADING = 0x1, /**< Lazy Kernel Loading is not enabled */
+ 1630     MC_MODULE_LAZY_LOADING  = 0x2, /**< Lazy Kernel Loading is enabled */
+ 1631 } mcModuleLoadingMode;
+ 1632 
+ 1633 struct mcFuncAttributes {
+ 1634     int binaryVersion;
+ 1635     int cacheModeCA;
+ 1636     size_t constSizeBytes;
+ 1637     size_t localSizeBytes;
+ 1638     int maxDynamicSharedSizeBytes;
+ 1639     int maxThreadsPerBlock;
+ 1640     int numRegs;
+ 1641     int preferredShmemCarveout;
+ 1642     int ptxVersion;
+ 1643     size_t sharedSizeBytes;
+ 1644 };
+ 1645 
+ 1646 typedef enum mcFuncAttribute_enum {
+ 1647     mcFuncAttributeMaxDynamicSharedMemorySize    = 8,
+ 1648     mcFuncAttributePreferredSharedMemoryCarveout = 9,
+ 1649     mcFuncAttributeMax
+ 1650 } mcFuncAttribute;
+--- mcStreamPerThread mc_runtime_types.h#L1597-L1600
+ 1597 /* All host threads have a single NULL stream per device */
+ 1598 #define mcStreamAllThreads ((mcStream_t)0x01)
+ 1599 /* Each host thread has its own default stream for each device */
+ 1600 #define mcStreamPerThread ((mcStream_t)0x02)
+--- mcStreamCaptureMode mc_runtime_types.h#L2720-L2725
+ 2720 typedef enum mcStreamCaptureMode_enum {
+ 2721     mcStreamCaptureModeGlobal = 0, // current thread and other threads prohibit potential unsafe
+ 2722                                    // api(not use stream, like mcMalloc)
+ 2723     mcStreamCaptureModeThreadLocal = 1, // current thread prohibit unsafe api
+ 2724     mcStreamCaptureModeRelaxed     = 2  // both current and other threads not prohibit unsafe api
+ 2725 } mcStreamCaptureMode;
+
+## EXPORTED_SYMBOLS libmcruntime.so (nm -D selected)
+0000000000325440 T mcGetLaunchKernelError
+000000000010daa0 T mcLaunchHostFunc
+0000000000325460 T mcResetLaunchKernelError
+0000000000080820 T mcStreamAddCallback
+000000000024d760 T mcStreamAddCallback_spt
+
+## GLOBAL_EXCEPTION_SEARCH mcr headers
+(no matches for GlobalException/mcSetGlobal/mcRegisterGlobal in /opt/maca/include/mcr/)
+
+## DEPRECATED_HEADER mc_runtime_api_deprecated.h#L74-L76
+   74 mcError_t mcGetLaunchKernelError();
+   75 
+   76 mcError_t mcResetLaunchKernelError();

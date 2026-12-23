@@ -1,0 +1,50 @@
+Evidence ID: runtime-maca-c500-20261221
+Observed at: 2026-12-21 (UTC)
+Target: one idle MetaX C500 GPU (GPU 0) in an existing container; no package installs, no service changes, no persistent container files (temp dir removed).
+Sanitization: host/IP/SSH user/container name, PCI bus-id, device UUID, wall-clock timestamps, and SSH transport warnings omitted.
+Raw observation files in this directory:
+  - runtime_smoke.cpp: lightweight Runtime API smoke source; prints the RUNTIME_* JSON lines below
+  - probe_headers.sh: read-only installed SDK header metadata probe
+  - header-signatures.txt: sanitized header version/hash/signature/line-range output from probe_headers.sh
+  - raw-output.txt: this file (sanitized environment excerpt + exact smoke stdout; hash recorded in sources/observations/obs-c500-runtime-maca-20261221.yaml)
+
+[pre-run GPU 0 excerpt; bus-id and timestamps omitted]
+Attached GPUs: 8
+GPU 0: MetaX C500, GPU-Util 0%, Memory-Usage 858/65536 MiB, GPU-State Available, 57W/350W, 33C, P0
+Processes: no process found
+
+[software version excerpt]
+mx-smi version: 3.100.0
+Kernel Mode Driver Version: 2.15.9
+MACA Version: 3.10.1.11
+BIOS Version: 1.25.1.0
+/opt/maca-3.10.1/Version.txt line 1: Version:3.10.1.11
+$ /opt/maca/mxgpu_llvm/bin/mxcc --version
+mxcc version 1.0.0 (a4e493749b)
+Target: x86_64-unknown-linux-gnu
+Thread model: posix
+InstalledDir: /opt/maca-3.10.1/mxgpu_llvm/bin
+
+[build; temporary container directory removed afterwards]
+$ mxcc -x maca -std=c++17 -O2 runtime_smoke.cpp -o runtime_smoke --maca-path=/opt/maca
+COMPILE_RC=0
+COMPILE_LOG_LINES=0
+COMPILE_WARNING_LINES=0
+SMOKE_SRC_SHA256=e973816986022f425e68a1072738830b8ffbe56a46534e3290a577dd1f06bf26
+
+[run: env CUDA_VISIBLE_DEVICES=0 MACA_VISIBLE_DEVICES=0 timeout 60 ./runtime_smoke]
+[exact probe stdout; one runtime stderr log line shown with timestamp stripped]
+RUNTIME_ENV {"device_count":1,"current_device_before":0,"current_device_after":0,"name":"MetaX C500","major":10,"minor":0,"multi_processor_count":104,"attr_multi_processor_count":104,"warp_size":64,"wave_size":64,"max_threads_per_block":1024,"max_threads_per_multi_processor":2048,"shared_mem_per_block":65536,"shared_mem_per_multiprocessor":65536,"shared_mem_per_block_optin":65536,"regs_per_multiprocessor":131072,"l2_cache_size":8388608,"total_global_mem":68283269120,"compute_mode_attr":0,"rc_count":0,"rc_prop":0,"rc_set_device":0}
+[MCR][E] mc_device.cpp:1756: device id -1 or it's subdevice id 2147483647 not exist
+RUNTIME_ERR {"bad_set_device_rc":101,"bad_set_device_name":"mcErrorInvalidDevice","bad_set_device_str":"invalid device ordinal","peek1":101,"peek2":101,"get_last_error1":101,"get_last_error2":0,"peek1_name":"mcErrorInvalidDevice","get_last_error1_name":"mcErrorInvalidDevice"}
+RUNTIME_MEM {"mcMallocHost_rc":0,"pinned_ptr_nonnull":true,"mcMalloc_A_B_C_D_rc":[0,0,0,0],"mcMemcpy_H2D_rc":[0,0],"bytes":4096}
+RUNTIME_STREAM_EVENT {"memset_async_rc":0,"memset_sync_rc":0,"memset_bad_bytes":0,"stream_create_rc":[0,0],"event_create_rc":[0,0,0,0,0],"memcpy_async_rc":[0,0],"event_record_fork_rc":0,"stream_wait_event_rc":[0,0],"event_record_start_stop_done_rc":[0,0,0],"stream_launch_getLastError_rc":0,"memcpy_async_c2h_rc":0,"stream_query_before_sync":0,"stream_query_before_name":"mcSuccess","event_query_done_before_sync":0,"event_query_done_before_name":"mcSuccess","stream_sync_rc":[0,0],"stream_query_after_sync":0,"event_query_done_after_sync":0,"event_query_unrecorded":0,"event_query_unrecorded_name":"mcSuccess","elapsed_ms":1.458944,"elapsed_rc":0,"add_mismatch":0,"stream_launch_getLastError_name":"mcSuccess"}
+RUNTIME_LAUNCH {"memset_rc":0,"mcLaunchKernel_rc":0,"mcLaunchKernel_getLastError_rc":0,"stream_sync_rc":0,"memcpy_c2h_rc":0,"mcDeviceSynchronize_rc":0,"mismatch":0,"mcFuncGetAttributes_rc":0,"attr_numRegs":8,"attr_maxThreadsPerBlock":512,"attr_sharedSizeBytes":0,"attr_constSizeBytes":0,"attr_localSizeBytes":0,"attr_maxDynamicSharedSizeBytes":65536,"attr_binaryVersion":10,"attr_ptxVersion":10}
+RUNTIME_CALLBACK {"streamAddCallback_rc":0,"callback_sync_rc":0,"callback_done_at_sync_return":true,"callback_wait_ms":0,"callback_calls":1,"callback_status":0,"callback_status_name":"mcSuccess","launchHostFunc_rc":0,"hostfunc_sync_rc":0,"hostfunc_done_at_sync_return":true,"hostfunc_wait_ms":0,"hostfunc_calls":1}
+RUNTIME_TEARDOWN {"destroy_bad":0,"event_destroy_rc":[0,0,0,0,0],"stream_destroy_rc":[0,0],"mcFree_rc":[0,0,0,0],"mcFreeHost_rc":0}
+RUNTIME_SMOKE_EXIT {"failed_checks":0,"passed":true}
+RUN_RC=0
+
+[post-run GPU 0 excerpt; bus-id and timestamps omitted]
+GPU 0: MetaX C500, GPU-Util 0%, Memory-Usage 858/65536 MiB, GPU-State Available, 58W/350W, 33C, P8
+TEMP_CLEANED

@@ -1,0 +1,326 @@
+Conceptual derivation checks for serving concept cards
+Boundary: pure-Python arithmetic; hypothetical parameters are labeled; no GPU measurement.
+
+[OK] video-serving
+  formula: retained = t + (F-1)*t*(1-q); full = F*t
+  inputs: {"F": 16, "q": 0.7, "t": 256}
+  outputs: {"full_tokens": 4096, "retained_tokens": 1408.0, "retention_ratio": 0.3438, "saved_tokens": 2688.0}
+  boundary: EVS formula follows pinned README: first frame always full; q=0.7 means ~30% retained on later frames. Not a quality/latency guarantee.
+
+[OK] vision-serving
+  formula: tokens = (H/patch)*(W/patch)/merge^2; smart_resize rounds each side to a multiple of patch*merge before tokenization
+  inputs: {"H": 1024, "W": 1024, "illustrative_max_pixels": 1100000, "merge": 2, "patch": 14, "snapped_HW": [1036, 1036], "snapped_HW_under_cap2": [980, 980], "tighter_cap": 1003520}
+  outputs: {"approx_tokens_no_snap": 1337.47, "pixels_per_token": 784, "snapped_HW": [1036, 1036], "snapped_HW_under_cap2": [980, 980], "snapped_tokens": 1369, "snapped_tokens_under_cap2": 1225}
+  boundary: Qwen-VL smart_resize/snap arithmetic; other VLMs use different patch/merge/resize rules. Token count alone does not predict encoder latency.
+
+[OK] cache-state-metrics
+  formula: hit_rate = sum(hit_tokens)/sum(prompt_tokens); kv_util = used/total; avoid unweighted average of ratios
+  inputs: {"req1": [80, 100], "req2": [0, 200]}
+  outputs: {"absolute_hit_tokens": 80, "kv_utilization": 0.5, "token_weighted_hit_rate": 0.2667, "unweighted_mean_hit_rate": 0.4}
+  boundary: Weighted vs unweighted aggregation example; cache hit rate says saved prompt tokens, not end-to-end latency or queue delay.
+
+[OK] communication-metrics
+  formula: ring all-reduce per-rank bytes = 2*(N-1)/N*S; EP dispatch bytes = T*top_k*h*b
+  inputs: {"N": 8, "S_MiB": 16, "T": 4096, "bytes_per_elem": 2, "h": 7168, "top_k": 8}
+  outputs: {"ep_dispatch_MiB": 448.0, "hypothetical_ep_time_ms_at_100GBps": 4.698, "hypothetical_ring_time_ms_at_100GBps": 0.294, "ring_per_rank_MiB": 28.0, "ring_total_MiB": 224}
+  boundary: Arithmetic volume model; 100 GB/s is hypothetical. Actual collective cost depends on algorithm, topology, dtype, latency, and overlap.
+
+[OK] diagnosis-maps
+  formula: TTFT = queue + frontend + prefill + other; attribute by share and verify with stage metrics
+  inputs: {"frontend_tokenize": 20, "other": 30, "prefill": 450, "queue": 300}
+  outputs: {"TTFT_ms": 800, "shares": {"frontend_tokenize": 0.025, "other": 0.0375, "prefill": 0.5625, "queue": 0.375}}
+  boundary: Synthetic decomposition. Real async/overlap timers can overlap or double-count; use instrumented stage timers and request traces.
+
+[OK] end-to-end-metrics
+  formula: E2E = TTFT + (N_out-1)*TPOT if TPOT is inter-token spacing after first token; document definition
+  inputs: {"N_out": 100, "TPOT_s": 0.02, "TTFT_s": 0.3}
+  outputs: {"E2E_excl_first_s": 2.28, "E2E_incl_first_s": 2.3, "output_tokens_per_s": 43.86}
+  boundary: Definition trap: TPOT vs ITL and inclusion of first token change the formula. Percentiles cannot be reconstructed from mean TTFT/TPOT.
+
+[OK] gpu-kernel-metrics
+  formula: MFU = achieved_FLOPs / (hypothetical_peak_FLOPs * elapsed); busy_time_ratio != MFU
+  inputs: {"hypothetical_peak_FLOPS": 200000000000000.0, "params": 1000000000.0, "step_s": 0.01, "tokens_step": 512}
+  outputs: {"MFU": 0.512, "achieved_TFLOPs": 102.4, "step_FLOPs": 1024000000000.0, "weight_read_time_s_at_hypothetical_1TBps": 0.002}
+  boundary: Hypothetical peak rate and simplified FLOPs; MFU in SGLang is explicitly an estimate and ignores some KV-quant bytes. Not a MetaX performance measurement.
+
+[OK] workload-dimensions
+  formula: aggregate p99 index = ceil(0.99*N); a <1% slow class may disappear
+  inputs: {"long_count": 1, "long_s": 10.0, "short_count": 99, "short_s": 1.0}
+  outputs: {"aggregate_p99_nearest_s": 1.0, "long_class_own_p99_s": 10.0, "short_class_own_p99_s": 1.0}
+  boundary: Percentile convention dependent (nearest-rank vs interpolation). The lesson is to slice by input/output length, cache hit, streaming, priority; labels are required.
+
+[OK] attention-data-parallelism
+  formula: attn_tp = tp/(attn_dp*attn_cp); rank=(dp,cp,tp) with tp fastest; choose padding mode
+  inputs: {"attn_cp": 1, "attn_dp": 4, "heads": 32, "tokens_per_dp": [100, 150, 50, 200], "tp": 8}
+  outputs: {"attn_tp": 2, "formula_mode_at_2x_threshold": "MAX_LEN", "heads_per_rank": 16, "max_len_padding_tokens": 800, "padding_saving_ratio": 0.375, "sum_len_padding_tokens": 500}
+  boundary: Rank/padding arithmetic mirrors SGLang runtime_context/dp_attention code; does not claim MetaX multi-GPU performance.
+
+[OK] data-parallelism
+  formula: throughput = N*lambda if independent; lockstep padding efficiency = sum(tokens)/(N*max(tokens))
+  inputs: {"per_replica_rps": 20, "rank_tokens": [100, 120, 80, 200]}
+  outputs: {"aggregate_rps_if_independent": 80, "padded_token_slots": 800, "padding_waste_ratio": 0.375, "useful_ratio": 0.625}
+  boundary: Assumes homogeneous replicas and balanced external routing; EP/MoE lockstep changes independence.
+
+[OK] decode-context-parallelism
+  formula: KV_bytes/token = 2*L*H_kv*d*b; request KV = bytes/token*S; per DCP rank = /DCP (+comm)
+  inputs: {"DCP": 4, "H_kv": 8, "L": 64, "S": 32768, "b": 2, "d": 128}
+  outputs: {"KV_bytes_per_token": 262144, "hypothetical_read_ms_1rank_1TBps": 8.59, "hypothetical_read_ms_4ranks_1TBps": 2.147, "per_rank_KV_GiB_at_DCP4": 2.0, "request_KV_GiB": 8.0}
+  boundary: Hypothetical bandwidth and simplified KV size; ignores MLA compression, KV quantization, attention collectives/LSE merge, latency.
+
+[OK] expert-parallelism
+  formula: experts/rank = E/EP; mean routed tokens/expert = T*top_k/E; skew = max/mean
+  inputs: {"E": 256, "EP": 32, "T": 4096, "b": 2, "h": 7168, "top_k": 8}
+  outputs: {"dispatch_MiB": 448.0, "experts_per_rank": 8, "hot_expert_tokens_2x": 256.0, "mean_tokens_per_expert": 128.0, "weight_bytes_per_rank_if_100MB_expert_GB": 0.781}
+  boundary: Balanced-routing arithmetic; actual skew depends on router/token distribution and capacity factor. 100 MB/expert is illustrative.
+
+[OK] parallelism-composition
+  formula: total_gpus = DP_replicas*TP*PP; SGLang spawn rank in replica = tp_size*pp_rank + tp_rank; attn_tp = tp/attn_dp
+  inputs: {"DP_replicas": 2, "PP": 2, "TP": 4, "attn_dp_within_tp": 2}
+  outputs: {"attn_tp": 2, "examples": [{"attn_dp": 0, "attn_tp": 0, "pp": 0, "tp": 0, "world_in_replica": 0}, {"attn_dp": 1, "attn_tp": 1, "pp": 0, "tp": 3, "world_in_replica": 3}, {"attn_dp": 0, "attn_tp": 0, "pp": 1, "tp": 0, "world_in_replica": 4}, {"attn_dp": 1, "attn_tp": 1, "pp": 1, "tp": 3, "world_in_replica": 7}], "total_gpus": 16}
+  boundary: Rank-in-replica arithmetic follows SGLang derive_spawn_ranks; outer DP replicas are separate worlds. Legal constraints vary by model/framework.
+
+[OK] pipeline-parallelism
+  formula: bubble_fraction=(P-1)/(M+P-1); total=(M+P-1)*t_stage for M microbatches
+  inputs: {"M": 8, "P": 4, "t_stage_s": 0.01}
+  outputs: {"bubble_fraction": 0.2727, "efficiency": 0.7273, "ideal_time_s": 0.08, "pipeline_time_s": 0.11, "weight_memory_per_stage_ratio": 0.25}
+  boundary: Ideal synchronous pipeline model with equal stage times; real stages vary and 1F1B/async depth changes scheduling.
+
+[OK] prefill-context-parallelism
+  formula: causal pairs = S(S+1)/2; KV bytes/layer = 2*H_kv*d*b*S; CP shards storage by CP
+  inputs: {"CP": 8, "H_kv": 8, "S": 131072, "b": 2, "d": 128}
+  outputs: {"KV_MiB_per_layer_full": 512.0, "KV_MiB_per_layer_per_rank_at_CP8": 64.0, "causal_pairs": 8590000128, "pairs_per_rank_storage_only": 1073750016.0}
+  boundary: Storage and pair counts only; ring/zigzag CP still exchanges KV between ranks and total attention work is unchanged.
+
+[OK] tensor-parallelism
+  formula: linear Weight_bytes = 3*d*d_ff*b; per rank /= TP; ring all-reduce per rank = 2*(TP-1)/TP*T*d*b
+  inputs: {"T": 512, "TP": 8, "b": 2, "d": 8192, "d_ff": 28672}
+  outputs: {"activation_AC_MiB": 8.0, "hypothetical_comm_ms_at_100GBps": 0.1468, "layer_weight_GiB": 1.3125, "per_rank_layer_weight_MB": 168.0, "ring_allreduce_per_rank_MiB": 14.0}
+  boundary: One dense MLP layer arithmetic; ignores attention, norms, TP=1 small-batch latency, and actual interconnect bandwidth.
+
+[OK] topology-aware-parallelism
+  formula: two-level all-reduce: inter-node 2*(M-1)/M*S at network BW + intra-node phases at fast link BW
+  inputs: {"S_MiB": 16, "hyp_BW_inter_GBps": 12500000000.0, "hyp_BW_intra_GBps": 100000000000.0, "nodes": 2, "ranks_per_node": 4}
+  outputs: {"hypothetical_flat_ms": 2.3488, "hypothetical_hierarchical_ms": 1.8455, "inter_bytes_MiB": 16.0, "intra_phase_bytes_MiB": 24.0, "speedup": 1.273}
+  boundary: Illustrative bandwidths only; actual rank placement depends on NVLink/PCIe/MCCL topology. No MetaX topology mapping is asserted.
+
+[OK] non-generation-serving
+  formula: prefill-only cost ~ 2*P*S + attention O(S^2); no autoregressive decode loop
+  inputs: {"S": 384, "b": 2, "params_illustrative": 300000000.0}
+  outputs: {"kv_cache_needed": false, "linear_FLOPs": 230400000000.0, "weight_bytes_MB": 600.0}
+  boundary: Simplified dense encoder arithmetic; actual scores depend on model architecture, batching, attention and pooling head.
+
+[OK] pooling
+  formula: LAST index = cumsum(lens)-1; CLS index = offset; MEAN = segment sum / len
+  inputs: {"hidden_dim": 2, "lens": [3, 5, 2]}
+  outputs: {"cls_indices": [0, 3, 8], "last_indices": [2, 7, 9], "mean_vectors": [[1.0, 11.0], [5.0, 15.0], [8.5, 18.5]]}
+  boundary: Matches SGLang Pooler index arithmetic; actual pooling semantics are model-defined (LAST/CLS/MEAN, normalization, matryoshka).
+
+[OK] prefill-vs-decode
+  formula: linear intensity = 2*T / bpe (prefill T tokens; decode batch B tokens); compare to hypothetical ridge
+  inputs: {"bpe": 2, "decode_batch_tokens": 32, "hyp_ridge_FLOP_per_B": 100.0, "prefill_tokens": 2048}
+  outputs: {"decode_intensity_FLOP_per_B": 16.0, "decode_regime": "memory-bound", "prefill_intensity_FLOP_per_B": 1024.0, "prefill_regime": "compute-bound"}
+  boundary: Linear-layer-only arithmetic with hypothetical ridge; attention and KV reads change intensity, and actual ridge is hardware-specific.
+
+[OK] roofline-and-arithmetic-intensity
+  formula: AI=FLOPs/bytes; time=max(FLOPs/peak, bytes/BW); ridge=peak/BW
+  inputs: {"K": 4096, "M1": 1, "M2": 512, "N": 4096, "bpe": 2, "hyp_BW_Bps": 1000000000000.0, "hyp_peak_FLOPS": 200000000000000.0}
+  outputs: {"M1_AI": 0.9995, "M1_FLOPs": 33554432, "M1_bound": "memory", "M512_AI": 409.6, "M512_FLOPs": 17179869184, "M512_bound": "compute", "ridge_FLOP_per_B": 200.0}
+  boundary: Hypothetical peak/BW; KernelWiki hardware-profile HBM bandwidth claims are marked pending/conflicting, so no real ridge point is asserted here.
+
+[OK] activation-quantization
+  formula: symmetric scale = absmax/qmax; dequant = round(x/s)*s; max error <= s/2 (before clipping)
+  inputs: {"qmax": 127, "token1": [0.1, 0.2, -0.3], "token2": [10.0, -5.0, 0.0]}
+  outputs: {"error_ratio": 46.0, "per_tensor_scale": 0.07874, "per_token_scale_token1": 0.002362, "token1_err_per_tensor": 0.03622, "token1_err_per_token": 0.000787}
+  boundary: Toy INT8 symmetric arithmetic; FP8 e4m3 has non-uniform mantissa spacing and different saturation, and clipping vs rounding must be tested on real tensors.
+
+[OK] numerical-quality
+  formula: per-tensor scale depends on batch absmax -> quantization of x depends on unrelated tokens (batch non-invariance)
+  inputs: {"batch_absmax_A": 1.0, "batch_absmax_B": 10.0, "qmax": 127, "token_absmax": 0.5, "x": 0.25}
+  outputs: {"abs_diff_batch": 0.015748, "dequant_batch_A": 0.251969, "dequant_batch_B": 0.23622, "dequant_per_token": 0.251969, "per_token_err": 0.001969}
+  boundary: Toy demonstration of scale granularity and batch invariance; no accuracy/perplexity claim. Kernel accumulation precision and clipping need separate validation.
+
+[OK] quant-runtime-compatibility
+  formula: compatible = all dimensions pass (format & kernel & capability & graph & kv dtype & adapters)
+  inputs: {"dimensions": {"arch_capability": ["supported", "unsupported"], "checkpoint_format": ["fp8_block", "int8_w8a8", "w4a8", "wna16"], "graph_capture": ["ok", "fallback_eager"], "kernel_backend": ["available", "missing"], "kv_dtype": ["bf16", "fp8", "int8"]}, "example": {"arch_capability": "unsupported", "checkpoint_format": "fp8_block", "graph_capture": "ok", "kernel_backend": "available", "kv_dtype": "bf16"}}
+  outputs: {"combination_count": 96, "example_compatible": false}
+  boundary: Logical compatibility conjunction only; actual supported sets must be read from each runtime registry and verified on target hardware. No hardware capability is asserted here.
+
+[OK] quantized-compute
+  formula: W4 group128 bytes = N*K*0.5 + (N*K/128)*scale_bytes; GEMM FLOPs unchanged
+  inputs: {"K": 4096, "M": 32, "N": 4096, "scale_bytes": 2}
+  outputs: {"GEMM_GFLOPs": 1.074, "bf16_weight_MB": 33.55, "compression_ratio": 3.879, "hyp_compute_time_us_at_100TF": 10.74, "hyp_mem_time_us_bf16": 33.55, "hyp_mem_time_us_w4": 8.65, "w4_plus_scales_MB": 8.65}
+  boundary: Arithmetic only; dequantization ops, scale layout, kernel tile efficiency, and hypothetical rates determine actual time. W4A8 uses 8-bit activations.
+
+[OK] weight-quantization
+  formula: decode reads weights once per forward: bytes = P*bits/8 (+scale overhead); lower bound time ~ bytes/BW
+  inputs: {"group_size": 128, "hyp_BW_Bps": 1000000000000.0, "params": 7000000000.0}
+  outputs: {"bf16_weight_GB": 14.0, "hyp_decode_ms_bf16_1TBps": 14.0, "hyp_decode_ms_w4_1TBps": 3.61, "scale_overhead_ratio": 0.0312, "w4_scales_MB": 109.4, "w4_total_GB": 3.609, "w4_weight_GB": 3.5}
+  boundary: Batch-1 GEMV lower-bound model; real decode also reads KV cache/activations and pays dequant/activation-quant overhead. Bandwidth is hypothetical.
+
+[OK] admission-backpressure
+  formula: M/M/1: rho=lambda/mu; Wq=lambda/(mu*(mu-lambda)); Lq=lambda*Wq
+  inputs: {"lambdas": [8.0, 9.0, 9.5, 9.9], "mu_rps": 10.0}
+  outputs: {"rows": [{"Lq": 3.2, "Wq_s": 0.4, "lambda": 8.0, "rho": 0.8}, {"Lq": 8.1, "Wq_s": 0.9, "lambda": 9.0, "rho": 0.9}, {"Lq": 18.05, "Wq_s": 1.9, "lambda": 9.5, "rho": 0.95}, {"Lq": 98.01, "Wq_s": 9.9, "lambda": 9.9, "rho": 0.99}]}
+  boundary: Idealized M/M/1 queue to show nonlinear waiting near saturation; real inference service has batching, priorities and variable service time.
+
+[OK] capacity-planning
+  formula: offered_load=lambda*S; replicas=ceil(offered/target_util); PD balance Np*rate_p = Nd*rate_d
+  inputs: {"PD_example": {"arrival_rps": 20.0, "decode_s": 0.4, "headroom_util": 0.8, "prefill_s": 0.05}, "lambda_rps": 50.0, "service_s": 0.15, "target_util": 0.7}
+  outputs: {"PD_Nd": 10, "PD_Np": 2, "PD_ratio": "2:10", "offered_erlangs": 7.5, "replicas": 11}
+  boundary: Erlang-style sizing arithmetic; ignores SLO distribution, burstiness, startup time, and heterogeneous replicas.
+
+[OK] failure-recovery
+  formula: A=MTBF/(MTBF+MTTR); recovery = detect + process restart + weight load + warmup; KV loss -> recompute
+  inputs: {"MTBF_h": 1000.0, "MTTR_min": 5.0, "lost_prompt_tokens": 2000, "recovery_parts_s": [30, 40, 10]}
+  outputs: {"downtime_per_year_h": 0.73, "naive_n8_any_survives": 1.0, "recompute_s_at_20k_tok_s": 0.1, "recovery_s": 80, "single_availability": 0.999917}
+  boundary: Availability arithmetic only; correlated node failures and failover policy dominate real systems. 20k tok/s prefill is illustrative.
+
+[OK] chat-template-tokenization
+  formula: tokenize_time = tokens/tokenizer_rate; share of TTFT = tokenize/(queue+tokenize+prefill)
+  inputs: {"TTFT_ms": 500.0, "batch": [64, 512], "chars": 4000, "hyp_tokens_per_s": 20000.0, "tokens": 1000}
+  outputs: {"batch_tokenize_ms": 1638.4, "single_share_of_500ms": 0.1, "single_tokenize_ms": 50.0}
+  boundary: CPU timing arithmetic with hypothetical tokenizer throughput; actual cost depends on tokenizer implementation, chat template, caching and batching.
+
+[OK] cpu-scheduler-path
+  formula: sync_step=C+G; overlapped steady-state=N*max(C,G); 2-batch pipeline=C+max(C,G)+G
+  inputs: {"C_sched_ms": 2.0, "G_gpu_ms": 5.0}
+  outputs: {"steady_speedup_if_G_gt_C": 1.4, "sync_step_ms": 7.0, "two_batch_overlap_ms": 12.0, "two_batch_sync_ms": 14.0}
+  boundary: Two-stage timing model; ignores dependencies, sampling synchronization, CUDA graph effects and actual scheduler CPU time.
+
+[OK] multimodal-preprocess
+  formula: expanded prompt tokens = text + sum(image_tokens); TTFT adds decode/resize + ViT + expanded prefill
+  inputs: {"hyp_enc_ms_per_image": 40.0, "hyp_pre_ms_per_image": 25.0, "hyp_prefill_us_per_token": 20.0, "images": 8, "text_tokens": 512, "tokens_per_image": 1296}
+  outputs: {"hyp_cache_hit_ms": 40.0, "hyp_encoder_ms": 320.0, "hyp_expanded_prefill_ms": 217.6, "hyp_preprocess_ms": 200.0, "total_prompt_tokens": 10880, "vision_token_share": 0.9529, "vision_tokens": 10368}
+  boundary: All millisecond parameters are hypothetical. Token counts follow Qwen-VL-style patch/merge math; preprocessing/ViT performance is model/implementation specific.
+
+[OK] postprocess-parsing
+  formula: only emit complete UTF-8 prefixes; hold back incomplete tail bytes (like detokenizer printable prefix)
+  inputs: {"split": [[228], [189, 160, 229, 165, 189]], "utf8_bytes": [228, 189, 160, 229, 165, 189]}
+  outputs: {"held_back_bytes": 1, "joined_decoded": "你好", "naive_first_chunk_text": "�", "naive_has_replacement_char": true}
+  boundary: UTF-8 boundary toy example; stop-string trimming, reasoning tags, and tool-call parsers also depend on format-specific state and buffer sizes.
+
+[OK] admission-control
+  formula: safe_budget = capacity*safety; reserve = prompt + max_new (or prompt only with overcommit risk)
+  inputs: {"capacity_tokens": 100000, "max_new": 4000, "prompt": 4000, "safety": 0.9}
+  outputs: {"admitted_prompt_only": 22, "admitted_with_reservation": 11, "reserve_per_req_tokens": 8000, "safe_budget_tokens": 90000.0}
+  boundary: Static reservation arithmetic; real engines grow KV per decode step and may retract asynchronously. Reservation avoids overcommit at cost of idle capacity.
+
+[OK] cache-aware-routing
+  formula: match_rate = matched_chars/input_chars; route to best match if > cache_threshold; switch to min-load if imbalanced
+  inputs: {"cache_threshold": 0.5, "imbalance_example": {"abs_thr": 2, "max": 12, "min": 2, "rel_thr": 1.5}, "prompt_chars": 1000, "workers": {"w0": {"load": 5, "match_chars": 800}, "w1": {"load": 5, "match_chars": 0}, "w2": {"load": 5, "match_chars": 200}, "w3": {"load": 5, "match_chars": 0}}}
+  outputs: {"best_match_rate": 0.8, "best_worker": "w0", "imbalance_detected": true, "route_decision": "w0"}
+  boundary: Policy-decision arithmetic mirrors gateway cache_aware conditions; only a heuristic over request text and load, no KV inspection.
+
+[OK] pd-routing
+  formula: KV_transfer_bytes = prompt_tokens * KV_bytes/token; transfer_time=bytes/link_BW; decode rank = bootstrap_room % dp
+  inputs: {"KV_bytes_per_token": 262144, "bootstrap_room": 13, "dp": 4, "hyp_link_BW_Bps": 25000000000.0, "prompt_tokens": 4096}
+  outputs: {"KV_transfer_GiB": 1.0, "decode_dp_rank": 1, "hyp_transfer_ms_at_25GBps": 42.95}
+  boundary: Hypothetical link bandwidth and 256 KiB/token KV; actual MLA/KV quantization/backend changes size. Prefill-decode transfer may overlap partially with compute.
+
+[OK] request-routing
+  formula: prefix_hash load_ok: load <= ((total+1)/N)*load_factor; P2 chooses lower of two sampled workers
+  inputs: {"load_factor": 1.25, "loads": [10, 2, 8, 0]}
+  outputs: {"avg_with_incoming": 5.25, "load_threshold": 6.562, "p2_example_min_of_0_and_2": 8, "workers_over_threshold": [0, 2]}
+  boundary: Policy arithmetic from gateway prefix_hash/power_of_two code; random sampling makes P2 probabilistic, and load metric must be fed correctly.
+
+[OK] semantic-routing
+  formula: E[cost]=C_s+C_chk+p*C_l; cascade beats always-large iff p < (C_l-C_s-C_chk)/C_l (ignoring quality penalty)
+  inputs: {"C_chk": 0.5, "C_l": 10.0, "C_s": 1.0}
+  outputs: {"always_large_cost": 10.0, "breakeven_p": 0.85, "cost_p03": 4.5, "cost_p09": 10.5}
+  boundary: Cost arithmetic only; quality target and classifier error penalty are additional constraints. Pinned SGLang gateway policies route by model_id/worker, not semantic complexity; no core semantic router was found.
+
+[OK] sampling
+  formula: p_i = softmax(logits/T); greedy is top_k=1 (temperature=0); top_p keeps smallest prefix with mass >= p
+  inputs: {"T_cases": [1.0, 0.5], "logits": [2.0, 1.0, 0.0], "top_p": 0.9}
+  outputs: {"probs_T05": [0.8668, 0.1173, 0.0159], "probs_T1": [0.6652, 0.2447, 0.09], "renormalized": [0.7311, 0.2689, 0.0], "top_p_kept_indices": [0, 1], "top_p_kept_mass": 0.91}
+  boundary: Exact toy softmax/top-p arithmetic; tie-breaking, float precision, seeds, penalties and backend kernels need runtime validation (see C500 sampling observation for one installed version).
+
+[OK] structured-output
+  formula: mask invalid tokens to -inf; renormalize q_i = p_i / sum_{allowed} p_j; grammar state advances per token
+  inputs: {"allowed_by_state": {"colon": [":"], "end": ["}"], "key": ["\"a\""], "start": ["{"], "value": ["1"]}, "value_state_logits": [1.0, 1.0, 1.0, 2.0, 1.0, 1.0], "vocab": ["{", "\"a\"", ":", "1", "}", "x"]}
+  outputs: {"allowed_mass": 0.3522, "constrained_probs": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0], "unconstrained_value_probs": [0.1296, 0.1296, 0.1296, 0.3522, 0.1296, 0.1296]}
+  boundary: Toy grammar mask; real tokenizer-aware grammar must handle multi-character tokens crossing grammar boundaries, cache compilation, and backend-specific bitmask formats.
+
+[OK] chunked-prefill
+  formula: chunks=ceil(S/C); causal pairs unchanged S(S+1)/2; per-step query token budget bounded by C (+decode tokens)
+  inputs: {"S": 32768, "chunk_size": 2048}
+  outputs: {"causal_pairs": 536887296, "chunk_step_tokens": 2048, "chunks": 16, "long_step_over_chunk_ratio": 16.0, "uninterrupted_prefill_step_tokens": 32768}
+  boundary: Chunk-count arithmetic; attention FLOPs are not reduced by chunking (cross-chunk attention remains), and extra per-step overhead exists.
+
+[OK] continuous-batching
+  formula: static batch runs until longest request: computed slots = N*max(L); utilization = sum(L)/(N*max(L))
+  inputs: {"lengths": [10, 50, 100, 200]}
+  outputs: {"shortest_req_finish_step_iteration_level": 10, "shortest_req_finish_step_static": 200, "static_computed_slots": 800, "static_utilization": 0.45, "useful_tokens": 360}
+  boundary: Token-slot accounting ignores padding and per-step fixed overhead; continuous batching also needs arrivals to refill freed slots.
+
+[OK] distributed-scheduling
+  formula: DP gather max-padding efficiency = sum(tokens)/(N*max); load budget refresh throttled to 20ms
+  inputs: {"burst": 100, "rank_tokens": [100, 120, 80, 200], "refresh_ms": 20.0}
+  outputs: {"efficiency": 0.625, "max_padded_slots": 800, "refresh_window_ms": 20.0, "useful_slots": 500}
+  boundary: Lockstep padding arithmetic and pinned refresh interval; actual DP traffic and wave behavior depend on EP collective backend and load.
+
+[OK] microbatch-overlap
+  formula: sync = N*(C+G); steady overlapped = N*max(C,G); 2-batch pipeline fill/drain = C+max(C,G)+G
+  inputs: {"C_sched_ms": 2.0, "G_gpu_ms": 5.0, "N_batches": 4}
+  outputs: {"overlapped_total_ms": 20.0, "speedup": 1.4, "sync_total_ms": 28.0, "two_batch_overlap_ms": 12.0, "two_batch_sync_ms": 14.0}
+  boundary: Two-resource timing model; ignores dependency hazards, sampling sync, compute/communication overlap and actual scheduler cost.
+
+[OK] preemption
+  formula: swap_time = 2*KV_bytes/offload_BW; recompute_time = tokens/prefill_rate; choose min plus overhead
+  inputs: {"KV_bytes_per_token": 262144, "generated": 500, "hyp_BW_Bps": 25000000000.0, "hyp_prefill_tok_s": 20000.0, "prompt": 2000, "small_KV_bytes_per_token": 16384}
+  outputs: {"kv_MiB": 625.0, "recompute_ms": 125.0, "swap_out_in_ms": 52.43, "swap_small_kv_ms": 3.277}
+  boundary: Hypothetical bandwidth/prefill rate; KV size and recompute cost vary widely. Swap also consumes host memory and serialization capacity.
+
+[OK] scheduling-policies
+  formula: FCFS: later short request waits behind earlier long prefill; SPF serves short first (starvation counterexample under endless short arrivals)
+  inputs: {"long_prefill_ms": 50.0, "short_prefill_ms": 0.5}
+  outputs: {"fcfs_short_ttft_ms": 50.5, "short_speedup_ms_saved": 50.0, "spf_long_ttft_ms": 50.5, "spf_short_ttft_ms": 0.5}
+  boundary: Two-request toy schedule; policies interact with chunked prefill, cache hits, priorities and preemption. SGLang exposes lpm/random/fcfs/dfs-weight/lof/priority/routing-key/hrrn/shortest-prefill-first choices.
+
+[OK] slo-aware-scheduling
+  formula: slack = deadline - now - service; priority preemption only if priority gap >= threshold (SGLang default 10)
+  inputs: {"arrival_s": 6.0, "deadline_s": 10.0, "pairs": [[10, 15], [10, 22]], "service_s": 2.0, "threshold": 10}
+  outputs: {"gap_12_preempts": true, "gap_5_preempts": false, "meets_slo_if_started_now": true, "slack_s": 2.0}
+  boundary: Threshold/slack arithmetic; EDF/priority scheduling is not sufficient under overload (U>1), and SLO definitions vary by metric.
+
+[OK] adaptive-speculation
+  formula: E[accepted draft tokens] = sum_{i=1..k} alpha^i = alpha*(1-alpha^k)/(1-alpha); total/step = 1 + E[accepted]
+  inputs: {"alpha": 0.8, "k_cases": [0, 1, 3, 5, 7]}
+  outputs: {"rows": [{"E_accepted_draft": 0, "E_total_tokens_per_step": 1, "k": 0}, {"E_accepted_draft": 0.8, "E_total_tokens_per_step": 1.8, "k": 1}, {"E_accepted_draft": 1.952, "E_total_tokens_per_step": 2.952, "k": 3}, {"E_accepted_draft": 2.6893, "E_total_tokens_per_step": 3.6893, "k": 5}, {"E_accepted_draft": 3.1611, "E_total_tokens_per_step": 4.1611, "k": 7}]}
+  boundary: Constant per-token acceptance model; real acceptance varies by position/request and draft/verify costs grow with k. SGLang adaptive defaults change candidate steps by batch size.
+
+[OK] draft-methods
+  formula: illustrative speedup = (1+E[accepted])/(draft_time+verify_time)/target_token_time
+  inputs: {"k": 3, "methods": {"eagle": {"alpha": 0.7, "draft_ms": 1.0}, "mtp": {"alpha": 0.6, "draft_ms": 0.5}, "ngram": {"alpha": 0.3, "draft_ms": 0.1}}, "target_ms_per_token_hyp": 5.0}
+  outputs: {"methods": {"eagle": {"accepted": 1.533, "speedup_vs_target": 1.583, "step_ms_illustrative": 8.0, "tokens_step": 2.533}, "mtp": {"accepted": 1.176, "speedup_vs_target": 1.674, "step_ms_illustrative": 6.5, "tokens_step": 2.176}, "ngram": {"accepted": 0.417, "speedup_vs_target": 1.337, "step_ms_illustrative": 5.3, "tokens_step": 1.417}}}
+  boundary: Illustrative cost numbers only; no measured speedup. Methods differ in training, tokenizer/vocab, tree width, KV cost and compatibility.
+
+[OK] verification-acceptance
+  formula: accept_prob = sum_v min(p_v,q_v); residual r_v = max(p_v-q_v,0); normalize r / sum(r)
+  inputs: {"p_target": [0.5, 0.3, 0.2], "q_draft": [0.7, 0.2, 0.1]}
+  outputs: {"accept_prob": 0.8, "residual_mass": 0.2, "residual_norm": [0.0, 0.5, 0.5]}
+  boundary: Single-position rejection-sampling identity; greedy/tree/block verification and fp rounding need kernel-level tests (vllm_metax patches rejection sampler block size on MACA).
+
+[OK] speculative-runtime
+  formula: draft KV bytes/token = 2*L_d*H_kv*d*b; compare with target pool; shared slot indexing still consumes per-token slots
+  inputs: {"b": 2, "d": 128, "draft_Hkv": 4, "draft_L": 5, "target_Hkv": 8, "target_L": 64}
+  outputs: {"draft_KV_bytes_per_token": 10240, "draft_fraction_of_target": 0.0391, "target_KV_bytes_per_token": 262144}
+  boundary: Arithmetic matches SGLang speculative_draft_kv_cache_dtype doc example (5-layer DFLASH draft 10240 bytes/token bf16); target shape is illustrative.
+
+[OK] gpu-memory-planning
+  formula: KV_budget = device_capacity - weights - activations - graph_pools - reserved - headroom; tokens = floor(KV_budget / KV_bytes_per_token)
+  inputs: {"KV_bytes_per_token": 262144, "act_GiB": 4.0, "capacity_query_bytes": 68283269120, "graphs_GiB": 2.0, "headroom_frac": 0.05, "reserved_GiB": 1.0, "weights_GiB": 14.0}
+  outputs: {"KV_budget_GiB": 39.414, "blocks_at_16_tokens": 10090, "capacity_GiB": 63.5938, "headroom_GiB": 3.18, "token_capacity": 161440}
+  boundary: Capacity bytes come from KernelWiki hardware-profiles.yaml c500-memory-capacity (runtime-query, verified); other terms and 256 KiB/token are hypothetical. This is a budget formula, not a measured engine pool.
+
+[OK] weight-loading
+  formula: weight_bytes = P * bytes_per_param; load_time = bytes / storage_bw; sharded per-rank bytes /= TP (if sharded read)
+  inputs: {"TP": 8, "params": 100000000000.0, "replicas": 16, "storage_BW_Bps": 5000000000.0}
+  outputs: {"bf16_weight_GB": 200.0, "cluster_16_replicas_GB": 3200.0, "load_time_s_5GBps": 40.0, "per_rank_TP8_GB": 25.0, "serialized_cluster_load_s_5GBps": 640.0}
+  boundary: Hypothetical storage bandwidth; real cold start depends on checkpoint format, sharded reads, page cache, parallelism, and overlap with init.
+
+[OK] weight-residency-offload
+  formula: offload time = weight_bytes / host_link_BW; freed KV tokens = freed_bytes / KV_bytes_per_token
+  inputs: {"KV_bytes_per_token": 262144, "hyp_link_BW_Bps": 25000000000.0, "sleep_s": 3600.0, "weights_GB": 14.0}
+  outputs: {"freed_KV_tokens": 57344.0, "offload_or_reload_s": 0.56, "roundtrip_fraction_of_1h_sleep": 0.00031, "roundtrip_s": 1.12}
+  boundary: Hypothetical link bandwidth and 256 KiB/token; offloading helps only when idle duration amortizes transfer and host RAM is available. vllm_metax MacaMemBackend level semantics are cited from source.

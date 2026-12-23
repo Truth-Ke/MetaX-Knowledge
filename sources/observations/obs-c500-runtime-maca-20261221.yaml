@@ -1,0 +1,217 @@
+kind: experiment
+title: C500 MACA 3.10.1.11 Runtime API smoke and installed SDK header audit (2026-12-21)
+source_id: local-c500-observation
+observed_at: '2026-12-21'
+environment:
+  chip: c500
+  device: MetaX C500 (65536 MiB, GPU 0 only, idle before and after run)
+  maca_version: 3.10.1.11
+  driver_version: KMD 2.15.9
+  mx_smi_version: 3.100.0
+  bios_version: 1.25.1.0
+  compiler_version: mxcc 1.0.0 (a4e493749b)
+  isolation: CUDA_VISIBLE_DEVICES=0 MACA_VISIBLE_DEVICES=0; mcGetDeviceCount=1 while
+    mx-smi reports 8 attached GPUs
+  sdk_headers_sha256:
+    mc_runtime.h: aca8d821398ae179dac5eb38f22ef30af3cf71ebcfe4b3c586820a68b54b8516
+    mc_runtime_api.h: 96c7d8c754398675639be056180f9a78c14235f77f2b33ab5f42f2d2038dc973
+    mc_runtime_types.h: fe20ece034bb687fde37a5e985dfcb2bb15115f053ec1c9b6ab008aeef873c2b
+    maca.h: d39b492c8f3ab489eee06d4ad3ffc05441ac96d222512bc5262f052b0a151371
+    mc_common.h: 846f738cd600d3d7da121f447a8ca0b7838aca41c00bb67b1c64431c44ba85d0
+    mc_typedef.h: 4a60108ad16b03a1c647ffd03b7f5d68b7cfed281f5277043efe9a72568ec6f2
+    mc_runtime_api_deprecated.h: 448e1ded6f2e819c9129d4aa8ff6f0384b0d6eca13a17cd2647b415652d57332
+  libmcruntime_so_sha256: 8db7eaaff6fee866e00ff7cce1bdb6a78d746c5d2f4cfc3d781081cc724f8e9a
+  repro_smoke_path: sources/evidence/runtime-maca-c500-20261221/runtime_smoke.cpp
+  repro_smoke_sha256: e973816986022f425e68a1072738830b8ffbe56a46534e3290a577dd1f06bf26
+  repro_header_probe_path: sources/evidence/runtime-maca-c500-20261221/probe_headers.sh
+  repro_header_probe_sha256: 9e228b0f5a1768011fb2fe6ca9a31b1334e8baf2cb0ac85603e8c462bf6e111f
+  header_signatures_path: sources/evidence/runtime-maca-c500-20261221/header-signatures.txt
+  header_signatures_sha256: 1f9891995ad93ae45d49c88a0cf8df908b8b71935c7b2dcb8c172b9faedbe70c
+  compile_command: mxcc -x maca -std=c++17 -O2 runtime_smoke.cpp -o runtime_smoke
+    --maca-path=/opt/maca
+  compile_rc: 0
+  compile_log_lines: 0
+  compile_warning_lines: 0
+package_identity:
+  sdk_version_file: /opt/maca-3.10.1/Version.txt (Version:3.10.1.11)
+  runtime_include_dir: /opt/maca/include/mcr
+  runtime_library: /opt/maca/lib/libmcruntime.so
+original_material:
+  resource: sources/evidence/runtime-maca-c500-20261221/raw-output.txt
+  sha256: e6660fc651adcb2b98cccff2a81bf464e13699d279c2467b78f4332ecc476fab
+  locator: raw-output.txt
+verification_status: complete
+gaps: []
+summary: 'Single idle C500 GPU 0 (MACA 3.10.1.11, KMD 2.15.9, mx-smi 3.100.0, BIOS
+  1.25.1.0, mxcc 1.0.0 (a4e493749b)): executed 1024-float runtime smoke compiled with
+  zero warnings and ran exit 0. mcGetDeviceCount returned 1 under CUDA_VISIBLE_DEVICES=0
+  MACA_VISIBLE_DEVICES=0 (mx-smi shows 8 attached); mcDeviceProp_t reported MetaX
+  C500, major 10 minor 0, multiProcessorCount 104, warpSize/waveSize 64, maxThreadsPerBlock
+  1024, maxThreadsPerMultiProcessor 2048, sharedMemPerBlock/sharedMemPerMultiprocessor/sharedMemPerBlockOptin
+  65536, regsPerMultiprocessor 131072, l2CacheSize 8388608, totalGlobalMem 68283269120.
+  mcSetDevice(-1) returned 101 mcErrorInvalidDevice; mcPeekAtLastError returned 101
+  twice while mcGetLastError returned 101 then 0. mcMallocHost/mcMalloc/mcMemcpy/mcMalloc/mcMemcpyAsync/mcMemsetAsync/mcStreamCreateWithFlags/mcStreamQuery/mcStreamSynchronize/mcEventCreate/mcEventRecord/mcStreamWaitEvent/mcEventQuery/mcEventElapsedTime
+  all returned 0; two-stream fork/join vector add and mcLaunchKernel matched CPU reference
+  (mismatch 0), mcFuncGetAttributes reported numRegs 8, maxThreadsPerBlock 512, maxDynamicSharedSizeBytes
+  65536, binaryVersion/ptxVersion 10; mcStreamAddCallback and mcLaunchHostFunc each
+  ran exactly once with status mcSuccess before mcStreamSynchronize returned; elapsed_ms
+  1.458944; teardown and frees returned 0. mcEventQuery returned mcSuccess before
+  sync, after sync, and on an unrecorded event. Boundary: single container/GPU/SDK
+  snapshot, success path and one invalid-device call only; module launch, async device
+  errors, callback error status, OOM and multi-GPU/IPC were not tested; sdk header
+  signatures/hashes are recorded in header-signatures.txt.'
+results:
+- id: device_query
+  device_count: 1
+  attached_gpus_mx_smi: 8
+  name: MetaX C500
+  major: 10
+  minor: 0
+  multi_processor_count: 104
+  attr_multi_processor_count: 104
+  warp_size: 64
+  wave_size: 64
+  max_threads_per_block: 1024
+  max_threads_per_multi_processor: 2048
+  shared_mem_per_block: 65536
+  shared_mem_per_multiprocessor: 65536
+  shared_mem_per_block_optin: 65536
+  regs_per_multiprocessor: 131072
+  l2_cache_size: 8388608
+  total_global_mem: 68283269120
+  compute_mode_attr: 0
+  current_device_before_after:
+  - 0
+  - 0
+- id: error_state
+  invalid_set_device_rc: 101
+  invalid_set_device_name: mcErrorInvalidDevice
+  invalid_set_device_str: invalid device ordinal
+  peek1: 101
+  peek2: 101
+  get_last_error1: 101
+  get_last_error2: 0
+- id: memory
+  bytes: 4096
+  mcMallocHost_rc: 0
+  mcMalloc_rc:
+  - 0
+  - 0
+  - 0
+  - 0
+  mcMemcpy_H2D_rc:
+  - 0
+  - 0
+  mcMemsetAsync_rc: 0
+  memset_bad_bytes: 0
+  mcFree_rc:
+  - 0
+  - 0
+  - 0
+  - 0
+  mcFreeHost_rc: 0
+- id: stream_event
+  stream_create_rc:
+  - 0
+  - 0
+  event_create_count: 5
+  stream_sync_rc:
+  - 0
+  - 0
+  stream_query_before_sync:
+    rc: 0
+    name: mcSuccess
+  event_query_done_before_sync:
+    rc: 0
+    name: mcSuccess
+  event_query_done_after_sync: 0
+  event_query_unrecorded:
+    rc: 0
+    name: mcSuccess
+  elapsed_ms: 1.458944
+  add_mismatch: 0
+- id: launch
+  stream_launch_getLastError_rc: 0
+  mcLaunchKernel_rc: 0
+  mcLaunchKernel_getLastError_rc: 0
+  mcDeviceSynchronize_rc: 0
+  mismatch: 0
+  mcFuncGetAttributes_rc: 0
+  attr_numRegs: 8
+  attr_maxThreadsPerBlock: 512
+  attr_sharedSizeBytes: 0
+  attr_maxDynamicSharedSizeBytes: 65536
+  attr_binaryVersion: 10
+  attr_ptxVersion: 10
+- id: callback_hostfunc
+  streamAddCallback_rc: 0
+  callback_done_at_sync_return: true
+  callback_calls: 1
+  callback_status: 0
+  launchHostFunc_rc: 0
+  hostfunc_done_at_sync_return: true
+  hostfunc_calls: 1
+- id: teardown
+  destroy_bad: 0
+  passed: true
+- id: header_audit
+  sdk_version: 3.10.1.11
+  sdk_version_file: /opt/maca-3.10.1/Version.txt
+  header_hashes:
+    mc_runtime.h: aca8d821398ae179dac5eb38f22ef30af3cf71ebcfe4b3c586820a68b54b8516
+    mc_runtime_api.h: 96c7d8c754398675639be056180f9a78c14235f77f2b33ab5f42f2d2038dc973
+    mc_runtime_types.h: fe20ece034bb687fde37a5e985dfcb2bb15115f053ec1c9b6ab008aeef873c2b
+    maca.h: d39b492c8f3ab489eee06d4ad3ffc05441ac96d222512bc5262f052b0a151371
+    mc_common.h: 846f738cd600d3d7da121f447a8ca0b7838aca41c00bb67b1c64431c44ba85d0
+    mc_typedef.h: 4a60108ad16b03a1c647ffd03b7f5d68b7cfed281f5277043efe9a72568ec6f2
+    mc_runtime_api_deprecated.h: 448e1ded6f2e819c9129d4aa8ff6f0384b0d6eca13a17cd2647b415652d57332
+  libmcruntime_so_sha256: 8db7eaaff6fee866e00ff7cce1bdb6a78d746c5d2f4cfc3d781081cc724f8e9a
+  signatures_file: sources/evidence/runtime-maca-c500-20261221/header-signatures.txt
+  signatures_sha256: 1f9891995ad93ae45d49c88a0cf8df908b8b71935c7b2dcb8c172b9faedbe70c
+  key_declarations:
+    mcGetDeviceCount: mc_runtime_api.h#L596
+    mcGetDevice: mc_runtime_api.h#L585
+    mcGetDeviceProperties: mc_runtime_api.h#L618
+    mcDeviceGetAttribute: mc_runtime_api.h#L337
+    mcSetDevice: mc_runtime_api.h#L651
+    mcMalloc: mc_runtime_api.h#L2579
+    mcFree: mc_runtime_api.h#L2594
+    mcMallocHost: mc_runtime_api.h#L2628
+    mcFreeHost: mc_runtime_api.h#L2643
+    mcMemcpy: mc_runtime_api.h#L2859
+    mcMemcpyAsync: mc_runtime_api.h#L2891-L2892
+    mcMemset: mc_runtime_api.h#L3494
+    mcMemsetAsync: mc_runtime_api.h#L3513
+    mcStreamCreate: mc_runtime_api.h#L933
+    mcStreamCreateWithFlags: mc_runtime_api.h#L952
+    mcStreamDestroy: mc_runtime_api.h#L996
+    mcStreamQuery: mc_runtime_api.h#L1101
+    mcStreamSynchronize: mc_runtime_api.h#L1116
+    mcStreamWaitEvent: mc_runtime_api.h#L1138
+    mcStreamAddCallback: mc_runtime_api.h#L1180-L1181
+    mcLaunchKernel: mc_runtime_api.h#L1468-L1469
+    mcModuleLaunchKernel: mc_runtime_api.h#L1543-L1547
+    mcLaunchHostFunc: mc_runtime_api.h#L1736
+    mcFuncGetAttributes: mc_runtime_api.h#L1757
+    mcEventCreate: mc_runtime_api.h#L1876
+    mcEventCreateWithFlags: mc_runtime_api.h#L1899
+    mcEventRecord: mc_runtime_api.h#L1928
+    mcEventSynchronize: mc_runtime_api.h#L1981
+    mcEventElapsedTime: mc_runtime_api.h#L2013
+    mcEventQuery: mc_runtime_api.h#L2066
+    mcEventDestroy: mc_runtime_api.h#L2084
+    mcGetLastError: mc_runtime_api.h#L2296
+    mcPeekAtLastError: mc_runtime_api.h#L2308
+    mcModuleLoad: mc_runtime_api.h#L4548
+    mcModuleGetFunction: mc_runtime_api.h#L4575
+    mcMallocAsync: mc_runtime_api.h#L5683
+    mcFreeAsync: mc_runtime_api.h#L5649
+    mcMallocFromPoolAsync: mc_runtime_api.h#L5712
+    mcStreamCallback_t: mc_runtime_types.h#L1590
+    mcHostFn_t: mc_runtime_types.h#L2107
+    mcDeviceProp_t: mc_runtime_types.h#L1083-L1215
+    mcFuncAttributes: mc_runtime_types.h#L1633-L1644
+  global_exception_search: no matches for GlobalException/mcSetGlobal/mcRegisterGlobal
+    in /opt/maca/include/mcr/
+  deprecated_launch_error_decls: mc_runtime_api_deprecated.h#L74-L76 mcGetLaunchKernelError/mcResetLaunchKernelError
+    (no doc comment)

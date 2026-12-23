@@ -1,0 +1,64 @@
+Evidence ID: c500-mctlass-dense-gemm-20261221
+Observed at: 2026-12-21 (UTC)
+Target: one idle MetaX C500 GPU (GPU 0) in an existing container; no package installs, no service changes, no persistent container files (temp dir removed).
+Sanitization: host/IP/SSH user/container name, PCI bus-id, device UUID, wall-clock timestamps, and SSH transport warnings omitted.
+Raw observation files in this directory:
+  - probe_device_env.py: device properties/version probe (stdin-piped; prints one DEVICE_ENV JSON line)
+  - probe_mctlass_env.py: installed mcTlass/mctlassEx header/version/hash probe (stdin-piped; prints one MCTLASS_ENV JSON line)
+  - probe_dense_gemm.cu: minimal BF16 dense GEMM probe built with mxcc against installed mcTlass headers; prints MCTLASS_INFO and MCTLASS_GEMM JSON lines; exits 0 only on pass
+  - raw-output.txt: this file (sanitized environment excerpt + exact probe stdout; hash recorded in sources/observations/obs-c500-mctlass-dense-gemm-20261221.yaml)
+
+[pre-run device / driver excerpt; timestamps and bus-id omitted]
+Attached GPUs: 8
+MX-SMI version: 3.100.0
+Kernel Mode Driver Version: 2.15.9
+MACA Version: 3.10.1.11
+BIOS Version: 1.25.1.0
+GPU 0: MetaX C500, GPU-Util 0%, Memory-Usage 858/65536 MiB, GPU-State Available, 57W/350W, 33C, P0 (selected idle GPU)
+GPU 1-6: MetaX C500, GPU-Util 0%, Memory-Usage 858/65536 MiB, GPU-State Available (idle; not used)
+GPU 7: MetaX C500, GPU-Util 1%, Memory-Usage 858/65536 MiB, GPU-State Not Available (excluded)
+Processes: no process found
+
+[post-run GPU 0 excerpt]
+GPU 0: MetaX C500, GPU-Util 0%, Memory-Usage 858/65536 MiB, GPU-State Available, 57W/350W, 33C, P0
+Processes: no process found
+
+[idle clock / board power GPU 0; bus-id omitted]
+XCORE: 428 MHz; MC: 1800 MHz; VPUE: 535 MHz; VPUD: 525 MHz
+Board power Total: 58.611 W; Limit: 350.000 W
+
+[compiler]
+$ mxcc --version
+mxcc version 1.0.0 (a4e493749b)
+Target: x86_64-unknown-linux-gnu
+Thread model: posix
+InstalledDir: /opt/maca-3.10.1/mxgpu_llvm/bin
+
+[installed mcTlass version header excerpt]
+/opt/maca -> /opt/maca-3.10.1
+$ grep -E 'MCTLASS_(MAJOR|MINOR|PATCH)|version =|getGitRevision' /opt/maca-3.10.1/include/mctlass/version.h
+#define MCTLASS_MAJOR 2
+#define MCTLASS_MINOR 10
+#define MCTLASS_PATCH 0
+    std::string version = "2.10.0";
+  inline std::string getGitRevision() {
+    return "";
+  }
+
+[exact probe stdout: device]
+DEVICE_ENV {"all_property_names": ["L2_cache_size", "clock_rate", "gcnArchName", "is_integrated", "is_multi_gpu_board", "major", "max_threads_per_block", "max_threads_per_multi_processor", "memory_bus_width", "memory_clock_rate", "minor", "multi_processor_count", "name", "pci_bus_id", "pci_device_id", "pci_domain_id", "regs_per_multiprocessor", "shared_memory_per_block", "shared_memory_per_block_optin", "shared_memory_per_multiprocessor", "total_memory", "uuid", "warp_size"], "capability": [8, 0], "current_device": 0, "device_count_visible": 1, "device_name": "MetaX C500", "device_properties": {"L2_cache_size": 8388608, "clock_rate": 1600000, "gcnArchName": "MetaX C500", "is_integrated": 0, "is_multi_gpu_board": 0, "major": 8, "max_threads_per_block": 1024, "max_threads_per_multi_processor": 2048, "memory_bus_width": 4096, "memory_clock_rate": 1800000, "minor": 0, "multi_processor_count": 104, "name": "MetaX C500", "regs_per_multiprocessor": 131072, "shared_memory_per_block": 65536, "shared_memory_per_block_optin": 65536, "shared_memory_per_multiprocessor": 65536, "total_memory": 68283269120, "warp_size": 64}, "python": "3.12.11", "torch": "2.10.0+metax3.10.1.3", "torch_version_cuda_compat": "11.6", "torch_version_maca": "3.10.1.3"}
+
+[exact probe stdout: mctlass environment]
+MCTLASS_ENV {"header_counts": {"mctlass": 653, "mctlassEx": 1}, "include_dir": "/opt/maca-3.10.1/include", "key_header_hashes": {"mctlass/arch/arch.h": {"bytes": 3372, "exists": true, "sha256": "2054342a46b2bbd5f5e588d1d5e11577b3c7a627a795f50f00303759b144c279"}, "mctlass/arch/maca_mma.h": {"bytes": 11888, "exists": true, "sha256": "d3903b82908f9c14033f0e16defce78dd5683fd52eaac7b6b447bcd16fba3df1"}, "mctlass/gemm/device/gemm.h": {"bytes": 25160, "exists": true, "sha256": "548e7e5e5158ac33c9c973dc47c47f5395ae59548d5ee5354cc3d1955cc0c05f"}, "mctlass/gemm/device/maca_gemm_grouped.h": {"bytes": 11389, "exists": true, "sha256": "a6b0d0cb437eb781eae994235d78ee55fdca6f20c44873c070edab98f9f77d09"}, "mctlass/gemm/threadblock/maca_mma_multistage.h": {"bytes": 3786, "exists": true, "sha256": "517f0a52926d5ed5ff4b332810d541de038283f1ce20b800bb99cc64a2eae15c"}, "mctlass/gemm/warp/maca_mma_tensor_op.h": {"bytes": 7534, "exists": true, "sha256": "bd34c306b04e4c31de92514af3c6a304a073421afd9e0430782ae4eee8bb4ae0"}, "mctlass/kernel_launch.h": {"bytes": 2796, "exists": true, "sha256": "292d1235bcb44d83619f14e7261cb507ea742f31c51da203f26a9352a8d21c7a"}, "mctlass/mctlass.h": {"bytes": 7967, "exists": true, "sha256": "9fcb4c55ead4cb5defd63aeb74e393658a7f6eb5607c470cfb29c053fd3118f6"}, "mctlass/version.h": {"bytes": 858, "exists": true, "sha256": "98e217477162a2ce95cd74f496191de3ef90ab6aac278f7cda47487a014f7791"}, "mctlassEx/mctlassEx.h": {"bytes": 20954, "exists": true, "sha256": "ad51cba1c1a48289169635e1eb32f41cc138a0dc1260e24256d9445de1f187ce"}}, "lib_hashes": {"libmctlassEx.so": {"bytes": 358625080, "exists": true, "sha256": "82dbecd1f3de324aa5b877c11bb43061cd1477546a004ea3fe33444d04716ce6"}, "mctlassEx_xcore1000.mcfb": {"bytes": 339980, "exists": true, "sha256": "29e0aa457ad503d2d07496e3a703f0b5114c4e655eb9bb6a7e9c5f19318913a6"}, "mctlassEx_xcore1500.mcfb": {"bytes": 229388, "exists": true, "sha256": "fa3dd4f3b947669187275dd6513d5f4215237e6b16d535c0c0140bfb6241506f"}, "mctlassEx_xcore1600.mcfb": {"bytes": 1351692, "exists": true, "sha256": "f98513abe39b99b2a79d15a332d96afa3952ce63ee35002ede5e3df1469e007d"}}, "maca_realpath": "/opt/maca-3.10.1", "mctlassEx_python_package": {"direct_url_url_basename": "mctlassEx-0.1.1%2Bmetax3.10.1.3torch2.10-cp312-cp312-linux_x86_64.whl", "name": "mctlassEx", "version": "0.1.1+metax3.10.1.3torch2.10"}, "mctlassEx_wheel_archive_sha256": "sha256=a100428b0f4f9eae2da9c9a10f0339c502c5960075d375a681dc652c7563642b", "mctlass_git_revision": "", "mctlass_header_version": "2.10.0", "mctlass_macros": {"major": 2, "minor": 10, "patch": 0}}
+
+[build]
+$ mxcc -x maca -std=c++17 -O2 -Wno-macro-redefined -I/opt/maca/include probe.cu -o probe --maca-path=/opt/maca -lmcruntime
+COMPILE_RC=0
+COMPILE_LOG_LINES=269
+COMPILE_WARNING_LINES=22
+6 warnings generated when compiling for host.
+
+[exact probe stdout: dense GEMM]
+MCTLASS_INFO version=2.10.0 git_revision= major=2 minor=10 patch=0
+MCTLASS_GEMM {"dtype":"bf16","M":128,"N":128,"K":128,"threadblock":"128x128x128","warp":"64x64x128","instr":"16x16x16","stages":2,"alignA":4,"alignB":4,"threads":256,"workspace":0,"can_implement":0,"init_status":0,"run_status":0,"sync_rc":0,"sync_name":"no error","sentinel_bit_pattern":"0x7FC0","sentinel_remaining":0,"nan_count":0,"mismatch":0,"max_abs":0.00381660461,"rmse":0.00144224636,"atol":0.01,"rtol":0.01,"c0":0.578125,"c11":-0.77734375,"c_last":1.1796875,"passed":true}
+RUN_RC=0

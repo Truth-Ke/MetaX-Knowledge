@@ -1,0 +1,103 @@
+===== sources/evidence/general/scripts/adapter.py
+CASE adapter_memory per_layer=262144 B per_adapter=32 MiB
+  slots=8 max_rank=64 slot_pool=1024 MiB load=1.3422 ms expected_miss_add=0.2684 ms
+CASE distributed_adapters full=262144 B partial=163840 B fully=65536 B (TP=4)
+  MACs/token/rank full=131072 fully=32768; T=16 payload=131072 B saved_compute=0.0315 us vs alpha=2.0 us T_cross=1017.25 tok
+CASE heterogeneous_batching delta_macs=33554432 launches/req=32 grouped=4 saved=140 us/layer
+  sort_proxy=2048.0 seg_w=[0, 0, 1] seg_lens=[3, 2, 1] indptr=[0, 3, 5, 6]
+CASE tenant_isolation shared_prompt_flops=14.34 TFLOPs recompute=47.79 ms at F=300 TFLOP/s
+  global_lru: B_hit=0% (A occupies slots); reserved_1_slot: B_hit=100%, illustrative A_capacity=3/5
+SUMMARY adapter PASS
+===== sources/evidence/general/scripts/attention.py
+CASE attention_algorithms online_softmax_exact=[1.55676994114594, -0.3198871230560296] merged=[1.5567699411459397, -0.31988712305602957]
+  kv_per_token_per_layer=4096 kv_total=4 GiB split=8 per_split=512 MiB partial/layer=65536 B ratio=0.048828% t_read@2TB/s=2.147 ms
+CASE attention_architectures bytes/token/layer MHA=16384 GQA=4096 MQA=512 MLA=1152
+  ratios MHA/GQA=4.00 MHA/MQA=32.0 MHA/MLA=14.22 GQA/MLA=3.56; FLOP/B={'MHA': 1.0, 'GQA': 4.0, 'MQA': 32.0}; SWA_fraction=0.125
+CASE attention_backend_dispatch valid_candidates=['fa3', 'trtllm_mha', 'flashinfer', 'triton'] fa2_gate_cases=[(192, 192, True), (80, 80, False), (192, 320, False)]
+CASE attention_data_layout NHD_offset=21320704 HND_offset=21318144 diff=-2560 HND_align_ok_size=1008 vector_X=8
+CASE attention_kernels Bq_waste=99.2188% kv_read=4 GiB partial=2 MiB per_split_ctx=4096 page64_only={64}
+SUMMARY attention PASS
+===== sources/evidence/general/scripts/communication.py
+CASE collective_algorithms small S=4096 ring=28.03584us tree=12.04096us one-shot=2.14336us
+  large S=8388608 ring=101.400us two-shot=77.400us tree=95.886us one-shot=295.601us
+  crossover_oneshot_ring=967.3 KiB
+CASE communication_overlap C=10.0 K=4.0 c_sm=0.15 T_seq=14.0 T_real=11.5 saving=2.5 ms
+  K=C saving=8.5 ms; K=2C saving=10.0 ms; handoff=6 us; band=[5,20] ms
+CASE communication_primitives N=8 S=1048576 rows={'allreduce_ring': (1835008.0, 14), 'reduce_scatter_ring': (917504.0, 7), 'all_gather_ring': (917504.0, 7), 'broadcast_tree': (3145728, 3), 'all_to_all': (1048576, 1), 'send_recv': (1048576, 1)}
+  timings_us=allreduce_ring:37.1750, reduce_scatter_ring:18.5875, all_gather_ring:18.5875, broadcast_tree:21.7286, all_to_all:7.2429, send_recv:7.2429
+CASE interconnect_network S=128MiB direct=5.3687 ms staged_host=10.7374 ms intra_nvlink=0.3355 ms
+  shared_nic_per_gpu=12.5 GB/s hop3=6 us ring14_penalty=84.0 us oneshot_penalty=6 us
+SUMMARY communication PASS
+===== sources/evidence/general/scripts/disaggregation.py
+CASE pd_disaggregation P=2048 G=128 kv_bytes=256 MiB transfer=5.369 ms handoff=6.369 ms
+  break_even_tpot_inflation=49.76 us/step; 2ms_penalty_total=256 ms; prefill_ref=95.57 ms
+CASE kv_handoff P=4096 MHA=128 MiB MLA=36 MiB t_long=6.555 ms
+  short P=128 bytes=4 MiB t_short=3.305 ms fixed_share=96.83%
+CASE pd_transfer_optimization requests per-token-layer=65536 staged=32 saved_at_1us=65.504 ms
+  reuse H=3072 N=1024 sent_fraction=0.25 t_full=3.355 ms t_suffix=0.839 ms
+CASE multiturn_pd H=3072 N=512 hit=0.8571 sent_fraction=0.1429
+  compute_full=167.25 ms saved=143.36 ms handoff=3.478 ms; H=64 saved=2.987 ms
+CASE epd E=1024 emb=8 MiB transfer=0.336 ms handoff=1.336 ms
+  small E=64 emb=512 KiB handoff=1.021 ms (RTT-dominated)
+CASE afd T=8 layer_bytes=65536 B xfer=0.6554 us A=0.1 ms F=0.2 ms colocated=0.30000000000000004 ms
+  rtt10us afd=0.2050 ms vs seq=0.30000000000000004 ms; prefill T=2048 bytes=16 MiB xfer=0.168 ms
+CASE frontend_disaggregation qps=20.0 render+derender=400 ms/s engine_budget=500 ms util=0.80 hop_overhead=2 ms
+CASE multistage_serving stages=[10.0, 30.0, 10.0, 20.0] serial_request=70.0 ms bottleneck=30.0 ms
+  N=10 serial_total=700.0 ms pipelined_total=390.0 ms ratio=1.79; per-request latency >= sum+transfers
+SUMMARY disaggregation PASS
+===== sources/evidence/general/scripts/fundamentals.py
+CASE communication_cost_top S=8192 bytes rounds=14 bytes/rank=14336
+  T_collective=28.0717 us crossover_S=3.20 MB T(S*2)=28.1434 us
+  per_layer(2 AR)=56.1434 us 32_layers=1.7966 ms little_in_system=20.0
+CASE communication_cost_model bytes=270532608 (258 MiB) t_xfer=6.7633 ms
+  t_handoff=7.8633 ms speed=37.25 GB/s overlap_ratio=0.40
+  T_seq=14.0 T_perfect=10.0 T_real(c_sm=0.15)=11.5 ms
+  staging_requests 4096->32 saved=4.064 ms at 1us/req
+CASE latency_throughput_goodput TTFT=0.4s TPOT=25ms n_out=101 E2EL=2.90s
+  throughput=10.0 req/s goodput=9.2 req/s attainment=0.92
+  batch_tokens_per_s=[500.0, 800.0, 800.0] rho=0.75 Wq_item=3.75 ms little=1.2
+CASE memory_hierarchy kv/token=131072 B (128 KiB) ctx=8192 per_req=1 GiB
+  tokens=196608 conc@8192=24 waste100=15.00%/7.50% waste8192=0.1831%
+  read=22.590 GB AI=9.92 FLOP/B ridge=150.0; breakeven_BW=2.8087 GB/s restore=5.243us recompute=46.67us
+CASE request_lifecycle TTFT=159 ms E2E=2650 ms decode_total=2475 ms
+  10req/s in_system=26.5 +20ms_stage_concurrency=0.2
+SUMMARY fundamentals PASS
+===== sources/evidence/general/scripts/graph_kernel.py
+CASE cuda_graph decode_eager=800 us replay=210 us ratio=3.81; prefill_launch_share=2.91% pad_waste(5->8)=37.5%
+CASE runtime_graph_management buckets=[1, 2, 4, 8, 16, 32] avg_util=0.8281 startup=3.0s
+CASE torch_compile saved_per_call=57 us compile=20s break_even_calls=350877 10shape_startup=200s
+CASE gemm_gemv M=1 AI=0.9995 FLOP/B (memory-bound at ridge 150); M=512 AI=409.6 FLOP/B (compute-bound)
+CASE kernel_dispatch predicate=20.0us kernel=5.0us ratio=4.0 cached=1.0us; eligible_without_backend=['jit', 'aot']
+CASE kernel_fusion intermediate=32 MiB saved_traffic=64 MiB (33.55 us at 2TB/s) + one launch ~3 us
+CASE memory_access sector_waste=0.875 warp_vec_bytes=512 bank_conflict_stride32=32 stride33_coprime=1
+CASE runtime_kernels launches_50x3us=150 us; sampling_read(B=32)=15.625 MiB t@2TB/s=8.192 us; full_logit_rw=0.977 MiB/row
+SUMMARY graph_kernel PASS
+===== sources/evidence/general/scripts/input_multimodal.py
+CASE input_reduction T=4096->2048 linear_full=191.15 ms linear_reduced=95.57 ms
+  prefill_saved_fraction(r=0.5,lin=0.8,quad=0.2)=0.55
+CASE semantic_cache h=0.3 C_engine=0.2 h_fp=0.005 net=5.00 ms; h_fp=0.02 net=-145.00 ms
+CASE model_cascade p=0.1 E_cost=42.0 ms E_quality=0.818 p_Q95=0.833 p_cost=0.868 esc_lat=222 ms
+CASE audio_serving 10min48kstereo=109.86 MiB 16kmono=18.31 MiB clip75s_chunks=3
+  search_windows/cut=10 total=20; streaming first_emit_chunk2=4.0s
+CASE multimodal_runtime colocated_step=200 ms llm_only=140 ms emb=8 MiB handoff=1.336 ms < E=80 ms
+SUMMARY input_multimodal PASS
+===== sources/evidence/general/scripts/kv_cache.py
+CASE kv_lifecycle free_pages=230 ref_ok; retract T=2048 recompute=95.57 ms restore@25GB/s=10.74 ms
+CASE paged_kv_allocation contiguous=32 GiB used_avg1000=3.9375 GiB pages/req=63 waste=0.794% table_entries=2016
+CASE prefix_cache hit=2048/4096 saved=95.57 ms kv_saved=256 MiB collision_est(n=1e9,64bit)=0.0267
+CASE kv_layout_addressing NHD_offset=102519808 HND_offset=102566400 diff=46592 run_nhd=4096 run_hnd=32768 page_bytes=262144
+CASE kv_quantization elems=8192 bf16=16384 fp8=8192 fp4=4096 fp4+scale=4224 saving=3.88x e4m3_maxrel=0.0625 e5m2_maxrel=0.125 score_err_std=0.0044
+CASE cache_offload_tiering bytes/token=524288 t_recompute_us=93.33 bw_cross_GBs=5.617 transfer_1GiB_ms=53.69 write_1024tok_ms=26.84 L1=1024MiB L2=2048MiB
+CASE eviction_admission cap=2 lru_hits=2 lfu_hits=3 slru_hits=5 evictions_if_free3_need4_low2=3
+CASE hybrid_state full_kv_per_token=131072 ssm_bf16=12582912 ssm_int8=6291456 conv=24576 ckpt_4096_stride64=391.5MiB full_4096=512MiB
+CASE kv_transfer_connector total=32MiB t_data_ms=0.671 setup_ms=0.2 poll_observed_ms=0.900 shared8_ms=5.369 chunk_ms=0.168
+CASE recurrent_state_pool slots=64 reserved=1 usable=0.9846 bf16_total=1040MiB ckpt_slot=8.5MiB ckpt_capacity=122 load_ms=0.446 recompute_ms=95.57
+SUMMARY kv_cache PASS
+===== sources/evidence/general/scripts/moe.py
+CASE router_expert_selection chosen_group=1 picked=[4, 7] weights=[0.6053, 0.3947] gscores=[1.3809, 1.5552] softmax_sum=1.000000 renorm_top1=0.7311
+CASE token_dispatch T=64 K=2 rows=128 expanded_MiB=1.00 aligned_bound=248 per_rank_rows=16.0 cross_MiB=0.88 valid_rows=126
+CASE expert_compute flops/token=352321536 weight_MiB=336 ridge=150.0 AI(m=16)=16.0 AI(m=512)=512.0 roofline_m16_us=176.16 skew=3.0x
+CASE combine out=[0.8, 0.40000000000000013, 1.4, 1.3] expanded_MiB=1.00 final_MiB=0.50 sep_traffic=2621440 fused_traffic=1572864 ratio=1.67
+CASE expert_load_balance logical=16 physical=20 local_per_rank=5 max_before=100 max_after=50.0 util_before=0.17 util_after=0.27 interval=1000
+CASE moe_pipeline serial_ms=0.90 pipelined_2chunk_ms=0.70 save=22.2% sm_frac=0.9773 tail_serial=0.45 tail_overlap=0.2558
+SUMMARY moe PASS

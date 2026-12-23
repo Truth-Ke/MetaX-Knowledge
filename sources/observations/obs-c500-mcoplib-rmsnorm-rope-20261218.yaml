@@ -1,0 +1,132 @@
+kind: experiment
+title: C500 mcoplib RMSNorm/RoPE installed-wheel BF16 correctness run (2026-12-18)
+source_id: local-c500-observation
+observed_at: '2026-12-18'
+environment:
+  chip: c500
+  device: MetaX C500 (65536 MiB, GPU 0 only, idle before run)
+  maca_version: 3.10.1.11
+  driver_version: KMD 2.15.9
+  mx_smi_version: 3.100.0
+  bios_version: 1.25.1.0
+  compiler_version: mxcc 1.0.0 (a4e493749b)
+  torch_version: 2.10.0+metax3.10.1.3
+  python_version: 3.12.11
+  framework: mcoplib direct op (no SGLang server or KV-cache run)
+  sglang_installed_version: 0.5.19+512ddff883.maca3.10.1.13 (not imported or used)
+  isolation: CUDA_VISIBLE_DEVICES=0 MACA_VISIBLE_DEVICES=0; torch device_count=1
+  seed: 20261218
+  repro_path: sources/evidence/c500-mcoplib-rmsnorm-rope-20261218/repro.py
+  repro_sha256: fb180c76f9cfe95a0debeeb7a1c2b575eb3674a4ecd4015769c7ea289702b99e
+package_identity:
+  name: mcoplib
+  version: 0.4.13+g7419a0a.maca3.9.0.31.torch2.10
+  build_commit_short: 7419a0a
+  full_sha: unknown
+  build_maca_version: 3.9.0.31
+  build_torch_version: 2.10.0+metax3.9.0.8
+  op_binary: mcoplib/op.cpython-312-x86_64-linux-gnu.so
+  op_binary_sha256: e645d538015ca6f108f4ae52c90b1d32dbbaa7d3d808ae82bdbc2aadb0641e23
+  c_binary_sha256: f88cb5ec0dc885e8bcf056ab048aeedff8600db634d2d0af3c5481a07f0599f4
+  sgl_kernel_binary_sha256: 617e614583343e8735f449d05d76ed3c78a167e6223eb659aebaf47555a337e1
+original_material:
+  resource: sources/evidence/c500-mcoplib-rmsnorm-rope-20261218/raw-output.txt
+  sha256: 3c2880fc1617924b1e3d17c819494cc4cc42f85c46f91f55a09a14abec08c049
+  locator: raw-output.txt
+verification_status: complete
+gaps: []
+summary: 'Exact installed-binary observation: on one MetaX C500 GPU 0 with seed 20261218, installed mcoplib 0.4.13+g7419a0a (op binary SHA256 e645d538...41e23) passed 3/3 BF16 RMSNorm shapes and 3/3 BF16 packed NeoX RoPE configs vs FP32 PyTorch references (atol=1e-2, rtol=1e-2, cos>=0.9999); max|out - bf16(ref)| was 0.0 for RMSNorm and <=3.15e-9 for RoPE, no failures. Boundary: the wheel reports only short commit 7419a0a (full 40-hex source commit unknown); runtime MACA 3.10.1.11 vs wheel build MACA 3.9.0.31 prints a compatibility warning; results bind only to the recorded binary hash and these exact inputs, and do not establish other shapes, FP16/FP32 weights, residual/fused-add, non-contiguous inputs, SGLang/KV-cache paths, C550/C600U behavior, source-level equivalence, or performance.'
+results:
+- id: rmsnorm_bf16
+  op: mcoplib.op.rms_norm
+  call: rms_norm(out, input, weight, eps=1e-6, after_res=None, residual=None, rms_div=False)
+  seed: 20261218
+  reference: FP32 PyTorch y = x_fp32 * rsqrt(mean(x_fp32^2, dim=-1) + eps) * w_fp32
+  tolerance:
+    atol: 0.01
+    rtol: 0.01
+    cos_min: 0.9999
+    max_abs_vs_bf16_ref_max: 0.01
+  passed: true
+  cases:
+  - shape: [1, 4096]
+    input_dtype: bfloat16
+    weight_dtype: bfloat16
+    out_dtype: bfloat16
+    max_abs_vs_fp32_ref: 0.024644851684570312
+    mean_abs_vs_fp32_ref: 0.0008833232568576932
+    max_rel_vs_fp32_ref_floor1e-3: 0.0037932205013930798
+    max_abs_vs_bf16_ref: 0.0
+    cos_sim_vs_fp32_ref: 0.9999986290931702
+    strict_equal_out_vs_bf16_ref: true
+    allclose_vs_fp32_ref: true
+    passed: true
+  - shape: [4, 4096]
+    input_dtype: bfloat16
+    weight_dtype: bfloat16
+    out_dtype: bfloat16
+    max_abs_vs_fp32_ref: 0.01710224151611328
+    mean_abs_vs_fp32_ref: 0.0008797229966148734
+    max_rel_vs_fp32_ref_floor1e-3: 0.003890459192916751
+    max_abs_vs_bf16_ref: 0.0
+    cos_sim_vs_fp32_ref: 0.9999986886978149
+    strict_equal_out_vs_bf16_ref: true
+    allclose_vs_fp32_ref: true
+    passed: true
+  - shape: [3, 3584]
+    input_dtype: bfloat16
+    weight_dtype: bfloat16
+    out_dtype: bfloat16
+    max_abs_vs_fp32_ref: 0.015614509582519531
+    mean_abs_vs_fp32_ref: 0.0008645566995255649
+    max_rel_vs_fp32_ref_floor1e-3: 0.0038802865892648697
+    max_abs_vs_bf16_ref: 0.0
+    cos_sim_vs_fp32_ref: 0.9999987483024597
+    strict_equal_out_vs_bf16_ref: true
+    allclose_vs_fp32_ref: true
+    passed: true
+- id: rope_bf16
+  op: mcoplib.op.rotary_embedding
+  call: rotary_embedding(packed_qkv, accum_q_lens, accum_q_lens, cache_lens, cos, sin, q_head_num, kv_head_num, rope_offset)
+  seed: 20261218
+  reference: FP32 NeoX rotate-half using FP32 cos/sin table (same convention as mcoplib unit_test/test_op_rotary_embedding.py)
+  tolerance:
+    atol: 0.01
+    rtol: 0.01
+    cos_min: 0.9999
+    max_abs_vs_bf16_ref_max: 0.01
+  passed: true
+  cases:
+  - config: {q: 4, kv: 2, head_dim: 128, rope_dim: 128, rope_offset: 0, batch: 2, cache_len: 16, q_len: 4}
+    packed_shape: [8, 6, 128]
+    dtype: bfloat16
+    max_abs_vs_fp32_ref: 0.006348133087158203
+    mean_abs_vs_fp32_ref: 0.0005718704196624458
+    max_rel_vs_fp32_ref_floor1e-3: 0.003840463003143668
+    max_abs_vs_bf16_ref: 3.14321368932724e-09
+    cos_sim_vs_fp32_ref: 0.9999986290931702
+    strict_equal_out_vs_bf16_ref: false
+    allclose_vs_fp32_ref: true
+    passed: true
+  - config: {q: 8, kv: 4, head_dim: 128, rope_dim: 128, rope_offset: 0, batch: 2, cache_len: 32, q_len: 1}
+    packed_shape: [2, 12, 128]
+    dtype: bfloat16
+    max_abs_vs_fp32_ref: 0.0038788318634033203
+    mean_abs_vs_fp32_ref: 0.0005706368247047067
+    max_rel_vs_fp32_ref_floor1e-3: 0.003799965837970376
+    max_abs_vs_bf16_ref: 0.0
+    cos_sim_vs_fp32_ref: 0.9999985694885254
+    strict_equal_out_vs_bf16_ref: true
+    allclose_vs_fp32_ref: true
+    passed: true
+  - config: {q: 4, kv: 2, head_dim: 128, rope_dim: 64, rope_offset: 0, batch: 2, cache_len: 16, q_len: 3}
+    packed_shape: [6, 6, 128]
+    dtype: bfloat16
+    max_abs_vs_fp32_ref: 0.0039023160934448242
+    mean_abs_vs_fp32_ref: 0.0002865045389626175
+    max_rel_vs_fp32_ref_floor1e-3: 0.0038871471770107746
+    max_abs_vs_bf16_ref: 0.0
+    cos_sim_vs_fp32_ref: 0.9999992847442627
+    strict_equal_out_vs_bf16_ref: true
+    allclose_vs_fp32_ref: true
+    passed: true

@@ -1,0 +1,52 @@
+kind: derivation
+title: C500 GEMM hardware envelope hash check and independent recomputation (2026-12-21)
+source_id: local-c500-observation
+observed_at: '2026-12-21'
+environment:
+  host: CPU-only offline recomputation; no GPU, compiler, network, or installation
+  workspace_label: metax_agent4kernel_all-master (local read-only directory)
+  isolation: hashes, relative paths, line locators and arithmetic only; no source implementation copied
+  repro_path: sources/evidence/metax-hardware-m2-20261221/recompute_c500_gemm_envelope.py
+  repro_sha256: 9c13cbc13cf043f2195dc11ecd30dd5c5ef3b65a10ddf9755e773818b579e4d6
+original_material:
+  resource: sources/evidence/metax-hardware-m2-20261221/raw-output.txt
+  sha256: 3b50acf83b02d23f82f179bcbe4af0d224b5164afd424ed7b2d161ccd082e88b
+  locator: raw-output.txt (SUMMARY recompute_c500_gemm_envelope.py PASS)
+verification_status: complete
+gaps: []
+summary: 'Offline deterministic recomputation for the C500 GEMM envelope card. Manifest hash check: 24 local workspace files, 0 mismatches; primary tmp_cute_ori.cuh SHA-256 14b38bf91bf070a76e703f3793d33c9a110d70d18634279297b1b36b8baafa27. Asserted code constants 128x128x128/4-stage/256-thread/wave-64, header-comment conflicts (K=256 vs 128; int8 vs maca_bfloat16; kLdsNumPerThread comment 16 vs computed 8), static shared 2x128x128x2=65536 B (64 KiB; stage START offsets 0/8192/16384/24576 B checked only as start offsets inside the array, not a proof of per-access or half-buffer bounds; naive stage multiplication 262144 B rejected), 4 waves/block. Under stated assumptions (static shared counted as 65536 B, no dynamic/extra shared, allocation granularity and other limits ignored), resource upper bound is at most 1 block/AP -> 4 waves/AP -> 256 threads/AP = 12.5% thread/wave; this is NOT an actual residency or occupancy guarantee. Source-level declared array elements total 192 32-bit equivalents per thread nominally; this is NOT a register lower bound or actual allocation (compiler may reuse/eliminate/spill). Metric derivations: HBM 1843.2 GB/s derived vs 1558 GB/s historical read; shared 14976 GB/s at 1125 MHz; L2 4608 GB/s; FP32 MMA 29.952 TFLOPS at 1125 MHz. No compile, device launch, occupancy measurement, or performance benchmark was run; alignment, allocation granularity, dynamic shared, compiled register count and actual launch remain open.'
+results:
+- id: source_hash_check
+  files: 24
+  mismatches: 0
+  primary_path: vllm_e2e/gemm/skills/gemm-gen-case/scripts/template/inc/tmp_cute_ori.cuh
+  primary_sha256: 14b38bf91bf070a76e703f3793d33c9a110d70d18634279297b1b36b8baafa27
+- id: template_recompute
+  tile: 128x128x128
+  stages: 4
+  threads: 256
+  wave_size: 64
+  waves_per_block: 4
+  static_shared_bytes: 65536
+  naive_stage_multiplied_shared_bytes: 262144
+  stage_start_offsets_bytes:
+  - 0
+  - 8192
+  - 16384
+  - 24576
+  stage_start_offsets_only: true
+  per_access_bounds_proven: false
+  assumed_resource_upper_bound_blocks_per_ap: 1
+  assumed_threads_per_ap_upper_bound: 256
+  assumed_thread_occupancy_upper_bound_fraction: 0.125
+  actual_residency_guarantee: false
+  source_array_nominal_32bit_per_thread: 192
+  register_lower_bound: false
+  compiled_registers: unknown
+- id: metric_derivations
+  hbm_derived_gbs: 1843.2
+  hbm_measured_read_gbs: 1558.0
+  shared_peak_gbs_1125: 14976.0
+  l2_peak_gbs_1125: 4608.0
+  fp32_mma_tflops_1125: 29.952
+  source_type: derived arithmetic from source-reported/observed inputs; not measured

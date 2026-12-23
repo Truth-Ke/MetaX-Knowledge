@@ -1,0 +1,113 @@
+kind: experiment
+title: C500 MACA 3.10.1 device properties and installed mcTlass 2.10.0 minimal dense GEMM run (2026-12-21)
+source_id: local-c500-observation
+observed_at: '2026-12-21'
+environment:
+  chip: c500
+  device: MetaX C500 (65536 MiB, GPU 0 only, idle before and after run)
+  maca_version: 3.10.1.11
+  driver_version: KMD 2.15.9
+  mx_smi_version: 3.100.0
+  bios_version: 1.25.1.0
+  compiler_version: mxcc 1.0.0 (a4e493749b)
+  torch_version: 2.10.0+metax3.10.1.3
+  torch_version_maca: 3.10.1.3
+  torch_version_cuda_compat: '11.6'
+  python_version: 3.12.11
+  mctlass_header_version: 2.10.0
+  mctlass_git_revision: ''
+  mctlassEx_package_version: 0.1.1+metax3.10.1.3torch2.10
+  isolation: CUDA_VISIBLE_DEVICES=0 MACA_VISIBLE_DEVICES=0; torch device_count=1
+  idle_clock_observation: 'mx-smi --show-clock GPU 0: XCORE 428 MHz, MC 1800 MHz, VPUE 535 MHz, VPUD 525 MHz'
+  board_power_limit_w: 350
+  repro_device_path: sources/evidence/c500-mctlass-dense-gemm-20261221/probe_device_env.py
+  repro_device_sha256: c953a872356d96a1cc3d31f5c73438bd23fb1e4520164ad4654c36ca62b040f9
+  repro_mctlass_env_path: sources/evidence/c500-mctlass-dense-gemm-20261221/probe_mctlass_env.py
+  repro_mctlass_env_sha256: b904de2528b4f6c8cad3d1a19724c145a477cc41de0e46e284eec851a9704291
+  repro_dense_gemm_path: sources/evidence/c500-mctlass-dense-gemm-20261221/probe_dense_gemm.cu
+  repro_dense_gemm_sha256: 854b478b8abbd61e8347d0cacdaaaa15e8faa5ea36cd7c553a96a32934b9d8c1
+  compile_command: mxcc -x maca -std=c++17 -O2 -Wno-macro-redefined -I/opt/maca/include probe.cu -o probe --maca-path=/opt/maca -lmcruntime
+  compile_rc: 0
+  compile_log_lines: 269
+  compile_warning_lines: 22
+  compile_warning_summary: '6 warnings generated when compiling for host.'
+package_identity:
+  installed_mctlass_include_dir: /opt/maca-3.10.1/include
+  installed_mctlass_realpath: /opt/maca-3.10.1
+  header_counts: {mctlass: 653, mctlassEx: 1}
+  mctlassEx_python_package: mctlassEx 0.1.1+metax3.10.1.3torch2.10
+  mctlassEx_wheel_archive_sha256: a100428b0f4f9eae2da9c9a10f0339c502c5960075d375a681dc652c7563642b
+  key_header_sha256:
+    mctlass/mctlass.h: 9fcb4c55ead4cb5defd63aeb74e393658a7f6eb5607c470cfb29c053fd3118f6
+    mctlass/version.h: 98e217477162a2ce95cd74f496191de3ef90ab6aac278f7cda47487a014f7791
+    mctlass/arch/arch.h: 2054342a46b2bbd5f5e588d1d5e11577b3c7a627a795f50f00303759b144c279
+    mctlass/arch/maca_mma.h: d3903b82908f9c14033f0e16defce78dd5683fd52eaac7b6b447bcd16fba3df1
+    mctlass/gemm/device/gemm.h: 548e7e5e5158ac33c9c973dc47c47f5395ae59548d5ee5354cc3d1955cc0c05f
+    mctlass/gemm/device/maca_gemm_grouped.h: a6b0d0cb437eb781eae994235d78ee55fdca6f20c44873c070edab98f9f77d09
+    mctlass/gemm/threadblock/maca_mma_multistage.h: 517f0a52926d5ed5ff4b332810d541de038283f1ce20b800bb99cc64a2eae15c
+    mctlass/gemm/warp/maca_mma_tensor_op.h: bd34c306b04e4c31de92514af3c6a304a073421afd9e0430782ae4eee8bb4ae0
+    mctlass/kernel_launch.h: 292d1235bcb44d83619f14e7261cb507ea742f31c51da203f26a9352a8d21c7a
+    mctlassEx/mctlassEx.h: ad51cba1c1a48289169635e1eb32f41cc138a0dc1260e24256d9445de1f187ce
+  lib_sha256:
+    libmctlassEx.so: 82dbecd1f3de324aa5b877c11bb43061cd1477546a004ea3fe33444d04716ce6
+    mctlassEx_xcore1000.mcfb: 29e0aa457ad503d2d07496e3a703f0b5114c4e655eb9bb6a7e9c5f19318913a6
+    mctlassEx_xcore1500.mcfb: fa3dd4f3b947669187275dd6513d5f4215237e6b16d535c0c0140bfb6241506f
+    mctlassEx_xcore1600.mcfb: f98513abe39b99b2a79d15a332d96afa3952ce63ee35002ede5e3df1469e007d
+original_material:
+  resource: sources/evidence/c500-mctlass-dense-gemm-20261221/raw-output.txt
+  sha256: 23a704fa12d976307dd80b9cbb902c5f5b3a5180b4ea7a0ea66c9d810969abf1
+  locator: raw-output.txt
+verification_status: complete
+gaps: []
+summary: 'Single idle C500 GPU 0 container observation (MACA 3.10.1.11, KMD 2.15.9, BIOS 1.25.1.0, mx-smi 3.100.0, mxcc 1.0.0 (a4e493749b), Python 3.12.11, torch 2.10.0+metax3.10.1.3): torch reports MetaX C500, 104 AP, warp_size 64, 2048 threads/AP, 1024 threads/block, shared_memory_per_multiprocessor=65536 B, shared_memory_per_block=65536 B, shared_memory_per_block_optin=65536 B, 131072 regs/AP, 8 MiB L2, 68283269120 B memory, memory_clock_rate=1800000, memory_bus_width=4096, clock_rate=1600000, capability 8.0; idle mx-smi shows XCORE 428 MHz / MC 1800 MHz and a 350 W board limit. Installed /opt/maca-3.10.1/include/mctlass/version.h reports 2.10.0 (getGitRevision empty), with 653 mctlass headers and 1 mctlassEx header, plus mctlassEx python package 0.1.1+metax3.10.1.3torch2.10. A minimal one-problem MacaGemmGrouped BF16 128x128x128 dense GEMM (128x128x128 CTA, 64x64x128 warp, 16x16x16 instr, 2 stages, 256 threads, alpha=1, beta=0) compiled exit 0 (22 warning lines, 6 host warnings) and ran exit 0 with explicit mcDeviceSynchronize rc=0, BF16 NaN sentinel 0x7FC0 remaining 0, nan_count 0, mismatch 0 vs an independent double CPU reference (max_abs 0.00381660461, rmse 0.00144224636, atol=rtol=0.01). Boundary: this single container/GPU/SDK snapshot and template only; the installed SDK header tree reports no Git revision, so it is not established as equivalent to public mcTlass snapshots; no other dtypes/shapes/layouts/tiles, other platforms, public-header behavior, or performance is claimed.'
+results:
+- id: device_properties
+  device_name: MetaX C500
+  capability: [8, 0]
+  multi_processor_count: 104
+  warp_size: 64
+  max_threads_per_multi_processor: 2048
+  max_threads_per_block: 1024
+  shared_memory_per_multiprocessor: 65536
+  shared_memory_per_block: 65536
+  shared_memory_per_block_optin: 65536
+  regs_per_multiprocessor: 131072
+  L2_cache_size: 8388608
+  total_memory: 68283269120
+  memory_clock_rate: 1800000
+  memory_bus_width: 4096
+  clock_rate: 1600000
+  idle_clock_observation: {xcore_mhz: 428, mc_mhz: 1800, vpue_mhz: 535, vpud_mhz: 525}
+  board_power_limit_w: 350
+- id: mctlass_environment
+  mctlass_header_version: 2.10.0
+  mctlass_git_revision: ''
+  header_counts: {mctlass: 653, mctlassEx: 1}
+  mctlassEx_python_package: mctlassEx 0.1.1+metax3.10.1.3torch2.10
+  mctlassEx_wheel_archive_sha256: a100428b0f4f9eae2da9c9a10f0339c502c5960075d375a681dc652c7563642b
+  key_header_sha256: {mctlass/mctlass.h: 9fcb4c55ead4cb5defd63aeb74e393658a7f6eb5607c470cfb29c053fd3118f6, mctlass/arch/arch.h: 2054342a46b2bbd5f5e588d1d5e11577b3c7a627a795f50f00303759b144c279, mctlass/gemm/device/gemm.h: 548e7e5e5158ac33c9c973dc47c47f5395ae59548d5ee5354cc3d1955cc0c05f, mctlass/gemm/device/maca_gemm_grouped.h: a6b0d0cb437eb781eae994235d78ee55fdca6f20c44873c070edab98f9f77d09, mctlass/version.h: 98e217477162a2ce95cd74f496191de3ef90ab6aac278f7cda47487a014f7791}
+- id: dense_gemm_bf16
+  op: mctlass::gemm::device::MacaGemmGrouped (problem_count=1)
+  dtype: bfloat16
+  shape: {M: 128, N: 128, K: 128}
+  layouts: {A: RowMajor, B: ColumnMajor, C: RowMajor}
+  epilogue: LinearCombination<bfloat16_t, 4, float, float> alpha=1 beta=0
+  tile: {threadblock: 128x128x128, warp: 64x64x128, instruction: 16x16x16, stages: 2, alignA: 4, alignB: 4, threads: 256}
+  workspace_bytes: 0
+  can_implement: 0
+  init_status: 0
+  run_status: 0
+  sync: {rc: 0, name: no error}
+  sentinel: {bit_pattern: '0x7FC0', remaining: 0}
+  nan_count: 0
+  reference: CPU double using exact stored BF16 inputs, double accumulate
+  tolerance: {atol: 0.01, rtol: 0.01}
+  mismatch: 0
+  max_abs: 0.00381660461
+  rmse: 0.00144224636
+  samples: {c0: 0.578125, c11: -0.77734375, c_last: 1.1796875}
+  compile_rc: 0
+  compile_warning_lines: 22
+  compile_warning_summary: '6 warnings generated when compiling for host.'
+  run_rc: 0
+  passed: true

@@ -1,0 +1,152 @@
+kind: experiment
+title: C500 installed SGLang SamplingParams CPU validation and sampling-op device run (2026-12-18)
+source_id: local-c500-observation
+observed_at: '2026-12-18'
+environment:
+  chip: c500
+  device: MetaX C500 (65536 MiB, GPU 0 only, idle before run)
+  maca_version: 3.10.1.11
+  driver_version: KMD 2.15.9
+  mx_smi_version: 3.100.0
+  bios_version: 1.25.1.0
+  compiler_version: mxcc 1.0.0 (a4e493749b)
+  torch_version: 2.10.0+metax3.10.1.3
+  python_version: 3.12.11
+  framework: sglang
+  sglang_version: 0.5.19+512ddff883.maca3.10.1.13
+  sglang_kernel_version: 0.4.6.post1+maca3.10.1.13.torch2.10.0
+  flashinfer_version: 0.2.6+metax3.10.1.3torch2.10
+  mcoplib_import_banner_version: 0.4.13+g7419a0a.maca3.9.0.31.torch2.10 (runtime MACA 3.10.1.11 vs build 3.9.0.31 warning)
+  isolation: CUDA_VISIBLE_DEVICES=0 MACA_VISIBLE_DEVICES=0; torch device_count=1
+  cpu_vs_device:
+    sampling_params: CPU/Python-only msgspec struct; no torch tensor or device kernel; single GPU visible only because importing sglang calls torch.cuda.get_device_name(0) (cuda_is_initialized true after import)
+    sampling_op: device kernels on cuda:0 MetaX C500; input probs generated on CPU (seed 20261218) and copied to device; CPU FP32 PyTorch reference; device output copied to CPU for comparison
+  seed: 20261218
+  repro_cpu_path: sources/evidence/c500-sglang-sampling-20261218/repro_sampling_params_cpu.py
+  repro_cpu_sha256: 352e5cd5178f584b6ae775318bfef9b3e78c1f08f4bf401993cc5b6c5213dc16
+  repro_device_path: sources/evidence/c500-sglang-sampling-20261218/repro_sampling_op_device.py
+  repro_device_sha256: 1334f629093b7fd2246db7ff9ba1d4132f7c98fd7f93b09130a5869cbbe68ae2
+package_identity:
+  name: sglang
+  version: 0.5.19+512ddff883.maca3.10.1.13
+  package_version_commit_short: 512ddff883
+  full_source_sha: unknown
+  sglang_kernel_version: 0.4.6.post1+maca3.10.1.13.torch2.10.0
+  flashinfer_version: 0.2.6+metax3.10.1.3torch2.10
+  file_sha256:
+    sglang/__init__.py: 1b3ba3aa2424e4833f26e5f0799cb2a293753d070d43397affad8323bfe8e196
+    sglang/srt/sampling/sampling_params.py: 64f70d91b4a50a71c5de0b49ba0379e027d92da318e1807b03a2c4fb65e6994f
+    sglang/srt/sampling/sampling_batch_info.py: e2eae72a069bd7e0e6da93b1ad7e050120f4ac7f9050ff861e60602c89ef9004
+    sglang/kernels/ops/sampling/__init__.py: 1c7676b6b0247bdce410ef682e7efcaf3409558d53ddf5383b3bf11fed55ef75
+    sgl_kernel/__init__.py: 631923433bff65ee79f246f0b91e5ac2ba8cb39603e493abae89f46e922f87d6
+    sgl_kernel/sampling.py: 63a36689e26c3c623fbced55c2f29230c58bf0fa2e8f0cd4836a8d0612684e7c
+    flashinfer/__init__.py: 6591d78b27bc6252d68ab0a6e636fa64dbb2d6a4925efb7e2e1312eb59db1704
+    flashinfer/data/aot/sampling/sampling.so: 361dab2124e73cd0ea3a331dcbe2118989764000e2153244866e34142f125dfe
+original_material:
+  resource: sources/evidence/c500-sglang-sampling-20261218/raw-output.txt
+  sha256: 4644bf4ef39f0501ae100ab3059d5d28e8216a4c2325ec7d70bf1ce553f17cd9
+  locator: raw-output.txt
+verification_status: complete
+gaps: []
+summary: 'CPU/Python-only SamplingParams matched 37/37 installed-SGLang behavior cases (greedy temperature=0 normalizes to temperature=1.0/top_k=1; invalid top_p/limits and stop/regex limits raise the recorded ValueErrors); device sampling renorm ops on cuda:0 MetaX C500 (float32 [3,16], seed 20261218) matched the CPU FP32 PyTorch reference 5/5 within atol/rtol 1e-5, zero-mask exact and row-sum error <=1.19e-7. Boundary: package version embeds short commit 512ddff883 (full 40-hex source unknown); identity is fixed by the recorded file/binary SHA256 for this single-C500 environment; no server startup, model forward, KV-cache, sampling_from_probs/min_p, other shapes/platforms or performance was tested, and no source-level behavior is claimed.'
+results:
+- id: sampling_params_cpu
+  scope: CPU/Python-only (no torch tensor or device kernel)
+  framework: sglang 0.5.19+512ddff883.maca3.10.1.13
+  passed: true
+  cases_total: 37
+  cases_passed: 37
+  failures: []
+  constants:
+    TOP_K_ALL: 1073741824
+    MAX_STOP_COUNT: 32
+    MAX_STOP_REGEX_LEN: 256
+    MAX_STOP_REGEX_COUNT: 32
+  key_observations:
+    greedy_temperature_0: {temperature: 1.0, top_k: 1, top_p: 1.0, min_p: 0.0, greedy_by_top_k_le_1: true, verify: ok}
+    greedy_temperature_0_overrides_top_k_5: {temperature: 1.0, top_k: 1, verify: ok}
+    greedy_epsilon_below_5e-7: {temperature: 1.0, top_k: 1, verify: ok}
+    temperature_exact_epsilon_1e-6: {temperature: 1.0e-06, top_k: 1073741824, greedy_by_top_k_le_1: false, verify: ok}
+    top_k_minus_one_normalized_to_all: {top_k: 1073741824, verify: ok}
+    invalid_top_p:
+    - '0.0 -> ValueError: top_p must be in (0, 1], got 0.0.'
+    - '-0.1 -> ValueError: top_p must be in (0, 1], got -0.1.'
+    - '1.0001 -> ValueError: top_p must be in (0, 1], got 1.0001.'
+    - 'nan -> ValueError: top_p must be in (0, 1], got nan.'
+    invalid_other_limits:
+    - 'temperature=-0.1/nan/inf -> ValueError: temperature must be a non-negative finite number, got ...'
+    - 'min_p=-0.1/1.1 -> ValueError: min_p must be in [0, 1], got ...'
+    - 'top_k=0 -> ValueError: top_k must be -1 (disable) or at least 1, got 0.'
+    - 'frequency_penalty=2.5, presence_penalty=-2.5, repetition_penalty=0.0 -> ValueError range messages'
+    - 'min_new_tokens=-1 -> ValueError: min_new_tokens must be in [0, max_new_tokens], got -1.'
+    - 'max_new_tokens=-1 -> ValueError: max_new_tokens must be at least 0, got -1.'
+    - 'min_new_tokens=10,max_new_tokens=5 -> ValueError: min_new_tokens must be in [0, max_new_tokens(5)], got 10.'
+    - 'beam_width=0 -> ValueError: beam_width must be at least 1, got 0.'
+    - 'logit_bias key -1/32000 -> ValueError: logit_bias must has keys in [0, 31999], got ...'
+    - 'json_schema+regex -> ValueError: Only one of json_schema, regex, ebnf, or structural_tag can be set.'
+    normalize_limits_without_tokenizer:
+    - '33 stop strings -> ValueError: at most 32 stop strings are allowed, got 33'
+    - '32 stop strings -> ValueError: stop=... is unavailable when skip_tokenizer_init=True ...'
+    - '33 stop_regex -> ValueError: at most 32 stop_regex patterns are allowed, got 33'
+    - '257-byte stop_regex -> ValueError: stop_regex is 257 bytes, over the 256-byte limit'
+    - '256-byte stop_regex -> ValueError: stop_regex=... is unavailable when skip_tokenizer_init=True ...'
+    - 'min_new_tokens=1 -> ValueError: min_new_tokens=1 is unavailable when skip_tokenizer_init=True ...'
+    - 'min_new_tokens=0 -> ok, is_normalized=true'
+- id: sampling_op_device
+  op: sglang.kernels.ops.sampling.top_p_renorm_probs / top_k_renorm_probs
+  kernel_target: sgl_kernel.sampling (AOT registry target; callable_module=sgl_kernel.sampling)
+  scope: device cuda:0 MetaX C500; CPU FP32 PyTorch reference; output copied to CPU
+  seed: 20261218
+  input:
+    shape: [3, 16]
+    dtype: float32
+    generated_on: cpu
+    device_for_calls: cuda:0
+  tolerance:
+    atol: 1.0e-05
+    rtol: 1.0e-05
+    max_row_sum_abs_err: 1.0e-05
+    zero_mask_exact: true
+  passed: true
+  cases_total: 5
+  cases_passed: 5
+  failures: []
+  cases:
+  - case: top_p_0.8_scalar
+    op: top_p_renorm_probs
+    max_abs_vs_cpu_ref: 5.960464477539063e-08
+    max_row_sum_abs_err: 1.1920928955078125e-07
+    zero_mask_equal: true
+    allclose: true
+    passed: true
+  - case: top_p_0.5_0.8_0.95_tensor
+    op: top_p_renorm_probs
+    max_abs_vs_cpu_ref: 5.960464477539063e-08
+    max_row_sum_abs_err: 1.1920928955078125e-07
+    zero_mask_equal: true
+    allclose: true
+    passed: true
+  - case: top_p_1.0_scalar
+    op: top_p_renorm_probs
+    max_abs_vs_cpu_ref: 2.9802322387695312e-08
+    max_row_sum_abs_err: 5.960464477539063e-08
+    zero_mask_equal: true
+    allclose: true
+    passed: true
+  - case: top_k_3_scalar
+    op: top_k_renorm_probs
+    max_abs_vs_cpu_ref: 0.0
+    max_row_sum_abs_err: 5.960464477539063e-08
+    zero_mask_equal: true
+    allclose: true
+    passed: true
+  - case: top_k_1_3_5_tensor
+    op: top_k_renorm_probs
+    max_abs_vs_cpu_ref: 2.9802322387695312e-08
+    max_row_sum_abs_err: 0.0
+    zero_mask_equal: true
+    allclose: true
+    greedy_row0_argmax_cpu_ref: 4
+    greedy_row0_argmax_device_top_k1: 4
+    greedy_argmax_match: true
+    passed: true
