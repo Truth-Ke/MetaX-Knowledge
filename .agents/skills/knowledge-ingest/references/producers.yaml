@@ -1,0 +1,83 @@
+schema_version: metax-knowledge.producers.v1
+note: Rules and refusal samples shared by the ten generic producers; all outputs are draft candidates only.
+producers:
+  - id: kernel
+    name: KernelWiki operator contract/variant
+    inputs: [pinned kernelwiki snapshot, old card path/id, contract/variant metadata]
+    expected_actions: [create or update draft with contracts/variants, preserve pending and unverified/unmeasured status, add aliases and fixed source locators]
+    evidence_checks: [complete 40-hex snapshot pin, contract conditions kept on one contract, variant applicability chips explicit]
+    refuse_examples:
+      - "把不同 contract/variant 的条件拼成一个虚构实现"
+      - "把 correctness=unverified 或 performance=unmeasured 写成已验证/更快"
+  - id: mctlass
+    name: MCTlass API/SDK producer
+    inputs: [fixed source or SDK snapshot, API/header locator, public API symbol, version]
+    expected_actions: [create or update API draft, distinguish public header vs installed SDK vs wrapper, record signature/layout/dtype/errors and gaps]
+    evidence_checks: [exact snapshot revision, locator/path, SDK build version if claiming installed behavior, consumer call evidence separate]
+    refuse_examples:
+      - "按同名 API 推断可替换或实际调用"
+      - "把 SGLang wrapper 的 M=0 行为当成 MCTlass SDK 内部保证"
+  - id: mctriton
+    name: mcTriton backend producer
+    inputs: [fixed mctriton source snapshot, kernel/guide locator, branch/version, platform]
+    expected_actions: [create or update guide/operator draft, record lowering/compile/autotune constraints and source boundary]
+    evidence_checks: [branch/platform scope explicit, source locator, no CUDA-Triton extrapolation]
+    refuse_examples:
+      - "把通用 mctriton 文档当成某芯片已运行证明"
+      - "把 TileLang 写法当成 mcTriton 语法"
+  - id: maca
+    name: MACA hardware/platform producer
+    inputs: [hardware guide or observation, chip/driver/SDK/compiler identity, original log hash]
+    expected_actions: [create or update hardware/platform draft, separate declared specs/source-reported/measured observations]
+    evidence_checks: [chip and environment recorded, measured claims link observation with hash and conditions]
+    refuse_examples:
+      - "把 C500 指标直接外推到 C550/C600U"
+      - "没有原始观测却声称实机性能或正确性"
+  - id: framework
+    name: SGLang/vLLM framework producer
+    inputs: [fixed framework source snapshot, user flag/env, default and override sites, branch]
+    expected_actions: [create or update capability/guide/recipe draft, trace user parameter -> default/override -> backend selection -> actual call]
+    evidence_checks: [cr1 vs v0522 explicit claim scopes, source line locators, fallback and conflicts preserved]
+    refuse_examples:
+      - "把正文提到 0522 自动当成 cr1/v0522 过滤命中"
+      - "把 SGLang MACA 参数套用到 vLLM"
+  - id: model
+    name: Model-level optimization producer
+    inputs: [model/version, framework/hardware, quantization, parallel topology, KV/load, baseline, observation]
+    expected_actions: [create or update optimization/recipe draft, record environment, workload and limits; leave unmeasured gaps as unknown]
+    evidence_checks: [model revision and deployment conditions complete, same-environment baseline and observation hash, no cross-model surface]
+    refuse_examples:
+      - "把其它模型或硬件的 speedup 写到当前模型推荐"
+      - "无观测却填 performance verified 或 preferred_for"
+  - id: api
+    name: Cross-layer API producer
+    inputs: [fixed source snapshot, API symbol/signature, layout/dtype/boundary, fallback and tests]
+    expected_actions: [create or update API/interoperability draft, record version/signature and semantic differences; trace mixed direct/library calls]
+    evidence_checks: [exact commit/path/symbol, fallback and unknown boundaries, explicit mapping differences]
+    refuse_examples:
+      - "按函数名判断实际执行的是哪个 kernel"
+      - "忽略 fallback/版本差异直接给出等价替换"
+  - id: version
+    name: Version/SDK change scanner
+    inputs: [old and new local snapshot or file manifest, changed files]
+    expected_actions: [generate offline diff and pending review tasks, map changed files to direct cards and potential linked impacts, preserve old pin]
+    evidence_checks: [old/new pin, digest comparison, missing remote/local files marked incomparable; network failure never treated as no change]
+    refuse_examples:
+      - "无本地文件时声称没有变化"
+      - "扫描后自动改卡、自动 stable 或自动批准"
+  - id: trace
+    name: Trace/Runbook producer
+    inputs: [local session/log/trace with secrets/failure/fix/speculation, operator or model context]
+    expected_actions: [sanitize and cluster into evidence pack, queue pending review, issue review receipt, guard publish; never copy raw trace]
+    evidence_checks: [secret/path redaction, normalized symptom/trigger/cause/fix/verification/boundary, speculation labeled, draft-only]
+    refuse_examples:
+      - "把原始会话、令牌或内部路径复制进知识仓"
+      - "无独立对照把组合恢复归因到单个变量；自动发布 stable"
+  - id: runbook
+    name: Runbook/pitfall producer
+    inputs: [symptom/error excerpt, trigger conditions, exclusions, root-cause evidence, fix, rollback, exit criteria]
+    expected_actions: [create or update runbook draft with symptoms, steps, exit criteria, rollback and counterexamples]
+    evidence_checks: [observed vs suspected root cause separated, failed fix preserved as counterexample, scope/boundary explicit]
+    refuse_examples:
+      - "把未证实推测写成已证根因"
+      - "没有退出条件或回退步骤却发布排障推荐"
