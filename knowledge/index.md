@@ -1,0 +1,526 @@
+---
+okf_version: "0.2"
+---
+# 知识库
+
+<!-- BEGIN MANAGED NAVIGATION -->
+## 从问题进入
+
+- **硬件与型号**：[硬件与执行模型指南](metax/hardware/guides/index.md) · [C500/C550/C600-U 型号查找](metax/hardware/guides/metax-hardware-model-lookup.md)
+- **Runtime**：[MACA Runtime 总览](runtime/maca/guides/runtime-api-overview.md) · [设备/内存/流/事件/启动 API](runtime/maca/apis/index.md)
+- **mcTlass**：[mcTlass 使用指南](kernel/mctlass/guides/index.md) · [API 参考](kernel/mctlass/apis/index.md)
+- **算子排障**：[内核排障手册（启动/正确性/瓶颈/wave）](kernel/shared/runbooks/index.md)
+- **性能分析**：[Profiling 工具链与报告解读](kernel/shared/guides/profiling-toolchain.md) · [Trace 采集/分析与回归指南](inference/shared/guides/index.md)
+- **通用推理**：[通用推理机制](inference/shared/index.md) · [通用推理指南](inference/shared/guides/index.md)
+- **MetaX 框架适配**：[SGLang 沐曦适配](inference/sglang/index.md) · [vLLM 适配](inference/vllm/index.md)
+- **服务与部署**：[SGLang 服务与部署](inference/sglang/guides/serving.md) · [服务就绪与压测指南](inference/shared/guides/serving-readiness-and-health.md)
+
+> **证据提示**：`draft` 未经独立 stable 审核。引用前请回查固定来源、行段与未决条件，不要仅凭摘要或标题推断。更多按领域入口见下方「主题导航」。
+
+## 状态视图
+
+- **稳定版（stable）**：476 张。独立审核通过的稳定版本。
+- **草稿（draft）**：0 张。未经独立 stable 审核的草稿结论，引用时请核对来源、适用范围与未决条件。
+- **已废弃（deprecated）**：2 张。仅保留历史导航，不作为推荐入口。
+
+### 稳定版卡片速查
+
+- [模型 PR 优化历史知识库（sglang/vllm 通用核心）：结构、规模、查询方式与证据边界](inference/models/concepts/model-pr-optimization-history.md) — 模型优化概念
+- [模型优化方向目录：12 个性能 PR 方向族与 vLLM torch.compile 融合 pass/pattern 清单](inference/models/concepts/optimization-direction-catalog.md) — 模型优化概念
+- [GLM 模型源码规格与静态接口（vLLM-MetaX v0.29.0 / SGLang 0522）](inference/models/guides/glm-5-3-flash-vllm-metax.md) — 模型源码与接口指南
+- [Kimi 模型源码接口与静态规则（vLLM-MetaX v0.29.0 / SGLang 0522）](inference/models/guides/kimi-k3-vllm-metax-sglang.md) — 模型源码与接口指南
+- [Qwen 模型源码接口与适用条件（vLLM-MetaX v0.29.0 / SGLang 0522）](inference/models/guides/qwen3-5-vllm-metax.md) — 模型源码与接口指南
+- [DeepSeek 系模型上游优化历史（V3/R1 / V3.1 / V3.2 / V4）](inference/models/optimizations/deepseek-family-history.md) — 模型族优化历史
+- [GLM 系模型上游优化历史（GLM-4.5 / 4.6 / 4.7 / 5 / 5.1 / 4.1V）](inference/models/optimizations/glm-family-history.md) — 模型族优化历史
+- [Kimi 系模型上游优化历史（K2 / K2.5 / Linear / VL / MXFP4 / W4AFP8）](inference/models/optimizations/kimi-family-history.md) — 模型族优化历史
+- [MiniMax / Step 3.5 与多模态长尾模型上游优化历史（InternVL / Llama 4 / Mistral / Gemma 4）](inference/models/optimizations/minimax-step35-multimodal-history.md) — 模型族优化历史
+- [Qwen 系模型上游优化历史（Qwen2.5/3/3.5/Next/VL/Omni/Reranker/Coder）](inference/models/optimizations/qwen-family-history.md) — 模型族优化历史
+- [DSpark 投机与 DeepEP（0522）](inference/sglang/capabilities/cap-dspark.md) — 能力与契约（Capabilities）
+- [Engram host table（0522 布局、注册与地址翻译）](inference/sglang/capabilities/cap-engram.md) — 能力与契约（Capabilities）
+- [EPLB 重映射（0522 基线）](inference/sglang/capabilities/cap-eplb-remap.md) — 能力与契约（Capabilities）
+- [fused RMSNorm/SiLU 量化（0522）](inference/sglang/capabilities/cap-fused-quant.md) — 能力与契约（Capabilities）
+- [语法编译缓存 LRU（0522）](inference/sglang/capabilities/cap-grammar-cache.md) — 能力与契约（Capabilities）
+- [MACA HiCache 主机内存 IO（0522）](inference/sglang/capabilities/cap-hicache-maca.md) — 能力与契约（Capabilities）
+- [HiSparse 分层稀疏注意力（0522 启动约束）](inference/sglang/capabilities/cap-hisparse.md) — 能力与契约（Capabilities）
+- [DSV4/DSA index cache 选择与行宽（0522）](inference/sglang/capabilities/cap-index-cache.md) — 能力与契约（Capabilities）
+- [INT8 主 KV cache（0522：几何、默认与模型门控）](inference/sglang/capabilities/cap-int8-kv.md) — 能力与契约（Capabilities）
+- [JIT DeepGEMM（0522 自动开启与预编译）](inference/sglang/capabilities/cap-jit-deepgemm.md) — 能力与契约（Capabilities）
+- [KV 与 index 字节几何（0522 公式）](inference/sglang/capabilities/cap-kv-geometry.md) — 能力与契约（Capabilities）
+- [权重加载线程数（0522 DeepSeek loader）](inference/sglang/capabilities/cap-load-workers.md) — 能力与契约（Capabilities）
+- [MiniMax TP QKNorm 融合（0522）](inference/sglang/capabilities/cap-minimax-qknorm.md) — 能力与契约（Capabilities）
+- [Mooncake SSD 每 rank 私有子目录（0522）](inference/sglang/capabilities/cap-mooncake-ssd.md) — 能力与契约（Capabilities）
+- [W4A8 masked GEMM 的 num_blocks 来源（0522）](inference/sglang/capabilities/cap-num-blocks.md) — 能力与契约（Capabilities）
+- [NUMA 自动绑核（0522 MACA 分支）](inference/sglang/capabilities/cap-numa.md) — 能力与契约（Capabilities）
+- [online C128 投机（0522）](inference/sglang/capabilities/cap-online-c128.md) — 能力与契约（Capabilities）
+- [PD peer draft 数声明（0522）](inference/sglang/capabilities/cap-pd-peer-draft.md) — 能力与契约（Capabilities）
+- [prefill delayer 6 字段与 TP 同步（0522）](inference/sglang/capabilities/cap-prefill-delayer.md) — 能力与契约（Capabilities）
+- [Qwen/ MiMo FlashInfer workspace 预算（0522）](inference/sglang/capabilities/cap-qwen-workspace.md) — 能力与契约（Capabilities）
+- [SBO dispatch/combine 重叠（0522）](inference/sglang/capabilities/cap-sbo-overlap.md) — 能力与契约（Capabilities）
+- [SWA/compress ring 尺寸与 PD 对齐（0522）](inference/sglang/capabilities/cap-swa-ring.md) — 能力与契约（Capabilities）
+- [W4A8 masked DeepEP low_latency（0522）](inference/sglang/capabilities/cap-w4a8-ll.md) — 能力与契约（Capabilities）
+- [W8A8 DeepEP low_latency（0522 masked INT8）](inference/sglang/capabilities/cap-w8a8-ll.md) — 能力与契约（Capabilities）
+- [warmup 输出与 fake-PD 首 token 开关（0522）](inference/sglang/capabilities/cap-warmup.md) — 能力与契约（Capabilities）
+- [DeepEP-v1 normal 调度契约（cr1 / v0522 分支）](inference/sglang/capabilities/deepep-normal-contract.md) — 能力与契约（Capabilities）
+- [0522 分支的 DeepEP normal INT8 开关声明](inference/sglang/capabilities/normal-int8-flag.md) — 能力与契约（Capabilities）
+- [SGLang LoRA Drainer：适配器饥饿检测、排空与调度门](inference/sglang/concepts/lora-drainer/lora-drainer.md) — SGLang lora-drainer
+- [SGLang SamplingParams 构造归一化、校验范围与随机种子边界](inference/sglang/concepts/sampling-params/params-normalization.md) — SGLang sampling-params
+- [MACA attention、indexer 与稀疏解码（v0522）](inference/sglang/guides/attention.md) — 使用指南（Guides）
+- [MACA 构建差异与工具链（v0522）](inference/sglang/guides/build.md) — 使用指南（Guides）
+- [共性 / 沐曦特有 / 分支知识地图（v0522 判据）](inference/sglang/guides/common-vs-metax.md) — 使用指南（Guides）
+- [SGLang v0522 DeepEP normal W4A8：路径判定、前向与张量契约](inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path.md) — SGLang deepep-normal-w4a8
+- [部署前检查与症状排查顺序（v0522 固定源码）](inference/sglang/guides/deploy-checklist.md) — 使用指南（Guides）
+- [版本与仓库差异对照：v0522、旧 Wiki cr1、vLLM-MetaX](inference/sglang/guides/differences.md) — 使用指南（Guides）
+- [分布式与通信：prefill delayer、MiniMax QKNorm、DeepEP 与 DCP（v0522）](inference/sglang/guides/distributed.md) — 使用指南（Guides）
+- [SGLang /generate 流式响应、断连兜底取消与控制接口边界](inference/sglang/guides/generate-stream-abort/generate-cancel.md) — SGLang generate-stream-abort
+- [SGLang 语法约束调度：编译队列、跨 rank 就绪同步与超时缓存](inference/sglang/guides/grammar-scheduling/grammar-queue.md) — SGLang grammar-scheduling
+- [MetaX C500 硬件档案与 sglang 约束（KernelWiki + v0522）](inference/sglang/guides/hardware-c500.md) — 使用指南（Guides）
+- [MetaX C550 产品档案、family-inherited 规则与验证边界](inference/sglang/guides/hardware-c550.md) — 使用指南（Guides）
+- [MetaX C600U：材料边界、编译目标冲突与 sglang 门控](inference/sglang/guides/hardware-c600u.md) — 使用指南（Guides）
+- [SGLang 镜像版本与依赖溯源：tag 解析、Manifest、SDK/torch/triton/mcoplib 探针与 Git 区间比较](inference/sglang/guides/image-version-and-dependency-provenance.md) — 使用指南（Guides）
+- [MACA 内核/算子约束（框架可见，v0522）](inference/sglang/guides/kernels.md) — 使用指南（Guides）
+- [SGLang KV 预算：mem_fraction_static 余量、token 上限与并发请求数](inference/sglang/guides/kv-capacity/kv-budget.md) — SGLang kv-capacity
+- [MACA KV cache 几何与显存池（v0522）](inference/sglang/guides/kv-memory.md) — 使用指南（Guides）
+- [MACA MoE 分派与 DeepEP normal 指南（v0522 断言）](inference/sglang/guides/maca-moe-dispatch.md) — 使用指南（Guides）
+- [SGLang v0522 卸载与内存占位释放字段（MetaX fork）](inference/sglang/guides/offload-memory-saver.md) — 使用指南（Guides）
+- [OpenAI 请求到 SamplingParams：参数优先级、结构化输出与工具约束冲突](inference/sglang/guides/openai-request-mapping/request-to-sampling.md) — SGLang openai-request-mapping
+- [MetaX MACA SGLang 总览（v0522 固定基线 + KernelWiki 硬件口径）](inference/sglang/guides/overview.md) — 使用指南（Guides）
+- [PD 分离与 HiCache：ring、MACA 主机内存、Mooncake 与 Engram（v0522）](inference/sglang/guides/pd-hicache.md) — 使用指南（Guides）
+- [MACA 平台判定：is_maca / is_cuda / runtime_context（v0522）](inference/sglang/guides/platform.md) — 使用指南（Guides）
+- [SGLang 预填充准入：请求槽、分块与等待队列扫描顺序](inference/sglang/guides/prefill-admission/admission-gates.md) — SGLang prefill-admission
+- [MACA 量化：W4A8/W8A8、JIT DeepGEMM、fused quant 与 index cache（v0522）](inference/sglang/guides/quantization.md) — 使用指南（Guides）
+- [SGLang 等待队列调度策略：前缀感知、批内去重、HRRN 与短预填充优先](inference/sglang/guides/queue-policy/priority-policies.md) — SGLang queue-policy
+- [服务与启动：warmup、健康检查、加载器、PP logprob 与参数（v0522）](inference/sglang/guides/serving.md) — 使用指南（Guides）
+- [投机解码：DSpark、online C128、HiSparse 与 PD 约束（v0522）](inference/sglang/guides/speculative.md) — 使用指南（Guides）
+- [SGLang v0522 编译入口与分段后端（MetaX fork）](inference/sglang/guides/torch-compile.md) — 使用指南（Guides）
+- [MACA 从源码构建 wheel（v0522 固定基线）](inference/sglang/recipes/recipe-build-wheel.md) — 推荐配置（Recipes）
+- [DSpark 投机 + PD 分离推荐部署（v0522 约束）](inference/sglang/recipes/recipe-dspark-pd.md) — 推荐配置（Recipes）
+- [DSV4.1-Flash W4A8 TP8 + PD 推荐部署（v0522 约束）](inference/sglang/recipes/recipe-dsv4-w4a8-tp8-pd.md) — 推荐配置（Recipes）
+- [HiCache + Mooncake SSD 落盘推荐配置（v0522 约束）](inference/sglang/recipes/recipe-hicache-mooncake.md) — 推荐配置（Recipes）
+- [按另一条分支的文档/开关配置：v0522 与 cr1 边界（v0522 核验）](inference/sglang/runbooks/pitfall-branch-capability-mismatch.md) — 排障手册（Runbooks）
+- [deepep_v2 不能作 draft 后端；DP attention 下显式 draft 后端必须等于 target](inference/sglang/runbooks/pitfall-dspark-deepep-v2.md) — 排障手册（Runbooks）
+- [Engram host table：v0522 shared memfd/PID namespace、per_rank 分片与 MACA 指针解析](inference/sglang/runbooks/pitfall-engram-shared-host-mem.md) — 排障手册（Runbooks）
+- [HiCache page-first：MACA 非默认 allocator 的 group_bytes % 16 守卫](inference/sglang/runbooks/pitfall-hicache-group-bytes.md) — 排障手册（Runbooks）
+- [HiSparse 启动约束：模型/DSV4.1 门控、page-size 256、static verify 与 584/1024 行宽](inference/sglang/runbooks/pitfall-hisparse-constraints.md) — 排障手册（Runbooks）
+- [INT8 主 KV 608 B/token 比 FP8 584 B 更大（含页对齐放大）](inference/sglang/runbooks/pitfall-int8-kv-not-smaller.md) — 排障手册（Runbooks）
+- [导入即失败：mcoplib 顶层硬依赖（v0522 layernorm.py:50-52）](inference/sglang/runbooks/pitfall-mcoplib-import.md) — 排障手册（Runbooks）
+- [Mooncake SSD offload 共享叶子目录：O_CREAT|O_TRUNC 静默截断 bucket](inference/sglang/runbooks/pitfall-mooncake-shared-dir.md) — 排障手册（Runbooks）
+- [PD peer draft 数不等于 gamma+1：SWA/state item length mismatch](inference/sglang/runbooks/pitfall-pd-swa-mismatch.md) — 排障手册（Runbooks）
+- [SBO 设备名白名单：首次 forward 才抛 ValueError（C550/C500）](inference/sglang/runbooks/pitfall-sbo-device-whitelist.md) — 排障手册（Runbooks）
+- [MX_ENABLE_WARMUP_OUTPUT 默认 True：fake-PD 首 token 改用真实采样并打印 warmup 日志](inference/sglang/runbooks/pitfall-warmup-output-change.md) — 排障手册（Runbooks）
+- [Adapter Memory](inference/shared/concepts/adapter-serving/adapter-memory.md) — 适配器服务（Adapter Serving）
+- [Distributed Adapter Serving](inference/shared/concepts/adapter-serving/distributed-adapters.md) — 适配器服务（Adapter Serving）
+- [Heterogeneous Adapter Batching](inference/shared/concepts/adapter-serving/heterogeneous-batching.md) — 适配器服务（Adapter Serving）
+- [Tenant Isolation](inference/shared/concepts/adapter-serving/tenant-isolation.md) — 适配器服务（Adapter Serving）
+- [Attention Algorithms](inference/shared/concepts/attention/attention-algorithms.md) — 注意力（Attention）
+- [Attention Architectures](inference/shared/concepts/attention/attention-architectures.md) — 注意力（Attention）
+- [Attention Backend Dispatch](inference/shared/concepts/attention/attention-backend-dispatch.md) — 注意力（Attention）
+- [Attention Data Layout](inference/shared/concepts/attention/attention-data-layout.md) — 注意力（Attention）
+- [Attention Kernel Families](inference/shared/concepts/attention/attention-kernels.md) — 注意力（Attention）
+- [Communication Cost](inference/shared/concepts/communication-cost.md) — 推理核心概念
+- [Collective Algorithms](inference/shared/concepts/communication/collective-algorithms.md) — 通信（Communication）
+- [Communication Cost Model](inference/shared/concepts/communication/communication-cost.md) — 通信（Communication）
+- [Communication/Compute Overlap](inference/shared/concepts/communication/communication-overlap.md) — 通信（Communication）
+- [Communication Primitives](inference/shared/concepts/communication/communication-primitives.md) — 通信（Communication）
+- [Interconnect and Network](inference/shared/concepts/communication/interconnect-network.md) — 通信（Communication）
+- [Attention/FFN Disaggregation](inference/shared/concepts/disaggregation/afd.md) — 解耦部署（Disaggregation）
+- [Encoder-Prefill-Decode Disaggregation](inference/shared/concepts/disaggregation/epd.md) — 解耦部署（Disaggregation）
+- [Frontend Disaggregation](inference/shared/concepts/disaggregation/frontend-disaggregation.md) — 解耦部署（Disaggregation）
+- [KV Handoff](inference/shared/concepts/disaggregation/kv-handoff.md) — 解耦部署（Disaggregation）
+- [Multi-stage Serving](inference/shared/concepts/disaggregation/multistage-serving.md) — 解耦部署（Disaggregation）
+- [Multi-turn P/D](inference/shared/concepts/disaggregation/multiturn-pd.md) — 解耦部署（Disaggregation）
+- [Prefill/Decode Disaggregation](inference/shared/concepts/disaggregation/pd-disaggregation.md) — 解耦部署（Disaggregation）
+- [P/D Transfer Optimization](inference/shared/concepts/disaggregation/pd-transfer-optimization.md) — 解耦部署（Disaggregation）
+- [基于延迟模型的动态分块大小（二次拟合）](inference/shared/concepts/dynamic-chunk-sizing/quadratic-model.md) — dynamic-chunk-sizing
+- [有界 DeepEP dispatch/combine 分块：空 rank 参与、共享专家只算一次](inference/shared/concepts/ep-dispatch-chunking/chunked-deepep.md) — ep-dispatch-chunking
+- [CUDA Graph](inference/shared/concepts/graph-compile/cuda-graph.md) — 图编译与捕获（Graph Compile）
+- [PyTorch 自定义算子与 register_fake：不透明算子、FakeTensor 元数据与编译边界](inference/shared/concepts/graph-compile/custom-op-fake.md) — 图编译与捕获（Graph Compile）
+- [Runtime Graph Management](inference/shared/concepts/graph-compile/runtime-graph-management.md) — 图编译与捕获（Graph Compile）
+- [torch.compile](inference/shared/concepts/graph-compile/torch-compile.md) — 图编译与捕获（Graph Compile）
+- [vLLM 上游 torch.compile 编译期融合 pass 与 pattern inventory（f3d536059，2026-05-15 刷新）](inference/shared/concepts/graph-compile/vllm-compile-fusion-passes.md) — 图编译与捕获（Graph Compile）
+- [Inference Request Lifecycle](inference/shared/concepts/inference-request-lifecycle.md) — 推理核心概念
+- [Input Reduction](inference/shared/concepts/input-reduction-adjacent/input-reduction.md) — 输入削减与相近优化
+- [Model Cascade](inference/shared/concepts/input-reduction-adjacent/model-cascade.md) — 输入削减与相近优化
+- [Semantic Cache](inference/shared/concepts/input-reduction-adjacent/semantic-cache.md) — 输入削减与相近优化
+- [上游融合与重叠家族速查（SGLang/vLLM/FlashInfer/TensorRT-LLM）：已有路径判定表与 trace 解释开关](inference/shared/concepts/kernel-gpu/fuse-overlap-catalog.md) — GPU 内核与访存（Kernel & GPU）
+- [GEMM and GEMV](inference/shared/concepts/kernel-gpu/gemm-gemv.md) — GPU 内核与访存（Kernel & GPU）
+- [Kernel Dispatch](inference/shared/concepts/kernel-gpu/kernel-dispatch.md) — GPU 内核与访存（Kernel & GPU）
+- [Kernel Fusion](inference/shared/concepts/kernel-gpu/kernel-fusion.md) — GPU 内核与访存（Kernel & GPU）
+- [Memory Access](inference/shared/concepts/kernel-gpu/memory-access.md) — GPU 内核与访存（Kernel & GPU）
+- [Runtime Kernels](inference/shared/concepts/kernel-gpu/runtime-kernels.md) — GPU 内核与访存（Kernel & GPU）
+- [KV Offload and Tiering](inference/shared/concepts/kv-cache-state/cache-offload-tiering.md) — KV Cache 与状态管理
+- [Eviction and Admission](inference/shared/concepts/kv-cache-state/eviction-admission.md) — KV Cache 与状态管理
+- [Hybrid KV and Recurrent State](inference/shared/concepts/kv-cache-state/hybrid-state.md) — KV Cache 与状态管理
+- [KV Layout and Addressing](inference/shared/concepts/kv-cache-state/kv-layout-addressing.md) — KV Cache 与状态管理
+- [Request KV Lifecycle](inference/shared/concepts/kv-cache-state/kv-lifecycle.md) — KV Cache 与状态管理
+- [KV Quantization](inference/shared/concepts/kv-cache-state/kv-quantization.md) — KV Cache 与状态管理
+- [KV Transfer and Connector](inference/shared/concepts/kv-cache-state/kv-transfer-connector.md) — KV Cache 与状态管理
+- [Paged KV Allocation](inference/shared/concepts/kv-cache-state/paged-kv-allocation.md) — KV Cache 与状态管理
+- [Prefix Cache and Radix Tree](inference/shared/concepts/kv-cache-state/prefix-cache.md) — KV Cache 与状态管理
+- [Recurrent State Pool](inference/shared/concepts/kv-cache-state/recurrent-state-pool.md) — KV Cache 与状态管理
+- [Latency, Throughput, Goodput](inference/shared/concepts/latency-throughput-goodput.md) — 推理核心概念
+- [Logit 惩罚器：加法/乘法顺序、逐 token 累积与投机展开](inference/shared/concepts/logit-penalties/penalty-order.md) — logit-penalties
+- [Memory Hierarchy](inference/shared/concepts/memory-hierarchy.md) — 推理核心概念
+- [Combine](inference/shared/concepts/moe/combine.md) — MoE 专家混合（MoE）
+- [Expert Compute](inference/shared/concepts/moe/expert-compute.md) — MoE 专家混合（MoE）
+- [Expert Load Balance](inference/shared/concepts/moe/expert-load-balance.md) — MoE 专家混合（MoE）
+- [MoE Pipeline](inference/shared/concepts/moe/moe-pipeline.md) — MoE 专家混合（MoE）
+- [Router and Expert Selection](inference/shared/concepts/moe/router-expert-selection.md) — MoE 专家混合（MoE）
+- [Token Dispatch](inference/shared/concepts/moe/token-dispatch.md) — MoE 专家混合（MoE）
+- [Audio Serving](inference/shared/concepts/multimodal/audio-serving.md) — 多模态（Multimodal）
+- [Multimodal Runtime](inference/shared/concepts/multimodal/multimodal-runtime.md) — 多模态（Multimodal）
+- [视频服务（Video Serving）](inference/shared/concepts/multimodal/video-serving.md) — 多模态（Multimodal）
+- [视觉服务（Vision Serving）](inference/shared/concepts/multimodal/vision-serving.md) — 多模态（Multimodal）
+- [缓存与状态指标（Cache and State Metrics）](inference/shared/concepts/observability/cache-state-metrics.md) — 可观测性（Observability）
+- [通信指标（Communication Metrics）](inference/shared/concepts/observability/communication-metrics.md) — 可观测性（Observability）
+- [诊断地图（Diagnosis Maps）](inference/shared/concepts/observability/diagnosis-maps.md) — 可观测性（Observability）
+- [端到端指标（End-to-end Metrics）](inference/shared/concepts/observability/end-to-end-metrics.md) — 可观测性（Observability）
+- [GPU 与内核指标（GPU and Kernel Metrics）](inference/shared/concepts/observability/gpu-kernel-metrics.md) — 可观测性（Observability）
+- [负载维度（Workload Dimensions）](inference/shared/concepts/observability/workload-dimensions.md) — 可观测性（Observability）
+- [注意力数据并行（Attention Data Parallelism）](inference/shared/concepts/parallelism/attention-data-parallelism.md) — 并行策略（Parallelism）
+- [数据并行（Data Parallelism）](inference/shared/concepts/parallelism/data-parallelism.md) — 并行策略（Parallelism）
+- [解码上下文并行（Decode Context Parallelism）](inference/shared/concepts/parallelism/decode-context-parallelism.md) — 并行策略（Parallelism）
+- [专家并行（Expert Parallelism）](inference/shared/concepts/parallelism/expert-parallelism.md) — 并行策略（Parallelism）
+- [并行组合（Parallelism Composition）](inference/shared/concepts/parallelism/parallelism-composition.md) — 并行策略（Parallelism）
+- [流水线并行（Pipeline Parallelism）](inference/shared/concepts/parallelism/pipeline-parallelism.md) — 并行策略（Parallelism）
+- [预填充上下文并行（Prefill Context Parallelism）](inference/shared/concepts/parallelism/prefill-context-parallelism.md) — 并行策略（Parallelism）
+- [张量并行（Tensor Parallelism）](inference/shared/concepts/parallelism/tensor-parallelism.md) — 并行策略（Parallelism）
+- [拓扑感知并行（Topology-aware Parallelism）](inference/shared/concepts/parallelism/topology-aware-parallelism.md) — 并行策略（Parallelism）
+- [非生成式服务（Non-generation Serving）](inference/shared/concepts/pooling-reranking/non-generation-serving.md) — 池化与重排（Pooling & Reranking）
+- [池化（Pooling）](inference/shared/concepts/pooling-reranking/pooling.md) — 池化与重排（Pooling & Reranking）
+- [预填充与解码（Prefill vs Decode）](inference/shared/concepts/prefill-vs-decode.md) — 推理核心概念
+- [激活量化（Activation Quantization）](inference/shared/concepts/quantization/activation-quantization.md) — 量化（Quantization）
+- [数值质量（Numerical Quality）](inference/shared/concepts/quantization/numerical-quality.md) — 量化（Quantization）
+- [量化运行时兼容性（Quantization Runtime Compatibility）](inference/shared/concepts/quantization/quant-runtime-compatibility.md) — 量化（Quantization）
+- [量化计算（Quantized Compute）](inference/shared/concepts/quantization/quantized-compute.md) — 量化（Quantization）
+- [权重量化（Weight Quantization）](inference/shared/concepts/quantization/weight-quantization.md) — 量化（Quantization）
+- [Radix 前缀树驱逐不变量：叶子堆、锁引用与优先级传播](inference/shared/concepts/radix-eviction/leaf-eviction.md) — radix-eviction
+- [准入与背压（Admission and Backpressure）](inference/shared/concepts/reliability-capacity/admission-backpressure.md) — 可靠性与容量（Reliability & Capacity）
+- [容量规划（Capacity Planning）](inference/shared/concepts/reliability-capacity/capacity-planning.md) — 可靠性与容量（Reliability & Capacity）
+- [故障恢复（Failure Recovery）](inference/shared/concepts/reliability-capacity/failure-recovery.md) — 可靠性与容量（Reliability & Capacity）
+- [聊天模板与分词（Chat Template and Tokenization）](inference/shared/concepts/request-frontend/chat-template-tokenization.md) — 请求前端（Request Frontend）
+- [CPU 调度路径（CPU Scheduler Path）](inference/shared/concepts/request-frontend/cpu-scheduler-path.md) — 请求前端（Request Frontend）
+- [多模态预处理（Multimodal Preprocess）](inference/shared/concepts/request-frontend/multimodal-preprocess.md) — 请求前端（Request Frontend）
+- [后处理与解析（Postprocess and Parsing）](inference/shared/concepts/request-frontend/postprocess-parsing.md) — 请求前端（Request Frontend）
+- [Roofline 与算术强度（Roofline and Arithmetic Intensity）](inference/shared/concepts/roofline-and-arithmetic-intensity.md) — 推理核心概念
+- [准入控制（Admission Control）](inference/shared/concepts/routing-control-plane/admission-control.md) — 路由与控制面（Routing）
+- [缓存感知路由（Cache-Aware Routing）](inference/shared/concepts/routing-control-plane/cache-aware-routing.md) — 路由与控制面（Routing）
+- [PD 路由（Prefill/Decode Disaggregation Routing）](inference/shared/concepts/routing-control-plane/pd-routing.md) — 路由与控制面（Routing）
+- [请求路由（Request Routing）](inference/shared/concepts/routing-control-plane/request-routing.md) — 路由与控制面（Routing）
+- [语义路由（Semantic Routing）](inference/shared/concepts/routing-control-plane/semantic-routing.md) — 路由与控制面（Routing）
+- [采样（Sampling）](inference/shared/concepts/sampling-structured-output/sampling.md) — 采样与结构化输出
+- [结构化输出（Structured Output）](inference/shared/concepts/sampling-structured-output/structured-output.md) — 采样与结构化输出
+- [分块预填充（Chunked Prefill）](inference/shared/concepts/scheduling/chunked-prefill.md) — 调度（Scheduling）
+- [连续批处理（Continuous Batching）](inference/shared/concepts/scheduling/continuous-batching.md) — 调度（Scheduling）
+- [分布式调度（Distributed Scheduling）](inference/shared/concepts/scheduling/distributed-scheduling.md) — 调度（Scheduling）
+- [微批重叠（Microbatch Overlap）](inference/shared/concepts/scheduling/microbatch-overlap.md) — 调度（Scheduling）
+- [抢占与撤回（Preemption / Retraction）](inference/shared/concepts/scheduling/preemption.md) — 调度（Scheduling）
+- [调度策略（Scheduling Policies）](inference/shared/concepts/scheduling/scheduling-policies.md) — 调度（Scheduling）
+- [SLO 感知调度（SLO-Aware Scheduling）](inference/shared/concepts/scheduling/slo-aware-scheduling.md) — 调度（Scheduling）
+- [自适应投机（Adaptive Speculation）](inference/shared/concepts/speculative-decoding/adaptive-speculation.md) — 投机解码（Speculative Decoding）
+- [草稿方法（Draft Methods）](inference/shared/concepts/speculative-decoding/draft-methods.md) — 投机解码（Speculative Decoding）
+- [投机运行时（Speculative Runtime）](inference/shared/concepts/speculative-decoding/speculative-runtime.md) — 投机解码（Speculative Decoding）
+- [验证与接受（Verification & Acceptance）](inference/shared/concepts/speculative-decoding/verification-acceptance.md) — 投机解码（Speculative Decoding）
+- [OpenAI 兼容流式 usage 统计：开关、连续块与末尾汇总块](inference/shared/concepts/streaming-usage-accounting/usage-chunks.md) — streaming-usage-accounting
+- [GPU 显存规划（GPU Memory Planning）](inference/shared/concepts/weight-memory/gpu-memory-planning.md) — 权重与显存管理
+- [权重加载（Weight Loading）](inference/shared/concepts/weight-memory/weight-loading.md) — 权重与显存管理
+- [权重驻留与卸载（Weight Residency & Offload）](inference/shared/concepts/weight-memory/weight-residency-offload.md) — 权重与显存管理
+- [模型正确性验证阶梯：冒烟问答 / 语义判分 / CEval / 固定问答 sanity](inference/shared/guides/accuracy-verification-ladder.md) — 通用推理指南
+- [AISBench 评测运行与结果契约：版本钉死 runtime_profile、模板实例化、隔离输出与结果 schema 校验](inference/shared/guides/ais-bench-evaluate-profile.md) — 通用推理指南
+- [参数扫描压测受控执行：run/poll 双 JSON、24/21 列 CSV、首组健康门禁与四项核查](inference/shared/guides/benchmark-sweep-operations.md) — 通用推理指南
+- [证据驱动的推理优化循环方法学：输入合同、邻接因果、shortlist gate、source_patch/kernel_deep 分流与三条可机检 AC](inference/shared/guides/evidence-driven-optimization-loop.md) — 通用推理指南
+- [FP8(e4m3) → BF16 模型反量化：脚本机制、block scale_inv 与完整性门禁](inference/shared/guides/fp8-bf16-conversion-deepseek.md) — 通用推理指南
+- [LightCompress / LLMC W8A8 量化流水线：配置库存、配置注入、校准集、执行命令与成功标志](inference/shared/guides/llmc-lightcompress-w8a8-quantization.md) — 通用推理指南
+- [LMCache 的 MetaX 适配与构建验证：7 类源码适配规则、env.sh/+maca 版本、wheel 与 c_ops 溯源检查](inference/shared/guides/lmcache-metax-adaptation-and-build.md) — 通用推理指南
+- [模型资产获取工具链与参数量估算（固定源仓静态分析）：ModelScope/HF/hfd/git-lfs、镜像缓存环境变量与体积启发式](inference/shared/guides/model-download-tools-and-param-estimate.md) — 通用推理指南
+- [模型权重格式判定与准备：格式回退链、config/权重裁剪与 TP 复制语义](inference/shared/guides/model-format-detect-and-prep.md) — 通用推理指南
+- [msprobe 精度对比与 problem dump 工具契约（PrecisionDebugger / compare / CSV / RCA 配置冻结）](inference/shared/guides/msprobe-dump-compare-contract.md) — 通用推理指南
+- [ONNX 工件契约：ABI 检查（strict/batch-compatible）、输出数值比较阈值与导出发布门禁](inference/shared/guides/onnx-output-compare-abi-contract.md) — 通用推理指南
+- [精度回归排查：从输出异常到 problem dump、msprobe compare 与 verdict](inference/shared/guides/precision-regression-msprobe-triage.md) — 通用推理指南
+- [Profiling 回归 diff 与诊断报告静态契约](inference/shared/guides/profiling-regression-diff-diagnosis.md) — 通用推理指南
+- [LLMC / LightCompress 量化失败 triage：预量化输入、架构不支持与 OOM(SIGKILL) 特征](inference/shared/guides/quantize-failure-triage.md) — 通用推理指南
+- [推理服务启动规划与配置绑定契约：extra_args/ServiceSpec digest、argv 重建与端口归属证明](inference/shared/guides/service-config-binding-and-launch-contract.md) — 通用推理指南
+- [Serving 压测命令矩阵与参数预设：sglang.bench_serving / vllm bench serve 与 12/16 组负载网格](inference/shared/guides/serving-benchmark-commands-and-params.md) — 通用推理指南
+- [服务基准压测方法学：warmup/measurement、资格过滤、场景主指标与报告对账](inference/shared/guides/serving-benchmark-methodology.md) — 通用推理指南
+- [推理服务生命周期与清理：供给型/闭环验证、进程组停止、白名单 teardown 与所有权六条件](inference/shared/guides/serving-lifecycle-and-teardown.md) — 通用推理指南
+- [推理服务就绪判定与健康检查：端点口径、双探活、致命日志与超时契约](inference/shared/guides/serving-readiness-and-health.md) — 通用推理指南
+- [Serving 运行时故障排查：失败签名、阶段判定、显存趋势与修复验收](inference/shared/guides/serving-runtime-failure-triage.md) — 通用推理指南
+- [服务启动前显存容量与 TP 整除性预检：阈值、mx-smi 解析与受检维度](inference/shared/guides/serving-vram-tp-precheck.md) — 通用推理指南
+- [SGLang 测试执行契约：run_suite 输出锚点、validated CPU 子集、UT_DONE 协议与单测 bundle 发布](inference/shared/guides/sglang-test-execution-contracts.md) — 通用推理指南
+- [PyTorch 自定义算子接入契约：torch.library.custom_op、register_fake、ctypes 与 Dynamo 编译安全分发](inference/shared/guides/torch-custom-op-contract.md) — 通用推理指南
+- [vLLM / SGLang Torch Profiler 采集静态契约](inference/shared/guides/torch-profiler-capture-vllm-sglang.md) — 通用推理指南
+- [torch.profiler trace 三角分析静态工具契约](inference/shared/guides/torch-profiler-hotspot-pipeline-analysis.md) — 通用推理指南
+- [torch.profiler trace 到逐算子 CSV 聚合静态契约](inference/shared/guides/torch-profiler-op-csv-aggregation.md) — 通用推理指南
+- [torch.profiler Chrome trace 离线分析静态契约](inference/shared/guides/torch-profiler-trace-analysis.md) — 通用推理指南
+- [vLLM 逐算子 CSV profiling 静态采集契约](inference/shared/guides/vllm-op-profiling-csv.md) — 通用推理指南
+- [vLLM 性能采集与 shape capture 静态契约](inference/shared/guides/vllm-profiling-and-shape-capture.md) — 通用推理指南
+- [vLLM 服务参数推导（通用）：gpu_memory_utilization 公式、TP/PP/DP 候选与 max_model_len 约束](inference/shared/guides/vllm-serve-params-planning.md) — 通用推理指南
+- [Python wheel 产物与加载溯源校验：版本期望、原生扩展摘要与同目录一致性（通用）](inference/shared/guides/wheel-artifact-provenance-checks.md) — 通用推理指南
+- [vLLM-MetaX 证据驱动的优化分流方法学：input contract、双 trace、shortlist gate、source_patch/kernel_deep 分流与三条 AC](inference/vllm/concepts/optimization-loop-dispatch.md) — vLLM 概念
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）睡眠模式：MacaMemBackend 挂起级别与 CuMemAllocator 内存标记](inference/vllm/concepts/sleep-mode-memory/sleep-and-wake.md) — vLLM sleep-mode-memory
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）注意力后端：优先级列表、有效性校验与显式选择回退](inference/vllm/guides/attention-backend-selection/backend-priority.md) — vLLM-MetaX 注意力后端选择
+- [vLLM-MetaX 注意力后端历史 PR 备注（v0.17.0 期，doc 级，未对 2b99eff7 源码复核）](inference/vllm/guides/attention-backend-selection/vllm-metax-attention-pr-history.md) — vLLM-MetaX 注意力后端选择
+- [vLLM-MetaX 构建与安装：容器内 wheel / editable 两条路线、env.sh 与导入同源校验](inference/vllm/guides/build-install.md) — vLLM 指南
+- [vLLM-MetaX 性能采集 companion（固定来源静态工具说明）：源仓 profiling 环境变量、mx-smi 选卡脚本与 printf shape capture](inference/vllm/guides/cudagraph-profiling.md) — vLLM 指南
+- [vLLM-MetaX 自定义算子接入 companion：OOT 插件 A/B 通道、CustomOp.__new__ 拦截与 MACA 构建](inference/vllm/guides/custom-op-integration.md) — vLLM 指南
+- [vLLM GEMM step2 单测生成契约与原生 MACA 模板：CSV 过滤、mxcc/mcblas 对拍、warp/CuTe 基线与 step3/4 交接](inference/vllm/guides/gemm-casegen-ut-contract.md) — vLLM 指南
+- [vLLM-MetaX trace 三角分析 companion（固定来源静态工具说明）：maca_c500.json 分析器常量、roofline 富化阈值、ModelProfile 锚点与 vllm_metax 归属](inference/vllm/guides/hotspot-triage-pipeline-analysis.md) — vLLM 指南
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）INT8 MoE 后端选择：优先级、显式映射与 DeepGEMM 门控](inference/vllm/guides/int8-moe-backend/int8-selection.md) — vLLM int8-moe-backend
+- [vLLM-MetaX SDK 融合算子直连：mcoplib INT8 norm/activation/quant 算子域与 vllm_metax OOT pass-through 缺口](inference/vllm/guides/mcoplib-fused-op-dispatch.md) — vLLM 指南
+- [vLLM-MetaX 参数覆盖（override）与源码判读速查（26 个模型族；v0.17.0 历史静态线索）](inference/vllm/guides/model-support-and-overrides.md) — vLLM 指南
+- [vLLM 最小独立 GEMM 插件写回（MACA C500）：entry point、custom_op 路由、dispatch.json 与 kCaseK 陷阱](inference/vllm/guides/out-of-tree-gemm-plugin-writeback.md) — vLLM 指南
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）运行时补丁规则：模块属性、类方法、模块替换与别名同步](inference/vllm/guides/patch-framework/patch-rules.md) — vLLM patch-framework
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）平台钩子：MacaPlatform 能力声明、配置改写与默认环境覆盖](inference/vllm/guides/platform-hooks/platform-config.md) — vLLM platform-hooks
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）插件入口点：platform/general 插件与惰性全局补丁](inference/vllm/guides/plugin-registration/entrypoints.md) — vLLM plugin-registration
+- [vLLM-MetaX 服务参数推导 companion：mx-smi 空闲显存输入、保守常量与复制前硬约束](inference/vllm/guides/serve-params-proposal.md) — vLLM 指南
+- [上游 vLLM 的 torch.compile 集成（固定 checkout a19af6de）](inference/vllm/guides/torch-compile.md) — vLLM 指南
+- [vLLM-MetaX 逐算子 CSV profiling：MACA 后端正则、trace 解析、BLAS 日志路线与 step2 交接](inference/vllm/guides/vllm-gemm-op-profiling-csv.md) — vLLM 指南
+- [vLLM-MetaX W8A8 量化 Linear 类继承链与 monkey-patch 挂点](inference/vllm/guides/vllm-metax-w8a8-linear-class-hierarchy.md) — vLLM 指南
+- [vLLM-MetaX（MACA fork，pin 2b99eff7）W4A8 Int4 MoE：DeepEP LL 启用条件、masked 专家约束与张量契约](inference/vllm/guides/w4a8-moe/w4a8-masked-moe.md) — vLLM w4a8-moe
+- [MCTlassEx contiguous grouped GEMM API](kernel/mctlass/apis/contiguous-grouped-gemm.md) — mcTlass API 参考
+- [mcTlass arch MMA and MACA builtins](kernel/mctlass/apis/mctlass-arch-mma.md) — mcTlass API 参考
+- [mcTlass operator authoring guide](kernel/mctlass/apis/mctlass-authoring-guide.md) — mcTlass API 参考
+- [mcTlass convolution (Conv2d / Conv3d implicit GEMM)](kernel/mctlass/apis/mctlass-conv.md) — mcTlass API 参考
+- [mcTlass vendored CuTe layer](kernel/mctlass/apis/mctlass-cute-layer.md) — mcTlass API 参考
+- [mcTlass device GEMM](kernel/mctlass/apis/mctlass-device-gemm.md) — mcTlass API 参考
+- [mcTlass epilogue](kernel/mctlass/apis/mctlass-epilogue.md) — mcTlass API 参考
+- [MCTlassEx fused MoE GEMM](kernel/mctlass/apis/mctlass-ex-fused-moe.md) — mcTlass API 参考
+- [MCTlassEx HC prenorm GEMM](kernel/mctlass/apis/mctlass-ex-hc-prenorm-gemm.md) — mcTlass API 参考
+- [MacaLinearCombinationScale epilogue](kernel/mctlass/apis/mctlass-ex-linear-combination-scale.md) — mcTlass API 参考
+- [MCTlassEx masked grouped GEMM](kernel/mctlass/apis/mctlass-ex-masked-grouped-gemm.md) — mcTlass API 参考
+- [MCTlassEx ScaledGEMM](kernel/mctlass/apis/mctlass-ex-scaled-gemm.md) — mcTlass API 参考
+- [mcTlass dense GEMM example (C500, FP16/BF16)](kernel/mctlass/apis/mctlass-example-dense-gemm.md) — mcTlass API 参考
+- [mcTlass GEMM kernel-class catalog](kernel/mctlass/apis/mctlass-gemm-kernel-catalog.md) — mcTlass API 参考
+- [mcTlass tensor-op layouts](kernel/mctlass/apis/mctlass-layout.md) — mcTlass API 参考
+- [mcTlass public core utilities](kernel/mctlass/apis/mctlass-public-core.md) — mcTlass API 参考
+- [mcTlass transform iterators and thread maps](kernel/mctlass/apis/mctlass-public-transform.md) — mcTlass API 参考
+- [mcTlass reduction (TensorReduction, ReduceSplitK, thread/CTA reductions)](kernel/mctlass/apis/mctlass-reduction.md) — mcTlass API 参考
+- [mcTlass threadblock MMA mainloop](kernel/mctlass/apis/mctlass-threadblock-mma.md) — mcTlass API 参考
+- [mcTlass warp MMA](kernel/mctlass/apis/mctlass-warp-mma.md) — mcTlass API 参考
+- [mcTlass grouped GEMM 元数据：seg_indptr、weight_indices 与 m_num_tiles_indptr](kernel/mctlass/guides/grouped-metadata.md) — mcTlass 使用指南
+- [mcTlass 接口选取、构建版本与特化核验](kernel/mctlass/guides/interface-selection-build.md) — mcTlass 使用指南
+- [mcTlass arch MMA 操作数顺序的源仓模板补充证据（A-first 与 B-first 并存，仍未裁决）](kernel/mctlass/guides/mctlass-mma-operand-order-source-evidence.md) — mcTlass 使用指南
+- [mcTlass 在消费者、热点分析与 profiler/trace 中的可观测名称](kernel/mctlass/guides/mctlass-observable-names-in-consumers-and-profilers.md) — mcTlass 使用指南
+- [mcTlass 返回成功却输出没变：静默空操作与精度检查](kernel/mctlass/guides/success-but-wrong-output.md) — mcTlass 使用指南
+- [算子模板的核型地图](kernel/shared/examples/kernel-archetypes.md) — 算子样例与模板
+- [手写 MACA CuTe/warp BF16 GEMM 模板（tmp_cute_ori / tmp_use / 64_64_64）常量、fragment 映射与反例](kernel/shared/examples/operator-template-maca-builtin-bf16-gemm.md) — 算子样例与模板
+- [McFlashInfer 分页 decode attention 算子模板](kernel/shared/examples/operator-template-mcflashinfer-batch-decode.md) — 算子样例与模板
+- [mcoplib MoE gate 算子模板](kernel/shared/examples/operator-template-mcoplib-moe-gate.md) — 算子样例与模板
+- [mcTlass 稠密 GEMM 算子模板（C500，FP16/BF16）](kernel/shared/examples/operator-template-mctlass-dense-gemm.md) — 算子样例与模板
+- [独立式 BF16 分块 GEMM 与 RMSNorm 反向算子模板](kernel/shared/examples/operator-template-standalone-bf16-training.md) — 算子样例与模板
+- [独立式掩码 softmax 与包含式 cumprod 行算子模板](kernel/shared/examples/operator-template-standalone-row-ops.md) — 算子样例与模板
+- [C500 微基准测试套件：16 个程序的测法、METAX 构建分支与移植/口径缺陷](kernel/shared/guides/c500-microbenchmark-suite.md) — 编程与工具指南
+- [C500 诊断 playbook A–H：WSM bank conflict、low occupancy、memory、tensor、pipeline、PM、tail、Roofline](kernel/shared/guides/c500-profiling-playbook-ah.md) — 编程与工具指南
+- [C500 profiling 六维度字段与阈值：Occupancy / 指令分布 / SOL / Memory / WSM / Roofline](kernel/shared/guides/c500-profiling-six-dimensions.md) — 编程与工具指南
+- [MACA 上的 CUDA 兼容 C++ 指南](kernel/shared/guides/cuda-cpp-maca.md) — 编程与工具指南
+- [三套 MACA GEMM harness/模板契约对照：标签、时间单位、比值方向、数据域、exec_mode 与已知 bug](kernel/shared/guides/gemm-kernel-harness-contract.md) — 编程与工具指南
+- [GPU 微基准方法学：延迟/带宽/吞吐/launch 的测量协议、统计与常见陷阱](kernel/shared/guides/gpu-microbenchmark-methodology.md) — 编程与工具指南
+- [Host 端算子 Checklist：预计算、变体门控、16KB 设计预算与源内不一致](kernel/shared/guides/host-side-operator-checklist.md) — 编程与工具指南
+- [算子迭代验收门禁与基准证据有效性：正确性优先、同入口、同步/预热、容差与拒绝规则](kernel/shared/guides/kernel-iteration-acceptance-gates.md) — 编程与工具指南
+- [算子优化失败/瓶颈标签分类法：11 类标签、证据判据与 runbook 路由](kernel/shared/guides/kernel-optimization-failure-taxonomy.md) — 编程与工具指南
+- [算子单测的容差与数据域/累加长度耦合：绝对门假失败、rtol 忽略与输入初始化设计](kernel/shared/guides/kernel-test-tolerance-and-data-domain.md) — 编程与工具指南
+- [MACA C500 builtin 函数目录（324 项分类索引）：MMA / Global→Shared / 同步 / 转换 / 位操作 / 调试](kernel/shared/guides/maca-builtins.md) — 编程与工具指南
+- [MetaX GPU 容器设备注入与运行时默认环境变量](kernel/shared/guides/maca-container-device-injection.md) — 编程与工具指南
+- [MACA DivModFast 与倒数近似陷阱：rcpf 精度反例、源内口径冲突与 PPL 线索](kernel/shared/guides/maca-divmodfast-and-reciprocal-pitfalls.md) — 编程与工具指南
+- [MACA 构建环境变量、cu-bridge 工具链与容器设备注入](kernel/shared/guides/maca-environment-and-build-vars.md) — 编程与工具指南
+- [MACA 环境搭建与第一个 Kernel：cucc/CUDA_PATH、video 组权限排障、cudaEvent 计时与 warmup](kernel/shared/guides/maca-environment-and-first-kernel.md) — 编程与工具指南
+- [C500 峰值算力/Roofline 公式来源与源内冲突汇总：补充公开硬件卡](kernel/shared/guides/maca-peak-formula-and-roofline-notes.md) — 编程与工具指南
+- [MACA C500 独立 C++ 单测工作区与 harness 契约：cucc Makefile、exec_mode 与四标签输出](kernel/shared/guides/maca-standalone-ut-harness.md) — 编程与工具指南
+- [MACA 版本探测与依赖证据：SDK/driver/torch/triton/mcoplib 与源码 ref 对齐](kernel/shared/guides/maca-version-evidence-and-alignment.md) — 编程与工具指南
+- [C500 归约/shuffle 建议与 32-lane 反例：源 wiki 与 microbenchmark 对照](kernel/shared/guides/maca-wave-reduce-and-32lane-counterexamples.md) — 编程与工具指南
+- [McSim C500 ISA 仿真器：寄存器类型、运行与环境变量、Dump 调试](kernel/shared/guides/mcsim-simulator.md) — 编程与工具指南
+- [mcTlass C++ 模板模型指南](kernel/shared/guides/mctlass.md) — 编程与工具指南
+- [MACA 上的 mcTriton 指南](kernel/shared/guides/mctriton.md) — 编程与工具指南
+- [mxcc 编译器与 MACA 目标](kernel/shared/guides/mxcc.md) — 编程与工具指南
+- [mxcc CLI 选项语义与设备链接：产品范围、编译阶段、寄存器上限与 fast-math 默认值](kernel/shared/guides/mxcc-cli-options-and-device-link.md) — 编程与工具指南
+- [MXMACA C++ 编程指南要点：assume/expect、launch_bounds、Warp Vote/Match、WMMA、Cooperative Groups、memcpy_async、内联汇编](kernel/shared/guides/mxmaca-cpp-programming-guide.md) — 编程与工具指南
+- [MACA 算子族必测边界清单与 C500 优化提示：elementwise/layernorm/softmax/matmul/reduction](kernel/shared/guides/operator-family-test-optimization-checklists.md) — 编程与工具指南
+- [PPL/Torch 算子优化经验总览（62 类 PPL / 29 类 Torch）：类别矩阵、复用模式与计数口径](kernel/shared/guides/ppl-torch-operator-kernel-inventory.md) — 编程与工具指南
+- [Kernel 优化精度防护：shape 覆盖、输入分布、NaN 来源、dtype 容差与 A/B 检查](kernel/shared/guides/precision-guard.md) — 编程与工具指南
+- [mcTracer / mcProfiler / CycleTrace 原生用法：选项、产物、采样模式与限制](kernel/shared/guides/profiling-native-tools.md) — 编程与工具指南
+- [Profiling 证据报告契约（通用）：证据门禁、诊断推理链与归因边界](kernel/shared/guides/profiling-report-evidence-contract.md) — 编程与工具指南
+- [source-line attribution overlay：source_latency coverage、% total / % mapped 与 top modeled instruction](kernel/shared/guides/profiling-source-line-overlay.md) — 编程与工具指南
+- [MACA（C500）抓 Kernel 用什么 Profiler：mcTracer / mcProfiler / CycleTrace 工具选择与采集入口](kernel/shared/guides/profiling-toolchain.md) — 编程与工具指南
+- [PyTorch ATen 内核结构模式：elementwise 向量化循环、broadcast 特化、索引/归一化/Softmax 与杂项算子](kernel/shared/guides/pytorch-aten-kernel-patterns.md) — 编程与工具指南
+- [Roofline 与性能指标解读：四阶段循环、手算 gap、Stall/Bank Conflict/Occupancy 边界与反例](kernel/shared/guides/roofline-and-metric-interpretation.md) — 编程与工具指南
+- [Kernel 阶段耗时分析：AP 时钟计数器 __builtin_mxc_get_time 与 Cycle Trace Wave/PE 视图](kernel/shared/guides/stage-timing-analysis.md) — 编程与工具指南
+- [MACA 上的 TileLang 指南](kernel/shared/guides/tilelang-maca.md) — 编程与工具指南
+- [Torch 适配层算子内核家族：CUDALoops / IndexKernel / PersistentSoftmax / Misc 的 MACA 实现要点](kernel/shared/guides/torch-adapted-kernel-families.md) — 编程与工具指南
+- [trace-report collect-run 配置与产物：31 键 active config、执行模式、密码 SSH 与 run 目录](kernel/shared/guides/trace-report-collect-run-config.md) — 编程与工具指南
+- [trace-report collect-run 阶段状态机、失败清理与 MACA_VISIBLE_DEVICES=-1 自动选卡](kernel/shared/guides/trace-report-collect-stages-and-autoselect.md) — 编程与工具指南
+- [CycleTrace 有效性与 kernel filter：args.name、CYCLE_TRACE_KERNEL_NAME、sample mode 与 tools.json](kernel/shared/guides/trace-report-cycletrace-validity-kernel-filter.md) — 编程与工具指南
+- [trace-report source-latency 与 pydpg bulk 入口：ENABLE_SOURCE_LATENCY、lineinfo 与固定 cycle 模型](kernel/shared/guides/trace-report-source-latency-pydpg-entry.md) — 编程与工具指南
+- [trace-report Tensor gate 与 Next Concrete Edit：TENSOR_PATH_KERNEL_TOKENS、非 tensor 限制与 kernel-type gate](kernel/shared/guides/trace-report-tensor-gate-and-next-edit.md) — 编程与工具指南
+- [多 usecase 报告决策：父报告 scope/audit、generated_reports 与 per-usecase source-latency](kernel/shared/guides/trace-report-usecase-decision-routing.md) — 编程与工具指南
+- [vLLM GEMM 优化四步闭环：profile → gen-case → opt → writeback 的契约、bug 与边界](kernel/shared/guides/vllm-gemm-optimization-loop.md) — 编程与工具指南
+- [C500 到 C550 内核迁移：家族继承与验证计划](kernel/shared/interoperability/c500-to-c550.md) — 迁移与互操作
+- [将 CUDA C++ 内核迁移到 MACA](kernel/shared/interoperability/cuda-to-maca.md) — 迁移与互操作
+- [将 CUTLASS 2.x 内核迁移到 mcTlass](kernel/shared/interoperability/cutlass-to-mctlass.md) — 迁移与互操作
+- [将 TileLang CUDA 内核迁移到 MACA 目标](kernel/shared/interoperability/tilelang-cuda-to-maca.md) — 迁移与互操作
+- [Gated activations (SiLU/SwiGLU/GELU)](kernel/shared/operators/activation.md) — 算子参考
+- [Dense GEMM (BF16/FP8)](kernel/shared/operators/dense-gemm.md) — 算子参考
+- [Streaming elementwise ops: add, bias add and dropout](kernel/shared/operators/elementwise.md) — 算子参考
+- [FlashAttention-2 forward and backward on MACA](kernel/shared/operators/flash-attention.md) — 算子参考
+- [FlashMLA and MLA decode on MACA](kernel/shared/operators/flashmla.md) — 算子参考
+- [Row gather and standalone scatter-add](kernel/shared/operators/gather-scatter.md) — 算子参考
+- [Grouped GEMM 与 masked grouped GEMM（MACA）](kernel/shared/operators/grouped-gemm.md) — 算子参考
+- [KV-cache write, reshape and FP8 layout on MACA](kernel/shared/operators/kv-cache.md) — 算子参考
+- [LayerNorm and fused LayerNorm on MACA](kernel/shared/operators/layernorm.md) — 算子参考
+- [Linear attention (DeltaNet, GDN, KDA, GLA) on MACA](kernel/shared/operators/linear-attention.md) — 算子参考
+- [mcTlass consumer integration and reachability](kernel/shared/operators/mctlass-integration.md) — 算子参考
+- [MoE gating, routing, activation and expert GEMM on MACA](kernel/shared/operators/moe.md) — 算子参考
+- [Paged attention (decode and prefill) on MACA](kernel/shared/operators/paged-attention.md) — 算子参考
+- [Quantization and low-precision GEMM on MACA](kernel/shared/operators/quantization.md) — 算子参考
+- [Cumulative scan (cumsum/cumprod) on TileOPs-MACA](kernel/shared/operators/reduction-scan.md) — 算子参考
+- [RMSNorm 与 fused-add RMSNorm（MACA）](kernel/shared/operators/rmsnorm.md) — 算子参考
+- [Rotary Position Embedding (RoPE) on MACA](kernel/shared/operators/rope.md) — 算子参考
+- [Sampling and top-k selection on MACA](kernel/shared/operators/sampling.md) — 算子参考
+- [Standalone direct Conv2d stencil](kernel/shared/operators/stencil-conv.md) — 算子参考
+- [Standalone tiled 2D transpose](kernel/shared/operators/transpose.md) — 算子参考
+- [MACA 上的异步 global-to-shared 拷贝](kernel/shared/optimizations/async-copy-maca.md) — 优化方法
+- [池化/边界访问的无条件 Load：用恒等值填充消除条件 load 与分支](kernel/shared/optimizations/branchless-stencil-loads.md) — 优化方法
+- [索引/布局算子通用优化模式：多维坐标解码、thread_capacity 阶梯、SMEM 布局变换与边界/对齐回退](kernel/shared/optimizations/data-movement-operator-patterns.md) — 优化方法
+- [实测驱动的 dispatch 与 split-K 代价模型](kernel/shared/optimizations/dispatch-cost-model.md) — 优化方法
+- [DivModFast 整型常量除法：Host 预计算乘数、设备端 umulhi/移位与多维坐标分解](kernel/shared/optimizations/divmodfast.md) — 优化方法
+- [多阶段双缓冲（Multistage double buffering）](kernel/shared/optimizations/double-buffering.md) — 优化方法
+- [逐元素融合（Elementwise fusion）](kernel/shared/optimizations/elementwise-fusion.md) — 优化方法
+- [Epilogue 融合与 scaled 输出](kernel/shared/optimizations/epilogue-fusion.md) — 优化方法
+- [细粒度量化与 scale 布局](kernel/shared/optimizations/fine-grained-quantization.md) — 优化方法
+- [Persistent grouped GEMM：概念、元数据接口与接线现状](kernel/shared/optimizations/grouped-gemm-persistent.md) — 优化方法
+- [host 启动几何与 device 分支谓词共享同一几何函数](kernel/shared/optimizations/host-device-geometry-parity.md) — 优化方法
+- [内核融合（Kernel fusion）](kernel/shared/optimizations/kernel-fusion.md) — 优化方法
+- [不规则工作的负载均衡](kernel/shared/optimizations/load-balancing.md) — 优化方法
+- [MACA 异步拷贝 predicator 与模板占位证据：10 参语义、cp_async_fenc 空宏与同步 stub 告警](kernel/shared/optimizations/maca-async-copy-predicator-and-template-stubs.md) — 优化方法
+- [C500 BF16 MMA GEMM 按 shape 特征的优化 decision playbook 与调参顺序](kernel/shared/optimizations/maca-gemm-shape-patterns.md) — 优化方法
+- [mcTlass 优化意图到模板旋钮的映射（public 2.20.2 核实版）](kernel/shared/optimizations/mctlass-optimization-map.md) — 优化方法
+- [MoE align 的 block 尺寸、barrier 与 sentinel 契约](kernel/shared/optimizations/moe-align-barrier-sentinel.md) — 优化方法
+- [C500 占用率调优](kernel/shared/optimizations/occupancy-tuning.md) — 优化方法
+- [Persistent kernel 与 tile 调度](kernel/shared/optimizations/persistent-kernels.md) — 优化方法
+- [Ping-pong 与 warp 特化调度：概念、MACA 原语与边界](kernel/shared/optimizations/ping-pong-scheduling.md) — 优化方法
+- [PPL int8 打包逐元素量化模式：8×/16×int8 向量化、zero_point 特化与 MACA builtin](kernel/shared/optimizations/ppl-int8-packed-elementwise-patterns.md) — 优化方法
+- [PPL/Torch 线程粗化：thread_capacity 字节阶梯、channel 维粗化与 VPT 跨行/归约语义](kernel/shared/optimizations/ppl-thread-coarsening-patterns.md) — 优化方法
+- [寄存器预算与避免溢出](kernel/shared/optimizations/register-budgeting.md) — 优化方法
+- [行归一化/Softmax 特化：跨行 VPT、单遍双规约、单 CTA 快路与不均匀 lane 分配](kernel/shared/optimizations/row-wise-norm-softmax-specialization.md) — 优化方法
+- [共享内存分块与 BSM 占用](kernel/shared/optimizations/shared-memory-tiling.md) — 优化方法
+- [软件流水与多阶段主循环](kernel/shared/optimizations/software-pipeline.md) — 优化方法
+- [Split-K 与 split-KV：为不足的平面并行度切开归约维](kernel/shared/optimizations/split-k.md) — 优化方法
+- [透传调用者 stride 并显式处理空状态](kernel/shared/optimizations/stride-and-empty-state-contract.md) — 优化方法
+- [共享内存 swizzling 与 LDS 转置：bank 冲突、XOR 布局与厂商副本差异](kernel/shared/optimizations/swizzling.md) — 优化方法
+- [尾部效应缓解（Tail-effect reduction）](kernel/shared/optimizations/tail-effect.md) — 优化方法
+- [线程粗化（Thread coarsening）](kernel/shared/optimizations/thread-coarsening.md) — 优化方法
+- [基数 top-k 的对齐中段向量化与标量前后缀](kernel/shared/optimizations/topk-aligned-vectorization.md) — 优化方法
+- [向量化加载与 128 B 事务：对齐、宽度与尾部](kernel/shared/optimizations/vectorized-loads.md) — 优化方法
+- [行归一化与 Softmax：VPT 线程粗化、Block 双规约与多版本/多维度 Host 分发](kernel/shared/optimizations/vpt-row-norm-softmax-dispatch.md) — 优化方法
+- [GEMM 与 Attention 的 wave 填充 tile 选择](kernel/shared/optimizations/wave-filling-tiles.md) — 优化方法
+- [64-lane wave 的 16-lane 子组归约与共享内存合并](kernel/shared/optimizations/wave-reduction.md) — 优化方法
+- [架构门控内核与 MACA 拒绝路径](kernel/shared/runbooks/arch-gated-kernel.md) — 排障手册
+- [Atomic 竞争与模拟原子操作](kernel/shared/runbooks/atomic-contention.md) — 排障手册
+- [Attention 状态合并：空状态 NaN 与跨步 LSE](kernel/shared/runbooks/attention-merge-empty-state.md) — 排障手册
+- [编译构建可复现性与基准证据溯源](kernel/shared/runbooks/build-reproducibility.md) — 排障手册
+- [KV Cache 布局与 dtype 不匹配](kernel/shared/runbooks/cache-layout-mismatch.md) — 排障手册
+- [Compute-bound 内核：GEMM Roofline 与 MMA 利用](kernel/shared/runbooks/compute-bound.md) — 排障手册
+- [Kernel Hang 与同步死锁排查：mx-report、mx-diagease 运行时日志与最后可见进度分流](kernel/shared/runbooks/hang-and-runtime-log-diagnosis.md) — 排障手册
+- [偏移、页步长与 top-k 边界的整数溢出](kernel/shared/runbooks/int-overflow.md) — 排障手册
+- [Launch-bound 负载与小 kernel 开销](kernel/shared/runbooks/launch-bound.md) — 排障手册
+- [低占用率与延迟隐藏](kernel/shared/runbooks/low-occupancy.md) — 排障手册
+- [Memory-bound 内核：HBM/L2 饱和判定与包络](kernel/shared/runbooks/memory-bound.md) — 排障手册
+- [MoE expert 不均、padding 与 kernel-M](kernel/shared/runbooks/moe-expert-imbalance.md) — 排障手册
+- [MoE 路由损坏：错误 expert id、偏移与排序行](kernel/shared/runbooks/moe-routing-corruption.md) — 排障手册
+- [算子 Schema 漂移：wheel、HEAD 与框架调用不一致](kernel/shared/runbooks/op-schema-drift.md) — 排障手册
+- [流水线停顿与 GVM/BSM 拥塞](kernel/shared/runbooks/pipeline-stalls.md) — 排障手册
+- [Profiler GEMM shape 与 trace 门的排障 runbook：CSV/正则、BLAS 日志、trace 类别与 trace-report 门](kernel/shared/runbooks/profiler-gemm-shape-and-trace-gates.md) — 排障手册
+- [C500 profiling 分诊入口：REPORT / bound.primary 分类、优先级与自动 diagnose 边界](kernel/shared/runbooks/profiling-bottleneck-triage.md) — 排障手册
+- [Reduction 瓶颈：shuffle、共享 partial 与 atomic](kernel/shared/runbooks/reduction-bottleneck.md) — 排障手册
+- [寄存器压力、溢出与 Private Memory](kernel/shared/runbooks/register-pressure.md) — 排障手册
+- [Shared memory 压力与 BSM 限制](kernel/shared/runbooks/shared-memory-pressure.md) — 排障手册
+- [静默不启动与空操作路径](kernel/shared/runbooks/silent-no-launch.md) — 排障手册
+- [静默错误答案：别名、布局、dtype 与边界陷阱](kernel/shared/runbooks/silent-wrong-answer.md) — 排障手册
+- [Split-K 累加漂移：未初始化或被清零的 partial](kernel/shared/runbooks/split-k-accumulation-drift.md) — 排障手册
+- [跨步视图误读：在非连续张量上用形状算术](kernel/shared/runbooks/strided-layout-misread.md) — 排障手册
+- [trace-report 采集链路错误：TR-COL-005..013 与 TR-COL-014/015/016/017 plugin / kernel filter 校验](kernel/shared/runbooks/trace-report-collect-kernel-errors.md) — 排障手册
+- [trace-report 常见问题：mcProfiler 代理/端口、kernel filter、mcTracer typo、private_per_thread=0 与 dur=4](kernel/shared/runbooks/trace-report-common-issues.md) — 排障手册
+- [trace-report 配置 / SSH / 目标环境错误：TR-PF、TR-SSH、TR-TGT 与 flat YAML 清理语义](kernel/shared/runbooks/trace-report-config-ssh-target-errors.md) — 排障手册
+- [trace-report 排错入口：TR-* 错误码按族分流、日志定位与双副本边界](kernel/shared/runbooks/trace-report-troubleshooting.md) — 排障手册
+- [trace-report 阶段码与报告质量门：TR-WF-001..010、TR-ANA/ART/USC/CMP/LLM/REP](kernel/shared/runbooks/trace-report-workflow-report-errors.md) — 排障手册
+- [向量访问边界故障：对齐、尾部与 ticket 越界](kernel/shared/runbooks/vector-access-boundary-fault.md) — 排障手册
+- [手写归约与 scan 中的 32-lane warp 假设](kernel/shared/runbooks/warp-lane-assumption.md) — 排障手册
+- [Wave tail 与 Grid 量化](kernel/shared/runbooks/wave-tail.md) — 排障手册
+- [Wave-64 部分 mask、padding lane 与 sentinel 取值](kernel/shared/runbooks/wave64-partial-mask.md) — 排障手册
+- [MetaX C500 (MXC500) hardware profile](metax/hardware/guides/c500.md) — 硬件与执行模型指南
+- [C500 约束速查表：资源归属、issue slots、bank/GVM/BSM、对齐、occupancy、寄存器与反例](metax/hardware/guides/c500-constraints-cheatsheet.md) — 硬件与执行模型指南
+- [C500 GEMM hardware envelope: static shared/stage accounting and mcTlass bridge](metax/hardware/guides/c500-gemm-hardware-envelope.md) — 硬件与执行模型指南
+- [C500 源仓参考值、微基准缺陷历史与复测边界（不把文档表当实测）](metax/hardware/guides/c500-measured-observations-and-methodology.md) — 硬件与执行模型指南
+- [C500 向量/矩阵执行单元画像：AP 内 STE/MTE/MMA、PEU 的 VPG 组成、5 发射槽与线程吞吐](metax/hardware/guides/c500-vector-unit.md) — 硬件与执行模型指南
+- [MetaX C550 (MXC550) product profile](metax/hardware/guides/c550.md) — 硬件与执行模型指南
+- [MetaX C600-U software evidence: device-name gate, build target set and AP reporting](metax/hardware/guides/c600u-software-evidence.md) — 硬件与执行模型指南
+- [MACA compiler targets: mxcc, __MACA_ARCH__ and xcore device images](metax/hardware/guides/compiler-targets.md) — 硬件与执行模型指南
+- [MetaX 硬件冲突登记与验证计划：频率/带宽/shared/寄存器/AP/MMA 顺序/空 stub 与最小核对办法](metax/hardware/guides/hardware-conflict-register-and-verification-plan.md) — 硬件与执行模型指南
+- [多卡互联与验收阈值：MetaXLink 拓扑、PCIe/P2P 基准与 MCCL busbw](metax/hardware/guides/interconnect-p2p-mccl.md) — 硬件与执行模型指南
+- [MACA execution model: AP, PEU, VPG, wave and issue slots](metax/hardware/guides/maca-execution-model.md) — 硬件与执行模型指南
+- [MACA SDK 与驱动安装布局、设备节点与就绪校验清单](metax/hardware/guides/maca-sdk-driver-install-layout.md) — 硬件与执行模型指南
+- [MACA matrix compute: MMA units, shapes and operand layouts](metax/hardware/guides/matrix-compute.md) — 硬件与执行模型指南
+- [MACA memory hierarchy: registers, shared, L1, L2 and HBM](metax/hardware/guides/memory-hierarchy.md) — 硬件与执行模型指南
+- [MetaX 硬件验收阈值：OPS/PCIe、XCORE 压测功耗与热点、MCCL 的配置门限与判定规则](metax/hardware/guides/metax-hardware-acceptance-thresholds.md) — 硬件与执行模型指南
+- [MetaX hardware model lookup: C500 / C550 / C600-U names, targets, device strings and AP reporting](metax/hardware/guides/metax-hardware-model-lookup.md) — 硬件与执行模型指南
+- [MetaX 硬件总览与支持矩阵（源仓可证的 SKU、target 线索、阈值与冲突）](metax/hardware/guides/metax-hardware-overview-and-support-matrix.md) — 硬件与执行模型指南
+- [MetaX SKU、target 线索与阈值差异（源仓可证范围，区分配置/注释/实测）](metax/hardware/guides/metax-sku-target-and-threshold-differences.md) — 硬件与执行模型指南
+- [mx-diagease 命令参考：诊断模块、默认配置、监控异常文本、无驱动检查与日志解析](metax/hardware/guides/mx-diagease-command-reference.md) — 硬件与执行模型指南
+- [mx-exporter GPU 指标：/metrics 端点、mx_ 指标名与部署位置](metax/hardware/guides/mx-exporter-metrics.md) — 硬件与执行模型指南
+- [mx-report 命令参考：日志导出/级别/模块位图、envinfo 采集与对比、die/pid 选项](metax/hardware/guides/mx-report-command-reference.md) — 硬件与执行模型指南
+- [mx-smi 命令参考：查询族、输出字段语义、写操作风险分层与固件回滚](metax/hardware/guides/mx-smi-command-reference.md) — 硬件与执行模型指南
+- [mxvs 验收测试套件命令面：PCIe/eye/显存/MetaXLink/P2P/ops/stress/om 的参数、默认值与约束](metax/hardware/guides/mxvs-acceptance-test-suite.md) — 硬件与执行模型指南
+- [NIC/RDMA 只读观测与双节点吞吐检查：NIC 家族、ibstat/GID、RoCE 参数与 ib_write_bw](metax/hardware/guides/network-rdma-observation-checks.md) — 硬件与执行模型指南
+- [宿主机性能预设、PCIe ACS/IOMMU 与 GPU 功耗/温度验收包络](metax/hardware/guides/server-perf-env-and-power-envelope.md) — 硬件与执行模型指南
+- [MACA 术语表：硬件单元、软件并行、性能指标与操作术语（源仓 glossary 口径）](metax/maca/concepts/maca-glossary.md) — MACA 软件栈概念
+- [C500 bound 阈值与自动 diagnose：c500-heuristic 信号、7 类 finding 与 C1/C2/C3 文档-代码冲突](metax/maca/guides/c500-bound-thresholds-and-diagnose.md) — MACA 指南
+- [C500 CycleTrace 指标模型：cat 七类、nop_pct、span_cycles、WIF 四分位与 gvm_600cy_peak](metax/maca/guides/c500-cycletrace-metric-model.md) — MACA 指南
+- [C500 mcProfiler 字段映射：dumped/txt JSON、DPC spread、ISU stall、Compute Cycles 与 Memory Data Flow](metax/maca/guides/c500-mcprofiler-field-map.md) — MACA 指南
+- [C500 mcTracer 字段与 effective_occupancy_pct：kernel event、shared_memeory_occupancy typo 与 C1 冲突](metax/maca/guides/c500-mctracer-fields-and-occupancy.md) — MACA 指南
+- [C500 profiler 指标字典入口：CycleTrace / mcTracer / mcProfiler 字段、派生公式、阈值与禁用口径](metax/maca/guides/c500-profiler-metrics.md) — MACA 指南
+- [C500 经验 Roofline 派生：峰值乘数 16/128/2048/4096、VL1/L2C 常数与 placement/gap 公式](metax/maca/guides/c500-roofline-peaks-and-placement.md) — MACA 指南
+- [CycleTrace pydpg bulk：ensure 型安装脚本、code_mapper.py patch、运行期启用与失败排查](metax/maca/guides/cycle-trace-pydpg-bulk.md) — MACA 指南
+- [MACA ONNX 工具链：MacaConverter 转换/优化、MacaQuantizer INT8 量化、校准数据准备与 MacaPrecision 精度对比](metax/maca/guides/maca-onnx-converter-quantizer-precision.md) — MACA 指南
+- [MACA ONNXRuntime provider 契约：MACAExecutionProvider 改写、provider 证据与算子回退边界](metax/maca/guides/maca-onnxruntime-provider-contract.md) — MACA 指南
+- [MACA 容器内 LLMC/LightCompress W8A8 量化运行：容器执行、选卡与换卡纪律](metax/maca/guides/maca-quantize-container-run.md) — MACA 指南
+- [MACA 服务就绪与健康检查：SGLang W8A8 量化启动测试、vLLM 与 mx-smi 探活](metax/maca/guides/maca-serving-readiness-and-health.md) — MACA 指南
+- [Torch Profiler trace 离线分析（MACA-portable）：GPU 事件、语义类别表、busy/idle 与 idle gap](metax/maca/guides/maca-torch-profiler-category-patterns.md) — MACA 指南
+- [MetaX K8s GPU Operator：driver 配置 v1/v2、灰度发布、固件升级策略与多版本 MACA SDK 管理](metax/maca/guides/metax-k8s-driver-and-maca-lifecycle.md) — MACA 指南
+- [MetaX K8s GPU Operator：gpu-label 标签、gpu-device 模式（native/sgpu/shared/vgpu）、拓扑评分与 sGPU 资源](metax/maca/guides/metax-k8s-gpu-device-modes-and-sgpu.md) — MACA 指南
+- [MetaX K8s GPU 拓扑发现（config/dragonfly/switchbox）与 gpu-scheduler v1/v2 调度语义](metax/maca/guides/metax-k8s-topology-and-gpu-scheduler.md) — MACA 指南
+- [C500 实机观测：已安装 mcoplib.op.rms_norm BF16 正确性](metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16.md) — 实机观测
+- [C500 实机观测：已安装 mcoplib.op.rotary_embedding BF16 正确性](metax/maca/guides/observations/c500-mcoplib-rope-bf16.md) — 实机观测
+- [C500 实机观测：MACA 3.10.1 设备属性、已安装 mcTlass 2.10.0 头文件与最小 dense GEMM（2026-12-21）](metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221.md) — 实机观测
+- [C500 实机观测：SGLang SamplingParams 与采样核（2026-12-18）](metax/maca/guides/observations/c500-sglang-sampling-params-op.md) — 实机观测
+- [trace-report kernel filter 与 usecase 拆分：args.name 精确匹配、tools.json 临时替换、per-kernel occurrence 与置信度公式](metax/maca/guides/trace-report-kernel-filter-and-usecase-split.md) — MACA 指南
+- [trace-report metric_coverage 与 source-latency actionability：9/8/5 覆盖度、70/30 阈值与 3.8/3.9 章节](metax/maca/guides/trace-report-metric-coverage-and-source-latency.md) — MACA 指南
+- [trace-report source-latency 源码行归因：lineinfo binary、固定 cycle 建模、coverage/Actionability 与严格质量门](metax/maca/guides/trace-report-source-latency-attribution.md) — MACA 指南
+- [MACA Runtime 设备管理：Device Attribute 单属性查询与设备属性结构](runtime/maca/apis/device-management.md) — Runtime API 参考
+- [MACA Runtime Event 记录、跨流依赖与计时](runtime/maca/apis/event.md) — Runtime API 参考
+- [MACA Runtime 内核启动 API 与参数传递：<<<>>>、mcLaunchKernel 与 mcModuleLaunchKernel](runtime/maca/apis/launch.md) — Runtime API 参考
+- [MACA Runtime 内存分配、拷贝与填充](runtime/maca/apis/memory-management.md) — Runtime API 参考
+- [MACA Runtime Stream 创建、同步与销毁](runtime/maca/apis/stream.md) — Runtime API 参考
+- [MACA Runtime 流回调、异步错误与错误状态边界](runtime/maca/apis/stream-callback.md) — Runtime API 参考
+- [C500 MACA Runtime 端到端 smoke：设备查询、拷贝、流事件依赖与启动](runtime/maca/examples/device-stream-copy-event-smoke.md) — Runtime 样例
+- [MACA Runtime API 调用顺序与边界（C500，MACA 3.10.1.11）](runtime/maca/guides/runtime-api-overview.md) — Runtime 指南
+
+## 主题导航
+
+### 按领域进入
+
+- [推理](inference/index.md) — 推理引擎在沐曦平台上的能力契约、模型源码接口与优化历史，以及跨框架通用推理机制（共 251 张：稳定版 251）
+- [内核开发](kernel/index.md) — 沐曦内核开发的跨技术共享知识与 mcTlass 模板库接口/使用指南（共 169 张：稳定版 169）
+- [沐曦平台](metax/index.md) — 沐曦硬件架构、执行模型、MACA 软件栈概念、工具指南与实机观测（共 50 张：稳定版 48 · 已废弃 2）
+- [MACA 运行时](runtime/index.md) — MACA Runtime API 的调用顺序、精确符号参考、流/事件/启动语义与 C500 最小 smoke（共 8 张：稳定版 8）
+<!-- END MANAGED NAVIGATION -->
+
+<!-- BEGIN GENERATED INDEX -->
+## 子目录
+
+- [inference](inference/index.md)
+- [kernel](kernel/index.md)
+- [metax](metax/index.md)
+- [runtime](runtime/index.md)
+
+## 直属知识卡
+
+- （无）
+<!-- END GENERATED INDEX -->
