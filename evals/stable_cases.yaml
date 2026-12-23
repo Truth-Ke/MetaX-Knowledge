@@ -1,0 +1,1704 @@
+schema_version: metax-knowledge.retrieval-cases.v1
+mode: release
+note: >-
+  Independent stable retrieval evaluation for the live reviewed catalog. It requires
+  independently reviewed stable cards; no test approves or publishes cards. Cases cover
+  Chinese/English queries, filtered positives and negatives, Top-5 recall, MRR, forbidden
+  deprecated hypotheses, and missing stable cards. Former draft-only negatives were converted
+  to positive coverage now that the reviewed catalog is stable.
+required_languages: [en, zh]
+required_stable_ids:
+  - inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path
+  - inference/sglang/concepts/sampling-params/params-normalization
+  - inference/sglang/guides/queue-policy/priority-policies
+  - inference/vllm/guides/plugin-registration/entrypoints
+  - inference/shared/concepts/radix-eviction/leaf-eviction
+  - inference/shared/concepts/communication-cost
+  - inference/shared/concepts/communication/communication-cost
+  - inference/sglang/capabilities/cap-pd-peer-draft
+  - inference/sglang/runbooks/pitfall-pd-swa-mismatch
+  - kernel/mctlass/apis/contiguous-grouped-gemm
+  - kernel/shared/operators/rmsnorm
+  - kernel/shared/runbooks/silent-wrong-answer
+  - metax/hardware/guides/c500
+  - metax/hardware/guides/c550
+  - metax/hardware/guides/compiler-targets
+  - inference/sglang/runbooks/pitfall-branch-capability-mismatch
+  - metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16
+  - metax/maca/guides/observations/c500-mcoplib-rope-bf16
+  - metax/maca/guides/observations/c500-sglang-sampling-params-op
+  - inference/vllm/concepts/sleep-mode-memory/sleep-and-wake
+  - inference/vllm/guides/w4a8-moe/w4a8-masked-moe
+  - inference/sglang/guides/grammar-scheduling/grammar-queue
+  - metax/hardware/guides/maca-execution-model
+  - metax/hardware/guides/c500-gemm-hardware-envelope
+  - metax/hardware/guides/metax-hardware-model-lookup
+  - metax/hardware/guides/c600u-software-evidence
+  - metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221
+  - kernel/mctlass/guides/interface-selection-build
+  - kernel/mctlass/guides/success-but-wrong-output
+  - kernel/mctlass/guides/grouped-metadata
+  - kernel/mctlass/apis/mctlass-device-gemm
+  - kernel/mctlass/apis/mctlass-ex-scaled-gemm
+  - kernel/mctlass/apis/mctlass-ex-fused-moe
+  - inference/shared/concepts/graph-compile/custom-op-fake
+  - inference/shared/concepts/graph-compile/torch-compile
+  - inference/vllm/guides/torch-compile
+  - inference/sglang/guides/torch-compile
+  - inference/sglang/guides/offload-memory-saver
+cases:
+  - id: stable_deepep_w4a8_en
+    category: stable_sglang
+    language: en
+    question: English query for SGLang v0522 DeepEP normal W4A8 path predicate and forward contract.
+    query: DeepEP normal W4A8 forward_normal grouped_gemm path predicate
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path
+    required_claims:
+      inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path: [path-predicate, forward-normal]
+    required_evidence_keys:
+      inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path: [normal-predicate, layer-forward]
+
+  - id: stable_deepep_w4a8_zh
+    category: stable_sglang
+    language: zh
+    question: 中文问法命中 SGLang v0522 DeepEP normal W4A8 路径卡。
+    query: SGLang DeepEP normal W4A8 路径判定 张量契约
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path
+    required_claims:
+      inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path: [path-predicate, dispatch-combine]
+    required_evidence_keys:
+      inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path: [normal-predicate, dispatch-align]
+
+  - id: stable_deepep_symbol_no_draft_leak
+    category: stable_sglang
+    language: en
+    question: Raw env symbol query must surface the stable DeepEP W4A8 card.
+    query: SGLANG_DEEPEP_MODE_NORMAL_USE_INT8_QUANT
+    filters:
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path
+    required_claims:
+      inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path: [path-predicate]
+    required_evidence_keys:
+      inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path: [normal-predicate]
+
+  - id: stable_sampling_params_en
+    category: stable_sglang
+    language: en
+    question: English query for SGLang SamplingParams normalization, validation ranges and seed boundaries.
+    query: SamplingParams post init normalization verify ranges stop token ids seed
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/concepts/sampling-params/params-normalization
+    required_claims:
+      inference/sglang/concepts/sampling-params/params-normalization: [post-init-normalization, verify-ranges]
+    required_evidence_keys:
+      inference/sglang/concepts/sampling-params/params-normalization: [sp-fields, sp-verify]
+
+  - id: stable_sampling_params_zh
+    category: stable_sglang
+    language: zh
+    question: 中文问法命中 SGLang SamplingParams 构造归一化与校验范围卡。
+    query: SamplingParams 构造归一化 校验范围 停止条件 随机种子
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/concepts/sampling-params/params-normalization
+    required_claims:
+      inference/sglang/concepts/sampling-params/params-normalization: [post-init-normalization, seed-effective]
+    required_evidence_keys:
+      inference/sglang/concepts/sampling-params/params-normalization: [sp-fields, sp-batch-seed]
+
+  - id: stable_schedule_queue_policy_en
+    category: stable_sglang
+    language: en
+    question: English query for SGLang waiting-queue scheduling policy set and HRRN/shortest-prefill ordering.
+    query: waiting queue scheduling policy LPM HRRN shortest prefill dedup
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/queue-policy/priority-policies
+    required_claims:
+      inference/sglang/guides/queue-policy/priority-policies: [policy-set, shortest-hrrn]
+    required_evidence_keys:
+      inference/sglang/guides/queue-policy/priority-policies: [policy-enums, policy-shortest]
+
+  - id: stable_schedule_queue_policy_zh
+    category: stable_sglang
+    language: zh
+    question: 中文问法命中 SGLang 等待队列调度策略与 HRRN/短预填充优先卡。
+    query: SGLang 等待队列调度策略 前缀感知 批内去重 HRRN 短预填充
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/queue-policy/priority-policies
+    required_claims:
+      inference/sglang/guides/queue-policy/priority-policies: [policy-switch, prefix-dedup]
+    required_evidence_keys:
+      inference/sglang/guides/queue-policy/priority-policies: [policy-dispatch, policy-prefix]
+
+  - id: stable_vllm_entrypoints_en
+    category: stable_vllm
+    language: en
+    question: English query for vLLM-MetaX platform/general plugin entrypoints and lazy global patch order.
+    query: vLLM MetaX plugin entry points platform_plugins general_plugins lazy global patch
+    filters:
+      framework: vllm
+      technology: vllm
+    expected_ids:
+      - inference/vllm/guides/plugin-registration/entrypoints
+    required_claims:
+      inference/vllm/guides/plugin-registration/entrypoints: [entrypoints, registration-order]
+    required_evidence_keys:
+      inference/vllm/guides/plugin-registration/entrypoints: [pyproject-entry, init-globals]
+
+  - id: stable_vllm_entrypoints_zh
+    category: stable_vllm
+    language: zh
+    question: 中文问法命中 vLLM-MetaX 插件入口点与惰性全局补丁卡。
+    query: vLLM-MetaX 插件入口点 platform general 插件 惰性全局补丁 注册顺序
+    filters:
+      framework: vllm
+    expected_ids:
+      - inference/vllm/guides/plugin-registration/entrypoints
+    required_claims:
+      inference/vllm/guides/plugin-registration/entrypoints: [entrypoints, platform-select]
+    required_evidence_keys:
+      inference/vllm/guides/plugin-registration/entrypoints: [pyproject-entry, platform-head]
+
+  - id: stable_prefix_eviction_en
+    category: stable_generic
+    language: en
+    question: English query for generic radix prefix-tree leaf eviction, lock references and priority propagation.
+    query: radix prefix tree leaf eviction lock reference priority propagation
+    filters:
+      domain: inference
+      technology: shared
+      profile: concepts
+    expected_ids:
+      - inference/shared/concepts/radix-eviction/leaf-eviction
+    required_claims:
+      inference/shared/concepts/radix-eviction/leaf-eviction: [leaf-eviction, lock-ref]
+    required_evidence_keys:
+      inference/shared/concepts/radix-eviction/leaf-eviction: [radix-evict, radix-leaf]
+
+  - id: stable_prefix_eviction_zh
+    category: stable_generic
+    language: zh
+    question: 中文问法命中 Radix 前缀树叶子驱逐与锁引用卡。
+    query: Radix 前缀树 叶子驱逐 锁引用 优先级传播 匹配插入
+    filters:
+      domain: inference
+      technology: shared
+      profile: concepts
+    expected_ids:
+      - inference/shared/concepts/radix-eviction/leaf-eviction
+    required_claims:
+      inference/shared/concepts/radix-eviction/leaf-eviction: [tree-state, leaf-eviction]
+    required_evidence_keys:
+      inference/shared/concepts/radix-eviction/leaf-eviction: [radix-node, radix-evict]
+
+  - id: stable_prefix_eviction_scoped_filter
+    category: filtered_positive
+    language: en
+    question: Filtered positive on the generic eviction card's sglang/v0522 claim scope.
+    query: radix eviction policy order T-LRU SLRU
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/shared/concepts/radix-eviction/leaf-eviction
+    required_claims:
+      inference/shared/concepts/radix-eviction/leaf-eviction: [policy-order]
+    required_evidence_keys:
+      inference/shared/concepts/radix-eviction/leaf-eviction: [evict-policy]
+
+  - id: stable_communication_cost_en
+    category: stable_generic
+    language: en
+    question: English positive for the formerly draft communication-cost and collective cost model cards.
+    query: communication cost collective algorithms
+    filters: {}
+    expected_ids:
+      - inference/shared/concepts/communication-cost
+      - inference/shared/concepts/communication/communication-cost
+    required_claims:
+      inference/shared/concepts/communication-cost: [commcost-ring-crossover, commcost-sglang-dispatch]
+      inference/shared/concepts/communication/communication-cost: [ccm-handoff-overlap, ccm-sglang-accounting]
+    required_evidence_keys:
+      inference/shared/concepts/communication-cost: [derivation, sglang-parallel-state, sglang-comm-op]
+      inference/shared/concepts/communication/communication-cost: [derivation, sglang-base-conn]
+
+  - id: stable_communication_cost_zh
+    category: stable_generic
+    language: zh
+    question: 中文正向覆盖已批准通信代价与集合通信代价模型卡。
+    query: 通信代价 集合通信 all-reduce bytes Little 定律 TP 临界路径
+    filters: {}
+    expected_ids:
+      - inference/shared/concepts/communication-cost
+      - inference/shared/concepts/communication/communication-cost
+    required_claims:
+      inference/shared/concepts/communication-cost: [commcost-ring-crossover, commcost-sglang-dispatch]
+      inference/shared/concepts/communication/communication-cost: [ccm-handoff-overlap, ccm-sglang-staging]
+    required_evidence_keys:
+      inference/shared/concepts/communication-cost: [derivation, sglang-custom-ar]
+      inference/shared/concepts/communication/communication-cost: [derivation, sglang-staging, sglang-dcp-pack]
+
+  - id: stable_pd_peer_draft_en
+    category: stable_sglang
+    language: en
+    question: English positive for PD peer draft capability and the SWA/state mismatch runbook now stable.
+    query: PD peer draft default gamma+1
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/capabilities/cap-pd-peer-draft
+      - inference/sglang/runbooks/pitfall-pd-swa-mismatch
+    required_claims:
+      inference/sglang/capabilities/cap-pd-peer-draft: [v0522-peer-fn, v0522-gamma-window]
+      inference/sglang/runbooks/pitfall-pd-swa-mismatch: [v0522-pd-peer-ring, v0522-pd-extra-gates]
+    required_evidence_keys:
+      inference/sglang/capabilities/cap-pd-peer-draft: [env, peer-fn, gamma]
+      inference/sglang/runbooks/pitfall-pd-swa-mismatch: [ring-env, spec-gamma, v4-hook]
+
+  - id: stable_pd_peer_draft_zh
+    category: stable_sglang
+    language: zh
+    question: 中文正向覆盖已批准 PD peer draft 与 SWA/state mismatch 排障卡。
+    query: PD peer draft 默认 gamma+1
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/capabilities/cap-pd-peer-draft
+      - inference/sglang/runbooks/pitfall-pd-swa-mismatch
+    required_claims:
+      inference/sglang/capabilities/cap-pd-peer-draft: [v0522-ring-formulas, v0522-gamma-window]
+      inference/sglang/runbooks/pitfall-pd-swa-mismatch: [v0522-pd-peer-ring, v0522-pd-extra-gates]
+    required_evidence_keys:
+      inference/sglang/capabilities/cap-pd-peer-draft: [peer-fn, swa-ring, fields-spec]
+      inference/sglang/runbooks/pitfall-pd-swa-mismatch: [ring-env, ring-fn, spec-gamma, env-online]
+
+  - id: stable_forbidden_deprecated_c550_fp4_en
+    category: leakage
+    language: en
+    question: Stable view must not surface the retired C550 FP4/FP8 legacy conjecture card.
+    query: C550 FP4 FP8 data path support legacy conjecture
+    filters:
+      platform: c550
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_forbidden_deprecated_c550_fp4_zh
+    category: leakage
+    language: zh
+    question: 中文问法下 stable 视图不得返回已退役 C550 FP4/FP8 假设卡。
+    query: C550 是否支持 FP4 FP8 数据路径 假设
+    filters:
+      platform: c550
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_forbidden_deprecated_c550_perf_en
+    category: leakage
+    language: en
+    question: Stable view must not surface the retired C550 performance conjecture card.
+    query: C550 high concurrency performance degradation root cause threshold QPS
+    filters:
+      platform: c550
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_forbidden_deprecated_c550_perf_zh
+    category: leakage
+    language: zh
+    question: 中文问法下 stable 视图不得返回已退役 C550 性能劣化假设卡。
+    query: C550 高并发性能劣化 根因 阈值 QPS
+    filters:
+      platform: c550
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_deprecated_alias_fp4_empty
+    category: leakage
+    language: en
+    question: Retired FP4 hypothesis alias must not resolve or match in the stable view.
+    query: hyp-c550-fp4
+    filters: {}
+    expect_empty: true
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_deprecated_alias_perf_empty
+    category: leakage
+    language: en
+    question: Retired performance hypothesis alias must not resolve or match in the stable view.
+    query: hyp-c550-perf
+    filters: {}
+    expect_empty: true
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_filter_branch_cr1_excludes_v0522
+    category: filtered_negative
+    language: en
+    question: Branch cr1 filter must exclude v0522-only DeepEP W4A8 cards that otherwise rank first.
+    query: DeepEP normal W4A8 forward_normal grouped_gemm path predicate
+    filters:
+      framework: sglang
+      branch: cr1
+    forbidden_ids:
+      - inference/sglang/guides/deepep-normal-w4a8/normal-w4a8-path
+      - inference/sglang/capabilities/normal-int8-flag
+      - inference/sglang/capabilities/cap-w4a8-ll
+
+  - id: stable_filter_platform_c500_excludes_c550
+    category: filtered_negative
+    language: en
+    question: Platform c500 filter must exclude C550 hardware profile cards that otherwise rank in top5.
+    query: MXC550 product profile power HBM metaxlink c550 source-reported
+    filters:
+      platform: c500
+    forbidden_ids:
+      - metax/hardware/guides/c550
+      - inference/sglang/guides/hardware-c550
+
+  - id: stable_kernel_contiguous_gemm_en
+    category: stable_kernel
+    language: en
+    question: English query for MCTlassEx contiguous grouped GEMM API constraints and SDK manifest match.
+    query: MCTlassEx contiguous grouped GEMM seg_indptr m_num_tiles_indptr
+    filters:
+      domain: kernel
+      technology: mctlass
+      profile: apis
+      platform: c500
+    expected_ids:
+      - kernel/mctlass/apis/contiguous-grouped-gemm
+    required_claims:
+      kernel/mctlass/apis/contiguous-grouped-gemm: [unsupported-blocksize, base-template-boundary, manifest-public-match]
+    required_evidence_keys:
+      kernel/mctlass/apis/contiguous-grouped-gemm: [sdk-header-manifest, sdk-maca-3-8-2-6, wiki]
+
+  - id: stable_kernel_contiguous_gemm_zh
+    category: stable_kernel
+    language: zh
+    question: 中文问法命中 MCTlassEx 连续 grouped GEMM API 契约与 manifest 核对卡。
+    query: MCTlassEx 连续 grouped GEMM seg_indptr 分段 五种 threadblock shape
+    filters:
+      domain: kernel
+      technology: mctlass
+      profile: apis
+      platform: c500
+    expected_ids:
+      - kernel/mctlass/apis/contiguous-grouped-gemm
+    required_claims:
+      kernel/mctlass/apis/contiguous-grouped-gemm: [m0-early-return, unsupported-blocksize, manifest-public-match]
+    required_evidence_keys:
+      kernel/mctlass/apis/contiguous-grouped-gemm: [wiki, sdk-header-manifest, sdk-maca-3-8-2-6]
+
+  - id: stable_kernel_rmsnorm_observation_en
+    category: stable_kernel
+    language: en
+    question: English query for RMSNorm MACA variants and the 2026-12-18 C500 installed-binary observation claim.
+    query: rmsnorm installed mcoplib BF16 observation C500 2026-12-18
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/operators/rmsnorm
+    required_claims:
+      kernel/shared/operators/rmsnorm: [obs-rmsnorm-installed-20261218, rmsnorm-installed-vs-variant, contract-rmsnorm-textbook]
+    required_evidence_keys:
+      kernel/shared/operators/rmsnorm: [obs-c500-rmsrope, obs-c500-rmsrope-raw, local-rmsnorm-mcoplib-default-op]
+
+  - id: stable_kernel_rmsnorm_observation_zh
+    category: stable_kernel
+    language: zh
+    question: 中文问法命中 RMSNorm 契约变体与新 C500 安装二进制观测声明。
+    query: RMSNorm fused-add MACA mcoplib BF16 观测 C500
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/operators/rmsnorm
+    required_claims:
+      kernel/shared/operators/rmsnorm: [obs-rmsnorm-installed-20261218, contract-rmsnorm-fused-add]
+    required_evidence_keys:
+      kernel/shared/operators/rmsnorm: [obs-c500-rmsrope, local-rmsnorm-mcoplib-vllm-c, wiki]
+
+  - id: stable_kernel_runbook_silent_answer_en
+    category: stable_kernel
+    language: en
+    question: English query for the kernel silent wrong-answer runbook covering aliasing, layout, dtype and boundary traps.
+    query: silent wrong answer aliasing layout dtype boundary traps kernel
+    filters:
+      domain: kernel
+      technology: shared
+      profile: runbooks
+    expected_ids:
+      - kernel/shared/runbooks/silent-wrong-answer
+    required_claims:
+      kernel/shared/runbooks/silent-wrong-answer: [local-code-traps, historical-fixes]
+    required_evidence_keys:
+      kernel/shared/runbooks/silent-wrong-answer: [act-src, exp-mismatch, commit-bb5]
+
+  - id: stable_kernel_runbook_silent_answer_zh
+    category: stable_kernel
+    language: zh
+    question: 中文问法命中内核静默错误答案排障卡（别名、布局、dtype 与边界）。
+    query: 静默错误答案 别名 布局 dtype 边界 陷阱 kernel
+    filters:
+      domain: kernel
+      technology: shared
+      profile: runbooks
+    expected_ids:
+      - kernel/shared/runbooks/silent-wrong-answer
+    required_claims:
+      kernel/shared/runbooks/silent-wrong-answer: [historical-fixes, local-code-traps]
+    required_evidence_keys:
+      kernel/shared/runbooks/silent-wrong-answer: [old-wiki, exp-mismatch, cache-src]
+
+  - id: stable_hardware_c500_en
+    category: stable_hardware
+    language: en
+    question: English query for MetaX C500 hardware profile runtime evidence and source-vs-inferred boundary.
+    query: MetaX C500 MXC500 hardware profile runtime device query
+    filters:
+      domain: metax
+      technology: hardware
+      profile: guides
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/c500
+    required_claims:
+      metax/hardware/guides/c500: [c500-runtime-profile, c500-source-vs-inferred]
+    required_evidence_keys:
+      metax/hardware/guides/c500: [wiki, exp-c500-device-query, doc-metax-c500-architecture, doc-metax-c500-hw-limitations]
+
+  - id: stable_hardware_c500_zh
+    category: stable_hardware
+    language: zh
+    question: 中文问法命中 MetaX C500 硬件画像与来源/推断边界卡。
+    query: MetaX C500 MXC500 硬件画像 运行时记录
+    filters:
+      domain: metax
+      technology: hardware
+      profile: guides
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/c500
+    required_claims:
+      metax/hardware/guides/c500: [c500-runtime-profile, c500-source-vs-inferred]
+    required_evidence_keys:
+      metax/hardware/guides/c500: [exp-c500-device-query, doc-mcoplib-c500-optimization-guide]
+
+  - id: stable_hardware_c550_en
+    category: stable_hardware
+    language: en
+    question: English query for MetaX C550 product profile and explicit no-host-validation boundary; forbids retired hypotheses.
+    query: MetaX C550 MXC550 product profile power HBM metaxlink
+    filters:
+      domain: metax
+      technology: hardware
+      profile: guides
+      platform: c550
+    expected_ids:
+      - metax/hardware/guides/c550
+    required_claims:
+      metax/hardware/guides/c550: [c550-product-differences, c550-family-inherited, c550-no-host-boundary]
+    required_evidence_keys:
+      metax/hardware/guides/c550: [wiki, doc-metax-c550-product-summary, doc-metax-c550-profile, exp-c500-device-query, doc-mcoplib-operator-manual]
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_hardware_c550_zh
+    category: stable_hardware
+    language: zh
+    question: 中文问法命中 MetaX C550 产品画像与主机验证边界卡；显式禁止退役假设卡。
+    query: MetaX C550 MXC550 产品画像 功耗 HBM 互连
+    filters:
+      domain: metax
+      technology: hardware
+      profile: guides
+      platform: c550
+    expected_ids:
+      - metax/hardware/guides/c550
+    required_claims:
+      metax/hardware/guides/c550: [c550-product-differences, c550-no-host-boundary]
+    required_evidence_keys:
+      metax/hardware/guides/c550: [doc-metax-c550-product-summary, doc-metax-c550-profile, doc-metax-c600u-profile]
+    forbidden_ids:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+
+  - id: stable_hardware_compiler_targets_en
+    category: stable_hardware
+    language: en
+    question: English query for MACA compiler target axes, mxcc device images and xcore mapping.
+    query: MACA compiler targets mxcc offload-arch MACA_ARCH xcore device image
+    filters:
+      domain: metax
+      technology: hardware
+      profile: guides
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/compiler-targets
+    required_claims:
+      metax/hardware/guides/compiler-targets: [compiler-four-axes, compiler-target-map, compiler-conflicts]
+    required_evidence_keys:
+      metax/hardware/guides/compiler-targets: [wiki, sdk-maca-3-8-2-6, doc-metax-mxmaca-language-compiler, doc-mcoplib-build-summary]
+
+  - id: stable_hardware_compiler_targets_zh
+    category: stable_hardware
+    language: zh
+    question: 中文问法命中 MACA 编译目标与 xcore 设备镜像映射卡。
+    query: MACA 编译目标 mxcc offload-arch MACA_ARCH xcore1000 设备镜像
+    filters:
+      domain: metax
+      technology: hardware
+      profile: guides
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/compiler-targets
+    required_claims:
+      metax/hardware/guides/compiler-targets: [compiler-target-map, compiler-conflicts]
+    required_evidence_keys:
+      metax/hardware/guides/compiler-targets: [wiki, doc-metax-public-release-notes, repo-mctlass-readme-mx]
+
+  - id: stable_runbook_branch_mismatch_en
+    category: stable_runbook
+    language: en
+    question: English query for the v0522/cr1 branch capability mismatch runbook.
+    query: branch capability mismatch v0522 cr1 documentation switches
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/runbooks/pitfall-branch-capability-mismatch
+    required_claims:
+      inference/sglang/runbooks/pitfall-branch-capability-mismatch: [v0522-branch-symbols, v0522-branch-check]
+    required_evidence_keys:
+      inference/sglang/runbooks/pitfall-branch-capability-mismatch: [pyproject, env-normal, hook, index-kind]
+
+  - id: stable_runbook_branch_mismatch_zh
+    category: stable_runbook
+    language: zh
+    question: 中文问法命中 v0522/cr1 分支能力与文档开关错配排障卡。
+    query: v0522 cr1 分支 能力 文档 开关 配置 边界
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/runbooks/pitfall-branch-capability-mismatch
+    required_claims:
+      inference/sglang/runbooks/pitfall-branch-capability-mismatch: [v0522-branch-symbols, v0522-branch-check]
+    required_evidence_keys:
+      inference/sglang/runbooks/pitfall-branch-capability-mismatch: [pyproject, spec-hook, v4-hook]
+
+  - id: stable_observation_rmsnorm_en
+    category: stable_observation
+    language: en
+    question: English query for the C500 real-hardware observation of installed mcoplib.op.rms_norm BF16 correctness.
+    query: installed mcoplib.op.rms_norm BF16 rms_div false eps 1e-6 observation
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16
+    required_claims:
+      metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16: [rmsnorm-bf16-pass, rmsnorm-bf16-boundary]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16: [obs]
+
+  - id: stable_observation_rmsnorm_zh
+    category: stable_observation
+    language: zh
+    question: 中文问法命中 C500 实机观测（安装版 mcoplib.op.rms_norm BF16 正确性）卡。
+    query: C500 实机观测 已安装 mcoplib.op.rms_norm BF16 正确性
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16
+    required_claims:
+      metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16: [rmsnorm-bf16-pass, rmsnorm-bf16-boundary]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16: [obs]
+
+  - id: stable_observation_rope_en
+    category: stable_observation
+    language: en
+    question: English query for the C500 observation of installed mcoplib.op.rotary_embedding BF16 correctness.
+    query: installed mcoplib.op.rotary_embedding BF16 packed QKV NeoX rotate-half observation
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-mcoplib-rope-bf16
+    required_claims:
+      metax/maca/guides/observations/c500-mcoplib-rope-bf16: [rope-bf16-pass, rope-bf16-boundary]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-mcoplib-rope-bf16: [obs]
+
+  - id: stable_observation_rope_zh
+    category: stable_observation
+    language: zh
+    question: 中文问法命中 C500 实机观测（安装版 mcoplib.op.rotary_embedding BF16 正确性）卡。
+    query: C500 实机观测 已安装 mcoplib.op.rotary_embedding BF16 正确性
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-mcoplib-rope-bf16
+    required_claims:
+      metax/maca/guides/observations/c500-mcoplib-rope-bf16: [rope-bf16-pass, rope-bf16-boundary]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-mcoplib-rope-bf16: [obs]
+
+  - id: stable_observation_sampling_en
+    category: stable_observation
+    language: en
+    question: English query for the C500 observation of SGLang SamplingParams greedy/limits and sampling kernel vs CPU reference.
+    query: SGLang SamplingParams greedy top_p limits renorm kernel C500 real observation
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-sglang-sampling-params-op
+    required_claims:
+      metax/maca/guides/observations/c500-sglang-sampling-params-op: [sampling-params-cpu-greedy-limits, sampling-op-device-cpu-ref]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-sglang-sampling-params-op: [obs]
+
+  - id: stable_observation_sampling_zh
+    category: stable_observation
+    language: zh
+    question: 中文问法命中 C500 实机观测（SGLang SamplingParams 与采样核）卡。
+    query: C500 容器 SGLang SamplingParams greedy 采样 renorm 核 观测
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-sglang-sampling-params-op
+    required_claims:
+      metax/maca/guides/observations/c500-sglang-sampling-params-op: [sampling-params-cpu-greedy-limits, sampling-op-device-cpu-ref]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-sglang-sampling-params-op: [obs]
+
+  - id: stable_vllm_sleep_en
+    category: stable_vllm
+    language: en
+    question: English query for vLLM-MetaX sleep mode MacaMemBackend levels and CuMemAllocator discard/wake semantics.
+    query: vLLM-MetaX sleep mode MacaMemBackend CuMemAllocator suspend resume discard
+    filters:
+      framework: vllm
+    expected_ids:
+      - inference/vllm/concepts/sleep-mode-memory/sleep-and-wake
+    required_claims:
+      inference/vllm/concepts/sleep-mode-memory/sleep-and-wake: [backend-resolution, level-tags, discard-wake]
+    required_evidence_keys:
+      inference/vllm/concepts/sleep-mode-memory/sleep-and-wake: [sleep-backend, cumem-discard, cumem-wake, platform-sleep]
+
+  - id: stable_vllm_sleep_zh
+    category: stable_vllm
+    language: zh
+    question: 中文问法命中 vLLM-MetaX 睡眠模式、挂起级别与内存标记卡。
+    query: vLLM-MetaX 睡眠模式 MacaMemBackend CuMemAllocator 挂起 丢弃 唤醒
+    filters:
+      framework: vllm
+    expected_ids:
+      - inference/vllm/concepts/sleep-mode-memory/sleep-and-wake
+    required_claims:
+      inference/vllm/concepts/sleep-mode-memory/sleep-and-wake: [sleep-behavior, discard-wake, tag-pool]
+    required_evidence_keys:
+      inference/vllm/concepts/sleep-mode-memory/sleep-and-wake: [cumem-setup, cumem-sleep, cumem-wake, cumem-cg]
+
+  - id: stable_vllm_w4a8_moe_en
+    category: stable_vllm
+    language: en
+    question: English query for vLLM-MetaX W4A8 Int4 MoE DeepEP LL gate, masked expert constraints and apply contract.
+    query: vLLM-MetaX W4A8 Int4 MoE DeepEP LL masked experts BatchedW4A8DeepGemmExperts
+    filters:
+      framework: vllm
+    expected_ids:
+      - inference/vllm/guides/w4a8-moe/w4a8-masked-moe
+    required_claims:
+      inference/vllm/guides/w4a8-moe/w4a8-masked-moe: [method-scheme, ll-gate, expert-constraints, apply-contract]
+    required_evidence_keys:
+      inference/vllm/guides/w4a8-moe/w4a8-masked-moe: [w4a8-method, masked-expert, masked-apply]
+
+  - id: stable_vllm_w4a8_moe_zh
+    category: stable_vllm
+    language: zh
+    question: 中文问法命中 vLLM-MetaX W4A8 Int4 MoE 与 masked 专家约束卡。
+    query: vLLM-MetaX W4A8 Int4 MoE DeepEP LL 启用条件 masked 专家 张量契约
+    filters:
+      framework: vllm
+    expected_ids:
+      - inference/vllm/guides/w4a8-moe/w4a8-masked-moe
+    required_claims:
+      inference/vllm/guides/w4a8-moe/w4a8-masked-moe: [method-scheme, ll-gate, expert-constraints, chunking-hook]
+    required_evidence_keys:
+      inference/vllm/guides/w4a8-moe/w4a8-masked-moe: [w4a8-weights, masked-expert, w4a8-apply, w4a8-env]
+
+  - id: stable_sglang_grammar_queue_en
+    category: stable_sglang
+    language: en
+    question: English query for SGLang grammar scheduling compile queue, ready sync and timeout cache.
+    query: SGLang grammar scheduling compile queue ready sync timeout cache
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/grammar-scheduling/grammar-queue
+    required_claims:
+      inference/sglang/guides/grammar-scheduling/grammar-queue: [backend-and-queue, ready-sync, resolve-and-cache, abort-cleanup]
+    required_evidence_keys:
+      inference/sglang/guides/grammar-scheduling/grammar-queue: [grammar-init, grammar-process, grammar-ready, grammar-env, grammar-pp-sync, grammar-abort]
+
+  - id: stable_sglang_grammar_queue_zh
+    category: stable_sglang
+    language: zh
+    question: 中文问法命中 SGLang 语法约束调度、跨 rank 就绪同步与超时缓存卡。
+    query: SGLang 语法约束调度 编译队列 跨 rank 就绪同步 超时缓存
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/grammar-scheduling/grammar-queue
+    required_claims:
+      inference/sglang/guides/grammar-scheduling/grammar-queue: [backend-and-queue, ready-sync, abort-cleanup]
+    required_evidence_keys:
+      inference/sglang/guides/grammar-scheduling/grammar-queue: [grammar-init, grammar-ready, grammar-abort, grammar-sched]
+
+  - id: stable_hardware_c500_family_exec_envelope_scope
+    category: stable_hardware
+    language: zh
+    question: 中文问法在 c500 下同时命中共架构执行模型与 GEMM 硬件预算卡，并排除仅 c600u 的软件证据卡。
+    query: MACA 执行模型 AP PEU VPG wave 资源归属 C500 GEMM stage shared 驻留 64KiB C600-U xcore1500 xcore1600 设备名门控 AP 报告
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/maca-execution-model
+      - metax/hardware/guides/c500-gemm-hardware-envelope
+    required_claims:
+      metax/hardware/guides/maca-execution-model: [exec-wave-peu, exec-shared-xcore10, exec-throughput-occupancy]
+      metax/hardware/guides/c500-gemm-hardware-envelope: [envelope-shared-stage-budget, envelope-residency-and-registers, envelope-evidence-boundary]
+    required_evidence_keys:
+      metax/hardware/guides/maca-execution-model: [exp-c500-device-query, doc-metax-c500-architecture, wiki-memory]
+      metax/hardware/guides/c500-gemm-hardware-envelope: [local-observation, wiki-memory, exp-c500-device-query]
+    forbidden_ids:
+      - metax/hardware/guides/c600u-software-evidence
+
+  - id: stable_hardware_c550_family_exec_bandwidth
+    category: stable_hardware
+    language: zh
+    question: 同一共架构执行模型问题在 c550 过滤下命中，并同时返回 C550 带宽与验收门限口径卡。
+    query: MACA 执行模型 AP PEU VPG wave 资源归属 C550 带宽 实测 标称 验收门限 单卡观测
+    filters:
+      platform: c550
+    expected_ids:
+      - metax/hardware/guides/maca-execution-model
+      - metax/hardware/guides/c550
+    required_claims:
+      metax/hardware/guides/maca-execution-model: [exec-wave-peu, exec-shared-xcore10, exec-throughput-occupancy]
+      metax/hardware/guides/c550: [c550-product-differences, c550-family-inherited, c550-no-host-boundary, c550-metric-units]
+    required_evidence_keys:
+      metax/hardware/guides/maca-execution-model: [exp-c500-device-query, doc-metax-c500-architecture, wiki-memory]
+      metax/hardware/guides/c550: [wiki, doc-metax-c550-product-summary, doc-metax-c550-profile, exp-c500-device-query, doc-mcoplib-operator-manual]
+
+  - id: stable_hardware_c600u_target_zh
+    category: stable_hardware
+    language: zh
+    question: 询问 MetaX C600-U 是哪个编译 target 时，Top-5 同时命中编译目标、C600-U 软件证据与型号查找卡。
+    query: MetaX C600-U 是哪个编译 target xcore1500 xcore1600
+    filters:
+      platform: c600u
+    expected_ids:
+      - metax/hardware/guides/compiler-targets
+      - metax/hardware/guides/c600u-software-evidence
+      - metax/hardware/guides/metax-hardware-model-lookup
+    required_claims:
+      metax/hardware/guides/compiler-targets: [compiler-four-axes, compiler-target-map, compiler-conflicts, compiler-c600u-software-evidence]
+      metax/hardware/guides/c600u-software-evidence: [c600u-device-name-gate, c600u-build-target-conflict, c600u-ap-reporting, c600u-boundary]
+      metax/hardware/guides/metax-hardware-model-lookup: [lookup-target-mapping, lookup-software-device-name, lookup-boundaries]
+    required_evidence_keys:
+      metax/hardware/guides/compiler-targets: [wiki, sdk-maca-3-8-2-6, doc-metax-mxmaca-language-compiler, doc-mcoplib-build-summary]
+      metax/hardware/guides/c600u-software-evidence: [mcoplib-routing, mcoplib-cmake, mcoplib-scale-quant, mcoplib-c600-guide, wiki-c600u]
+      metax/hardware/guides/metax-hardware-model-lookup: [wiki-compiler, mcoplib-cmake, mcoplib-routing, wiki-c600u]
+
+  - id: stable_observation_mctlass_dense_gemm_zh
+    category: stable_observation
+    language: zh
+    question: 中文问法命中 2026-12-21 C500 实机观测卡（设备属性、已安装 mcTlass 2.10.0 头文件与最小 dense GEMM）。
+    query: C500 实机观测 MACA 3.10.1 设备属性 mcTlass 2.10.0 dense GEMM 哨兵
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221
+    required_claims:
+      metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221: [c500-device-properties-20261221, installed-mctlass-headers-20261221, mctlass-dense-gemm-bf16-20261221, observation-scope-boundary-20261221]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221: [obs, pub-mctlass-h, pub-mctlass-gemm, pub-mctlass-arch]
+
+  - id: stable_observation_mctlass_dense_gemm_c550_negative
+    category: filtered_negative
+    language: zh
+    question: C500 实机观测与 dense 示例查询在 c550 过滤下不得返回仅 c500 的两张卡。
+    query: C500 实机观测 MACA 3.10.1 设备属性 mcTlass 2.10.0 dense GEMM 哨兵
+    filters:
+      platform: c550
+    forbidden_ids:
+      - metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221
+      - kernel/mctlass/apis/mctlass-example-dense-gemm
+
+  - id: stable_mctlass_interface_selection_c500
+    category: stable_kernel
+    language: zh
+    question: 中文问法在 c500 下命中 mcTlass 接口选择/构建版本指南与 device::Gemm 设备层 API 卡。
+    query: mcTlass 接口选择 构建版本 特化核验 device::Gemm can_implement
+    filters:
+      domain: kernel
+      technology: mctlass
+      platform: c500
+    expected_ids:
+      - kernel/mctlass/guides/interface-selection-build
+      - kernel/mctlass/apis/mctlass-device-gemm
+    required_claims:
+      kernel/mctlass/guides/interface-selection-build: [interface-routing, version-accounting, public-interface-definition, public-vs-sdk-boundary]
+      kernel/mctlass/apis/mctlass-device-gemm: [manifest-public-match, device-two-families, device-splitk-traps]
+    required_evidence_keys:
+      kernel/mctlass/guides/interface-selection-build: [wiki-authoring, sdk-env, public-gemm-interface, public-readme, sdk-manifest]
+      kernel/mctlass/apis/mctlass-device-gemm: [pub-mctlass-device-gemm, sdk-header-manifest, sdk-maca-3-8-2-6, wiki]
+
+  - id: stable_mctlass_interface_selection_c550
+    category: stable_kernel
+    language: zh
+    question: 同一 mcTlass 接口选择问题在 c550 入口仍命中接口指南（any 平台声明）与 c500/c550 共享的 device::Gemm API 卡。
+    query: mcTlass 接口选择 构建版本 特化核验 device::Gemm can_implement
+    filters:
+      domain: kernel
+      technology: mctlass
+      platform: c550
+    expected_ids:
+      - kernel/mctlass/guides/interface-selection-build
+      - kernel/mctlass/apis/mctlass-device-gemm
+    required_claims:
+      kernel/mctlass/guides/interface-selection-build: [public-interface-definition]
+      kernel/mctlass/apis/mctlass-device-gemm: [manifest-public-match, device-two-families, device-splitk-traps]
+    required_evidence_keys:
+      kernel/mctlass/guides/interface-selection-build: [public-gemm-interface, public-default-gemm-config, public-default-gemm]
+      kernel/mctlass/apis/mctlass-device-gemm: [pub-mctlass-device-gemm, sdk-header-manifest, sdk-maca-3-8-2-6, wiki]
+
+  - id: stable_mctlass_success_wrong_output_zh
+    category: stable_kernel
+    language: zh
+    question: 中文症状问法命中 mcTlass 返回成功却输出没变指南，并同时给出共享静默不启动 runbook。
+    query: mcTlass 返回成功但输出没变 静默空操作 silent-no-launch 精度检查 哨兵 显式同步
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/mctlass/guides/success-but-wrong-output
+      - kernel/shared/runbooks/silent-no-launch
+    required_claims:
+      kernel/mctlass/guides/success-but-wrong-output: [symptom-classes, noop-layers, precision-flow, bounded-cause-and-fix]
+      kernel/shared/runbooks/silent-no-launch: [mctlass-empty, static-assert-noop, host-print-return]
+    required_evidence_keys:
+      kernel/mctlass/guides/success-but-wrong-output: [wiki-authoring, wiki-silent, mismatch-experiment, dense-readme, wiki-contiguous]
+      kernel/shared/runbooks/silent-no-launch: [old-wiki, exp-mismatch, infer-assert, commit-flashmla]
+
+  - id: stable_mctlass_metadata_scaled_fused_zh
+    category: stable_kernel
+    language: zh
+    question: 中英混合问法同时命中 grouped GEMM 元数据指南、contiguous API 与 scaled/fused MCTlassEx API 卡。
+    query: seg_indptr m_num_tiles_indptr MCTlassEx ScaledGEMM scale 轴 fused MoE 输入约束
+    filters:
+      domain: kernel
+      technology: mctlass
+      platform: c500
+    expected_ids:
+      - kernel/mctlass/guides/grouped-metadata
+      - kernel/mctlass/apis/contiguous-grouped-gemm
+      - kernel/mctlass/apis/mctlass-ex-scaled-gemm
+      - kernel/mctlass/apis/mctlass-ex-fused-moe
+    required_claims:
+      kernel/mctlass/guides/grouped-metadata: [metadata-roles, consumption-offsets, constructor-weight-indices, mn-tiles-production, counterexamples]
+      kernel/mctlass/apis/contiguous-grouped-gemm: [m0-early-return, unsupported-blocksize, base-template-boundary, manifest-public-match]
+      kernel/mctlass/apis/mctlass-ex-scaled-gemm: [contract-scaled-gemm-w8a8-dense, scaled-dispatch-traps, scaled-consumer-check]
+      kernel/mctlass/apis/mctlass-ex-fused-moe: [manifest-public-match, fused-moe-contract, fused-moe-consumers]
+    required_evidence_keys:
+      kernel/mctlass/guides/grouped-metadata: [wiki-contiguous, wiki-masked, wiki-grouped, wiki-ex-fused-moe]
+      kernel/mctlass/apis/contiguous-grouped-gemm: [wiki, sdk-header-manifest, sdk-maca-3-8-2-6, local-mcoplib-grouped, local-sglang-ep-moe]
+      kernel/mctlass/apis/mctlass-ex-scaled-gemm: [wiki, sdk-header-manifest, sdk-maca-3-8-2-6, repo-vllm-metax-python-api-ops, local-vllm-api-ops]
+      kernel/mctlass/apis/mctlass-ex-fused-moe: [wiki, sdk-header-manifest, sdk-maca-3-8-2-6, local-vllm-api-ops, local-sglang-fused-moe]
+
+  - id: stable_layer_generic_pytorch_torch_compile_zh
+    category: stable_generic
+    language: zh
+    question: 通用层问法同时命中 PyTorch 自定义算子 register_fake 与通用 torch.compile 机制卡。
+    query: PyTorch 自定义算子 register_fake FakeTensor torch.compile graph break 动态形状 重编译
+    filters:
+      domain: inference
+      technology: shared
+      profile: concepts
+    expected_ids:
+      - inference/shared/concepts/graph-compile/custom-op-fake
+      - inference/shared/concepts/graph-compile/torch-compile
+    required_claims:
+      inference/shared/concepts/graph-compile/custom-op-fake: [custom-op-opaque, register-fake-why, fake-boundary-mutates]
+      inference/shared/concepts/graph-compile/torch-compile: [compile-cost-model, compile-dynamic-recompile, compile-custom-op-fake]
+    required_evidence_keys:
+      inference/shared/concepts/graph-compile/custom-op-fake: [pytorch-custom-op-api, pytorch-custom-op-register-fake, pytorch-fake-tensor-doc]
+      inference/shared/concepts/graph-compile/torch-compile: [derivation, pytorch-dynamo-doc, pytorch-dynamic-doc, pytorch-custom-ops-doc]
+
+  - id: stable_layer_upstream_vllm_torch_compile_scope
+    category: stable_vllm
+    language: en
+    question: Upstream vLLM pin query hits the upstream torch.compile guide and excludes MetaX-fork-only bridge cards.
+    query: upstream vLLM torch.compile CompilationConfig piecewise splitting_ops CUDA Graph vLLM-MetaX attention backend INT8 MoE platform hooks
+    filters:
+      framework: vllm
+      commit: a19af6de9bc25bc2128e8c0e687e44fc28f329b4
+    expected_ids:
+      - inference/vllm/guides/torch-compile
+    required_claims:
+      inference/vllm/guides/torch-compile: [upstream-compile-modes, upstream-model-decorator, upstream-piecewise-split, upstream-cudagraph-cache]
+    required_evidence_keys:
+      inference/vllm/guides/torch-compile: [upstream-compile-mode, upstream-compile-config, upstream-split-graph, upstream-cudagraph-mode, upstream-dynamic-config]
+    forbidden_ids:
+      - inference/vllm/guides/attention-backend-selection/backend-priority
+      - inference/vllm/guides/int8-moe-backend/int8-selection
+      - inference/vllm/guides/patch-framework/patch-rules
+      - inference/vllm/guides/platform-hooks/platform-config
+      - inference/vllm/guides/w4a8-moe/w4a8-masked-moe
+
+  - id: stable_layer_vllm_fork_cuda_allocator_scope
+    category: stable_vllm
+    language: zh
+    question: vLLM-MetaX fork 问法命中 sleep/wake allocator 与插件入口卡，并在 fork commit 过滤下排除仅上游 torch.compile 卡。
+    query: vLLM-MetaX 为什么仍然显示 cuda allocator 来源 device_type MacaPlatformBase CuMemAllocator
+    filters:
+      framework: vllm
+      commit: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+    expected_ids:
+      - inference/vllm/concepts/sleep-mode-memory/sleep-and-wake
+      - inference/vllm/guides/plugin-registration/entrypoints
+    required_claims:
+      inference/vllm/concepts/sleep-mode-memory/sleep-and-wake: [allocator-origin, backend-resolution, discard-wake, level-tags, sleep-behavior, tag-pool]
+      inference/vllm/guides/plugin-registration/entrypoints: [entrypoints, registration-order, platform-select, maca-device-type-cuda]
+    required_evidence_keys:
+      inference/vllm/concepts/sleep-mode-memory/sleep-and-wake: [alloc-init, cumem-setup, cumem-sleep, cumem-wake, platform-sleep, sleep-backend]
+      inference/vllm/guides/plugin-registration/entrypoints: [pyproject-entry, init-globals, platform-head, platform-alias]
+    forbidden_ids:
+      - inference/vllm/guides/torch-compile
+
+  - id: stable_layer_sglang_v0522_compile_offload_zh
+    category: stable_sglang
+    language: zh
+    question: SGLang v0522 编译分段后端与卸载占位释放字段中文问法同时命中两张 MetaX fork 指南。
+    query: SGLang v0522 编译入口 分段后端 piecewise backend 卸载 内存占位释放字段 memory_saver offload
+    filters:
+      framework: sglang
+      branch: v0522
+    expected_ids:
+      - inference/sglang/guides/torch-compile
+      - inference/sglang/guides/offload-memory-saver
+    required_claims:
+      inference/sglang/guides/torch-compile: [v0522-compile-entry, v0522-compile-config, v0522-piecewise-backend, v0522-pin-boundary]
+      inference/sglang/guides/offload-memory-saver: [offload-fields, memory-saver-flags, v0522-offload-boundary]
+    required_evidence_keys:
+      inference/sglang/guides/torch-compile: [compile-entry, compile-args, decoration-patch, backend-make, piecewise-backend, backend-split]
+      inference/sglang/guides/offload-memory-saver: [sg-offload-fields, sg-memory-saver-fields]
+
+  - id: stable_layer_sglang_v0522_cr1_negative
+    category: filtered_negative
+    language: zh
+    question: SGLang 编译与卸载问法在 cr1 分支过滤下不得返回 v0522 专属新指南。
+    query: SGLang v0522 编译入口 分段后端 piecewise backend 卸载 内存占位释放字段 memory_saver offload
+    filters:
+      framework: sglang
+      branch: cr1
+    forbidden_ids:
+      - inference/sglang/guides/torch-compile
+      - inference/sglang/guides/offload-memory-saver
+
+  - id: stable_layer_vllm_static_compilation_mode_c500
+    category: stable_vllm
+    language: zh
+    question: C500 平台过滤下的 vLLM torch.compile 探针只命中上游 CompilationMode 静态接口定义声明 claim，不把实现或设备支持当作已证实。
+    query: 上游 vLLM 如何使用 torch.compile
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/vllm/guides/torch-compile
+    required_claims:
+      inference/vllm/guides/torch-compile: [upstream-compilation-mode-interface]
+    required_evidence_keys:
+      inference/vllm/guides/torch-compile: [upstream-compile-mode]
+    forbidden_ids:
+      - inference/vllm/concepts/sleep-mode-memory/sleep-and-wake
+      - inference/vllm/guides/platform-hooks/platform-config
+      - inference/vllm/guides/patch-framework/patch-rules
+
+  - id: stable_layer_vllm_static_platform_constants_c500
+    category: stable_vllm
+    language: zh
+    question: C500 平台过滤下的 vLLM-MetaX device_type cuda allocator 探针只命中 MacaPlatformBase 静态常量与 allocator 重定向声明 claim，不声明设备支持或实现可用性。
+    query: vLLM-MetaX device_type cuda allocator
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/vllm/guides/plugin-registration/entrypoints
+    required_claims:
+      inference/vllm/guides/plugin-registration/entrypoints: [maca-platform-static-definition]
+    required_evidence_keys:
+      inference/vllm/guides/plugin-registration/entrypoints: [platform-head, platform-alias, patch-example]
+    forbidden_ids:
+      - inference/vllm/concepts/sleep-mode-memory/sleep-and-wake
+      - inference/vllm/guides/platform-hooks/platform-config
+      - inference/vllm/guides/patch-framework/patch-rules
+      - inference/vllm/guides/attention-backend-selection/backend-priority
+      - inference/vllm/guides/int8-moe-backend/int8-selection
+      - inference/vllm/guides/w4a8-moe/w4a8-masked-moe
+
+  - id: m9_runtime_r01_device_query_original
+    category: runtime_original
+    language: zh
+    question: 原始 R01 问法：查询设备数量和属性的 API 是什么。
+    query: 查询设备数量和属性的 API 是什么
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/device-management
+    required_claims:
+      runtime/maca/apis/device-management: [device-count-and-selection, device-attribute-query]
+    required_evidence_keys:
+      runtime/maca/apis/device-management: [obs, sample-helper-maca, sample-soma-attr]
+
+  - id: m9_runtime_r02_memory_query_original
+    category: runtime_original
+    language: zh
+    question: 原始 R02 问法：设备显存分配和释放的 API 是什么。
+    query: 设备显存分配和释放的 API 是什么
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/memory-management
+    required_claims:
+      runtime/maca/apis/memory-management: [malloc-free-contract, async-stream-ordered-allocation]
+    required_evidence_keys:
+      runtime/maca/apis/memory-management: [obs, sample-vectoradd, sample-asyncexec]
+
+  - id: m9_runtime_r03_stream_query_original
+    category: runtime_original
+    language: zh
+    question: 原始 R03 问法：stream 创建、同步和销毁的 API 是什么。
+    query: stream 创建、同步和销毁的 API 是什么
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/stream
+    required_claims:
+      runtime/maca/apis/stream: [stream-create-destroy-contract, stream-order-query-sync]
+    required_evidence_keys:
+      runtime/maca/apis/stream: [obs, sample-asyncmemcpy, sample-simpleipc]
+
+  - id: m9_runtime_r04_event_query_original
+    category: runtime_original
+    language: zh
+    question: 原始 R04 问法：event 记录和等待的 API 是什么。
+    query: event 记录和等待的 API 是什么
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/event
+    required_claims:
+      runtime/maca/apis/event: [event-record-and-stream-wait, event-lifecycle-and-flags]
+    required_evidence_keys:
+      runtime/maca/apis/event: [obs, sample-stream-capture, sample-simpleipc-event]
+
+  - id: m9_runtime_r05_cuda_mapping_original
+    category: runtime_original
+    language: zh
+    question: 原始 R05 问法：CUDA Runtime API 到 MACA 的对应关系。
+    query: CUDA Runtime API 到 MACA 的对应关系
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/interoperability/cuda-to-maca
+    required_claims:
+      kernel/shared/interoperability/cuda-to-maca: [cuda-to-maca-runtime-symbol-map, cuda-port-mapping]
+    required_evidence_keys:
+      kernel/shared/interoperability/cuda-to-maca: [mooncake-maca-h, old-wiki, sdk-env]
+
+  - id: m9_runtime_r06_launch_original
+    category: runtime_original
+    language: zh
+    question: 原始 R06 问法：kernel 启动 API 和参数怎么传。
+    query: kernel 启动 API 和参数怎么传
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/launch
+    required_claims:
+      runtime/maca/apis/launch: [mcLaunchKernel-contract, chevron-launch-usage]
+    required_evidence_keys:
+      runtime/maca/apis/launch: [obs, sample-vectoradd, sample-mcrtc]
+
+  - id: m9_runtime_r11_attribute_original
+    category: runtime_original
+    language: zh
+    question: 原始 R11 问法：查询 device attribute 的接口是什么。
+    query: 查询 device attribute 的接口是什么
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/device-management
+    required_claims:
+      runtime/maca/apis/device-management: [device-attribute-query, device-properties-struct]
+    required_evidence_keys:
+      runtime/maca/apis/device-management: [obs, sample-soma-attr, sample-helper-maca]
+
+  - id: m9_runtime_r12_callback_original
+    category: runtime_original
+    language: zh
+    question: 运行时流回调与异步错误状态接口怎么注册。
+    query: 运行时异常回调接口怎么注册
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/stream-callback
+    required_claims:
+      runtime/maca/apis/stream-callback: [stream-callback-contract, error-state-and-async-propagation]
+    required_evidence_keys:
+      runtime/maca/apis/stream-callback: [obs]
+
+  - id: m9_runtime_symbol_device_sdk_310111
+    category: runtime_boundary
+    language: zh
+    question: 精确设备符号在 SDK 3.10.1.11 过滤下命中 Runtime 设备管理卡。
+    query: mcGetDeviceCount mcDeviceGetProperties mcDeviceGetAttribute mcSetDevice
+    filters:
+      platform: c500
+      sdk: 3.10.1.11
+    expected_ids:
+      - runtime/maca/apis/device-management
+    required_claims:
+      runtime/maca/apis/device-management: [device-count-and-selection, device-attribute-query]
+    required_evidence_keys:
+      runtime/maca/apis/device-management: [obs, sample-helper-maca, sample-soma-attr]
+
+  - id: m9_runtime_symbol_stream_callback
+    category: runtime_boundary
+    language: zh
+    question: 精确符号 mcStreamAddCallback 命中流回调与异步错误状态卡。
+    query: mcStreamAddCallback 流回调 异步错误
+    filters:
+      platform: c500
+    expected_ids:
+      - runtime/maca/apis/stream-callback
+    required_claims:
+      runtime/maca/apis/stream-callback: [stream-callback-contract, error-state-and-async-propagation]
+    required_evidence_keys:
+      runtime/maca/apis/stream-callback: [obs]
+
+  - id: m9_runtime_wrong_sdk_excludes_310111
+    category: runtime_boundary
+    language: zh
+    question: 用错误 SDK 3.8.2.6 过滤时，scope 为 3.10.1.11 的 Runtime 卡全部排除。
+    query: mcGetDeviceCount mcDeviceGetProperties device attribute
+    filters:
+      platform: c500
+      sdk: 3.8.2.6
+    forbidden_ids:
+      - runtime/maca/apis/device-management
+      - runtime/maca/apis/memory-management
+      - runtime/maca/apis/stream
+      - runtime/maca/apis/event
+      - runtime/maca/apis/launch
+      - runtime/maca/apis/stream-callback
+      - runtime/maca/apis/device-stream-copy-event-smoke
+      - runtime/maca/apis/runtime-api-overview
+
+  - id: m9_runtime_unknown_sdk_error
+    category: runtime_boundary
+    language: zh
+    question: 未登记 SDK 3.9.0 触发结构化 arg.unknown_sdk 错误而非静默降级。
+    query: mcGetDeviceCount
+    filters:
+      platform: c500
+      sdk: 3.9.0
+    expect_error: arg.unknown_sdk
+
+  - id: m9_models_qwen_no_platform
+    category: model_boundary
+    language: zh
+    question: Qwen3.5 源码实现卡在无平台过滤下命中 GDN 权重映射与 MTP 量化加载补丁。
+    query: Qwen3.5 vLLM-MetaX 部署 GDN MTP 反量化补丁
+    filters: {}
+    expected_ids:
+      - inference/models/guides/qwen3-5-vllm-metax
+    required_claims:
+      inference/models/guides/qwen3-5-vllm-metax: [qwen-gdn-architecture, qwen-mtp-quant-patch]
+    required_evidence_keys:
+      inference/models/guides/qwen3-5-vllm-metax: [qwen-code-layer, qwen-code-map, qwen-code-classes, qwen-mtp-patch]
+
+  - id: m9_models_glm_no_platform
+    category: model_boundary
+    language: zh
+    question: GLM-5.3-Flash 源码规格卡在无平台过滤下命中 K-pool 缓存与权重量化契约。
+    query: GLM-5.3-Flash Glm5Next vLLM-MetaX K-pool DSA 门控
+    filters: {}
+    expected_ids:
+      - inference/models/guides/glm-5-3-flash-vllm-metax
+    required_claims:
+      inference/models/guides/glm-5-3-flash-vllm-metax: [glm-weights-quant, glm-kpool-cache]
+    required_evidence_keys:
+      inference/models/guides/glm-5-3-flash-vllm-metax: [glm-spec-weights, glm-spec-cache]
+
+  - id: m9_models_kimi_no_platform
+    category: model_boundary
+    language: zh
+    question: Kimi K3 源码接口卡在无平台过滤下命中 vLLM-MetaX 兼容补丁与 SGLang INT8 KV/radix 规则。
+    query: Kimi K3 vLLM-MetaX SGLang patch INT8 KV radix 边界
+    filters: {}
+    expected_ids:
+      - inference/models/guides/kimi-k3-vllm-metax-sglang
+    required_claims:
+      inference/models/guides/kimi-k3-vllm-metax-sglang: [kimi-vllm-metax-patches, kimi-int8-kv-rules, kimi-radix-env]
+    required_evidence_keys:
+      inference/models/guides/kimi-k3-vllm-metax-sglang: [kimi-patch-init, kimi-sg-kv-check, kimi-sg-radix]
+
+  - id: m9_models_qwen_c500_platform_impl_scope
+    category: model_boundary
+    language: zh
+    question: 平台过滤 c500 时，Qwen3.5 部署 GDN/MTP 实现问题只命中 qwen-static-declaration，unknown 实现 claims 不匹配。
+    query: Qwen3.5 vLLM-MetaX 部署 GDN MTP 反量化补丁
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/models/guides/qwen3-5-vllm-metax
+    required_claims:
+      inference/models/guides/qwen3-5-vllm-metax: [qwen-static-declaration]
+    required_evidence_keys:
+      inference/models/guides/qwen3-5-vllm-metax: [qwen-sg-radix, qwen-sg-override]
+
+  - id: m9_models_glm_c500_platform_impl_scope
+    category: model_boundary
+    language: zh
+    question: 平台过滤 c500 时，GLM-5.3-Flash 的 K-pool/DSA 实现问题只命中 glm-static-declaration，unknown 实现 claims 不匹配。
+    query: GLM-5.3-Flash Glm5Next vLLM-MetaX K-pool DSA 门控
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/models/guides/glm-5-3-flash-vllm-metax
+    required_claims:
+      inference/models/guides/glm-5-3-flash-vllm-metax: [glm-static-declaration]
+    required_evidence_keys:
+      inference/models/guides/glm-5-3-flash-vllm-metax: [glm-spec-cache, glm-sg-dsa-dtype, glm-sg-dsa-resolve, glm-sg-kv-check, glm-sg-radix]
+
+  - id: m9_models_kimi_c500_platform_impl_scope
+    category: model_boundary
+    language: zh
+    question: 平台过滤 c500 时，Kimi K3 的 SGLang INT8 KV/radix 实现问题只命中 kimi-static-declaration，unknown 实现 claims 不匹配。
+    query: Kimi K3 vLLM-MetaX SGLang patch INT8 KV radix 边界
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/models/guides/kimi-k3-vllm-metax-sglang
+    required_claims:
+      inference/models/guides/kimi-k3-vllm-metax-sglang: [kimi-static-declaration]
+    required_evidence_keys:
+      inference/models/guides/kimi-k3-vllm-metax-sglang: [kimi-sg-model-header, kimi-sg-model-classes, kimi-sg-model-wrapper, kimi-sg-config, kimi-sg-kv-check, kimi-sg-override, kimi-sg-k31-override]
+
+  - id: m9_models_unknown_platform_excluded_under_c500
+    category: model_boundary
+    language: zh
+    question: 平台过滤 c500 时并列检索 Qwen3.5、GLM-5.3-Flash、Kimi K3 的 vLLM-MetaX 与 SGLang 静态接口声明，三张模型指南仅因各自独立的 *-static-declaration 正向命中，其余 unknown 实现 claims 不得匹配。
+    query: Qwen3.5、GLM-5.3-Flash、Kimi K3 的 vLLM-MetaX 与 SGLang 静态接口声明
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/models/guides/qwen3-5-vllm-metax
+      - inference/models/guides/glm-5-3-flash-vllm-metax
+      - inference/models/guides/kimi-k3-vllm-metax-sglang
+    required_claims:
+      inference/models/guides/qwen3-5-vllm-metax: [qwen-static-declaration]
+      inference/models/guides/glm-5-3-flash-vllm-metax: [glm-static-declaration]
+      inference/models/guides/kimi-k3-vllm-metax-sglang: [kimi-static-declaration]
+    required_evidence_keys:
+      inference/models/guides/qwen3-5-vllm-metax: [qwen-sg-radix, qwen-sg-override]
+      inference/models/guides/glm-5-3-flash-vllm-metax: [glm-spec-cache, glm-sg-dsa-dtype, glm-sg-dsa-resolve, glm-sg-kv-check, glm-sg-radix]
+      inference/models/guides/kimi-k3-vllm-metax-sglang: [kimi-sg-model-header, kimi-sg-model-classes, kimi-sg-model-wrapper, kimi-sg-config, kimi-sg-kv-check, kimi-sg-override, kimi-sg-k31-override]
+
+  - id: m9_hardware_c500_clock_conflict
+    category: hardware_conflict
+    language: zh
+    question: C500 频率 1125/955 冲突在硬件冲突登记卡中命中并保留待核实口径。
+    query: C500 频率 1125 955 冲突 指标口径
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/hardware-conflict-register-and-verification-plan
+    required_claims:
+      metax/hardware/guides/hardware-conflict-register-and-verification-plan: [conflict-clock-frequency]
+    required_evidence_keys:
+      metax/hardware/guides/hardware-conflict-register-and-verification-plan: [src-conf-summary-formula, src-conf-maca-json, src-conf-wiki-hwlim]
+
+  - id: m9_hardware_c550_bandwidth_conflict
+    category: hardware_conflict
+    language: zh
+    question: C550 带宽/功耗档位冲突在 C550 指标口径卡中命中。
+    query: C550 带宽 1600 1800 450W 250W 冲突
+    filters:
+      platform: c550
+    expected_ids:
+      - metax/hardware/guides/c550
+    required_claims:
+      metax/hardware/guides/c550: [c550-metric-units, c550-product-differences]
+    required_evidence_keys:
+      metax/hardware/guides/c550: [wiki, doc-metax-c550-product-summary]
+
+  - id: m9_hardware_mx_exporter_metrics
+    category: hardware_conflict
+    language: zh
+    question: mx-exporter 指标族与 sGPU 调度指标在无平台过滤（c500）下命中。
+    query: mx-exporter mx_ metax_operator_ mx_scheduler_sgpu_ 指标
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/mx-exporter-metrics
+    required_claims:
+      metax/hardware/guides/mx-exporter-metrics: [exporter-metric-families, scheduler-sgpu-metrics]
+    required_evidence_keys:
+      metax/hardware/guides/mx-exporter-metrics: [metrics-table, scheduler-metrics]
+
+  - id: m9_mxsmi_r10_original
+    category: mxsmi
+    language: zh
+    question: 原始 R10 问法：mx-smi 怎么查设备信息。
+    query: mx-smi 怎么查设备信息
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/mx-smi-command-reference
+    required_claims:
+      metax/hardware/guides/mx-smi-command-reference: [smi-read-families, smi-risk-layers]
+    required_evidence_keys:
+      metax/hardware/guides/mx-smi-command-reference: [smi-commands, smi-source]
+
+  - id: m9_mxsmi_device_version
+    category: mxsmi
+    language: zh
+    question: mx-smi 查询设备版本/firmware 口径命中命令参考卡。
+    query: mx-smi 查询设备版本 firmware 驱动
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/hardware/guides/mx-smi-command-reference
+    required_claims:
+      metax/hardware/guides/mx-smi-command-reference: [smi-firmware-flow, smi-read-families]
+    required_evidence_keys:
+      metax/hardware/guides/mx-smi-command-reference: [smi-fw, smi-commands]
+
+  - id: m9_hang_original_e06
+    category: hang
+    language: zh
+    question: 原始 E06 问法：kernel hang 或同步死锁怎么排查。
+    query: kernel hang 或同步死锁怎么排查
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/runbooks/hang-and-runtime-log-diagnosis
+    required_claims:
+      kernel/shared/runbooks/hang-and-runtime-log-diagnosis: [mx-report-hang-dump, mx-report-levels-modules]
+    required_evidence_keys:
+      kernel/shared/runbooks/hang-and-runtime-log-diagnosis: [mxreport-ops, mxreport-export, mxreport-levels]
+
+  - id: m9_hang_progress_dump_queue
+    category: hang
+    language: zh
+    question: 卡死最后进度/异步依赖诊断问法命中 mx-report dump-queue 与 mx-diagease 卡。
+    query: 卡死 最后进度 异步依赖 设备 kernel mx-report dump-queue
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/runbooks/hang-and-runtime-log-diagnosis
+    required_claims:
+      kernel/shared/runbooks/hang-and-runtime-log-diagnosis: [mx-report-hang-dump]
+    required_evidence_keys:
+      kernel/shared/runbooks/hang-and-runtime-log-diagnosis: [mxreport-ops]
+
+  - id: m9_gemm_mctlass_can_implement
+    category: gemm
+    language: zh
+    question: device::Gemm can_implement 精确符号命中 mcTlass 示例与负例边界。
+    query: device::Gemm can_implement
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/mctlass/apis/mctlass-example-dense-gemm
+    required_claims:
+      kernel/mctlass/apis/mctlass-example-dense-gemm: [example-working-path, example-negative-paths]
+    required_evidence_keys:
+      kernel/mctlass/apis/mctlass-example-dense-gemm: [example-dense-artifact, mismatch-artifact]
+
+  - id: m9_gemm_vllm_writeback_dispatch
+    category: gemm
+    language: zh
+    question: vLLM GEMM 写回通过 dispatch.json 与 custom_op F.linear 路由。
+    query: vLLM GEMM 写回 dispatch.json custom_op F.linear 插件
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/vllm/guides/out-of-tree-gemm-plugin-writeback
+    required_claims:
+      inference/vllm/guides/out-of-tree-gemm-plugin-writeback: [custom-op-route-and-whitelist, entrypoint-and-enable]
+    required_evidence_keys:
+      inference/vllm/guides/out-of-tree-gemm-plugin-writeback: [dispatch-json, plugin-py]
+
+  - id: m9_gemm_harness_runtime_ratio
+    category: gemm
+    language: zh
+    question: GEMM harness 指标 runtime_ratio/speedup/us/ms 命中 harness 契约卡。
+    query: GEMM harness runtime_ratio speedup us ms
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/guides/gemm-kernel-harness-contract
+    required_claims:
+      kernel/shared/guides/gemm-kernel-harness-contract: [harness-vllm-casegen, harness-gemm-builtin-testgen]
+    required_evidence_keys:
+      kernel/shared/guides/gemm-kernel-harness-contract: [step02-gen, testgen-skill]
+
+  - id: m9_gemm_maca_shape_pattern
+    category: gemm
+    language: zh
+    question: maca GEMM shape pattern LOAD_VEC/B_SKEW 命中 shape 决策表卡。
+    query: maca GEMM shape pattern LOAD_VEC B_SKEW
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/optimizations/maca-gemm-shape-patterns
+    required_claims:
+      kernel/shared/optimizations/maca-gemm-shape-patterns: [bk-int4-loadvec-coupling, shape-classes-and-decision-table]
+    required_evidence_keys:
+      kernel/shared/optimizations/maca-gemm-shape-patterns: [shape-patterns, optimizer-index]
+
+  - id: m9_perf_profiler_original_p01
+    category: perf_serving_precision
+    language: zh
+    question: 原始 P01 问法：MACA 上用什么 profiler 抓 kernel。
+    query: MACA 上用什么 profiler 抓 kernel
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/maca-torch-profiler-category-patterns
+    required_claims:
+      metax/maca/guides/maca-torch-profiler-category-patterns: [gpu-event-filter-and-annotation, category-priority-and-patterns]
+    required_evidence_keys:
+      metax/maca/guides/maca-torch-profiler-category-patterns: [trace-script-patterns, category-facts]
+
+  - id: m9_perf_stage_timing
+    category: perf_serving_precision
+    language: zh
+    question: kernel 各阶段耗时占比问法命中 AP clock counter / wave PE 阶段耗时卡。
+    query: 分析 kernel 各阶段耗时占比 AP clock counter wave PE mode
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/guides/stage-timing-analysis
+    required_claims:
+      kernel/shared/guides/stage-timing-analysis: [ap-clock-counter-steps, ct-wave-pe-mode]
+    required_evidence_keys:
+      kernel/shared/guides/stage-timing-analysis: [ap-counter, ct-views]
+
+  - id: m9_serving_benchmark_original_p10
+    category: perf_serving_precision
+    language: zh
+    question: benchmark 的预热、资格过滤、七场景主指标与报告对账口径。
+    query: benchmark 的测量流程、资格过滤与报告对账
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/shared/guides/serving-benchmark-methodology
+    required_claims:
+      inference/shared/guides/serving-benchmark-methodology: [warmup-and-qualification, scenario-metrics, report-reconcile]
+    required_evidence_keys:
+      inference/shared/guides/serving-benchmark-methodology: [sweep-csv, summary-scenarios, report-verify-code]
+
+  - id: m9_serving_oom_original_e07
+    category: perf_serving_precision
+    language: zh
+    question: 原始 E07 问法：显存 OOM 怎么排查和缓解；命中失败分诊与 VRAM/TP 预检卡。
+    query: 显存 OOM 怎么排查和缓解
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/shared/guides/serving-runtime-failure-triage
+      - inference/shared/guides/serving-vram-tp-precheck
+    required_claims:
+      inference/shared/guides/serving-runtime-failure-triage: [stage-budget, memory-trend]
+      inference/shared/guides/serving-vram-tp-precheck: [weight-estimate-thresholds, mx-smi-parse]
+    required_evidence_keys:
+      inference/shared/guides/serving-runtime-failure-triage: [signature-rules, diagnosis-contract]
+      inference/shared/guides/serving-vram-tp-precheck: [vram-skill, vram-ref]
+
+  - id: m9_precision_bf16_original_e05
+    category: perf_serving_precision
+    language: zh
+    question: "原始 E05 问法：BF16 精度不一致怎么定位；命中 FP8->BF16 反量化与精度边界卡。"
+    query: BF16 精度不一致怎么定位
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/shared/guides/fp8-bf16-conversion-deepseek
+    required_claims:
+      inference/shared/guides/fp8-bf16-conversion-deepseek: [script-dequant-mechanism, conversion-run-contract]
+    required_evidence_keys:
+      inference/shared/guides/fp8-bf16-conversion-deepseek: [fp8-script-cast, fp8-skill-run]
+
+  - id: m9_precision_msprobe_compare
+    category: perf_serving_precision
+    language: zh
+    question: msprobe compare/dump 精度回归对比问法命中对比契约与回归分诊卡。
+    query: msprobe compare dump 精度回归 对比 verdict
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/shared/guides/precision-regression-msprobe-triage
+      - inference/shared/guides/msprobe-dump-compare-contract
+    required_claims:
+      inference/shared/guides/precision-regression-msprobe-triage: [symptom-and-accuracy, freeze-and-evidence, verdict-and-summary]
+      inference/shared/guides/msprobe-dump-compare-contract: [compare-contract-doc, verdict-contract]
+    required_evidence_keys:
+      inference/shared/guides/precision-regression-msprobe-triage: [accuracy-skill, freeze-script, verdict-script]
+      inference/shared/guides/msprobe-dump-compare-contract: [compare-skill, verdict-script]
+
+  - id: m9_precision_llmc_w8a8
+    category: perf_serving_precision
+    language: zh
+    question: LLMC/LightCompress W8A8 量化配置与校准数据集问法命中量化指南卡。
+    query: LLMC LightCompress W8A8 量化 配置 校准数据集
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/shared/guides/llmc-lightcompress-w8a8-quantization
+    required_claims:
+      inference/shared/guides/llmc-lightcompress-w8a8-quantization: [config-select-contract, calibration-dataset-contract]
+    required_evidence_keys:
+      inference/shared/guides/llmc-lightcompress-w8a8-quantization: [select-skill, calib-skill]
+
+  - id: m9_perf_vllm_csv_profiling
+    category: perf_serving_precision
+    language: zh
+    question: vLLM-MetaX 逐算子 CSV profiling / GetProfilerInfo 问法命中 CSV profiling 卡。
+    query: vLLM-MetaX 逐算子 CSV profiling tag_backend GetProfilerInfo
+    filters:
+      platform: c500
+    expected_ids:
+      - inference/vllm/guides/vllm-gemm-op-profiling-csv
+    required_claims:
+      inference/vllm/guides/vllm-gemm-op-profiling-csv: [capture-iron-rule-and-env, csv-contract-and-tag-rules]
+    required_evidence_keys:
+      inference/vllm/guides/vllm-gemm-op-profiling-csv: [profiler-skill, step01-profile]
+
+  - id: m9_split_error_code_collect_kernel
+    category: split_trace_report_error
+    language: zh
+    question: trace-report 采集阶段报 TR-COL-016 时，按错误码直达采集链路排错卡并命中 kernel filter 校验证据。
+    query: trace-report 报 TR-COL-016 怎么处理
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/runbooks/trace-report-collect-kernel-errors
+    required_claims:
+      kernel/shared/runbooks/trace-report-collect-kernel-errors: [tr-col-014-015-016-017]
+    required_evidence_keys:
+      kernel/shared/runbooks/trace-report-collect-kernel-errors: [errors-col14-17, collect-tools-json]
+
+  - id: m9_split_error_code_config_ssh
+    category: split_trace_report_error
+    language: zh
+    question: trace-report 报 TR-PF-022 时直达配置/SSH/目标环境错误卡并命中配置解析规则证据。
+    query: trace-report 报 TR-PF-022 是什么原因
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/runbooks/trace-report-config-ssh-target-errors
+    required_claims:
+      kernel/shared/runbooks/trace-report-config-ssh-target-errors: [tr-pf-ssh-tgt]
+    required_evidence_keys:
+      kernel/shared/runbooks/trace-report-config-ssh-target-errors: [errors-pf-tail, env-config-parse]
+
+  - id: m9_split_error_code_workflow_report
+    category: split_trace_report_error
+    language: zh
+    question: trace-report 报告质量门报 TR-REP-005 时直达阶段码与报告质量门卡。
+    query: trace-report 报 TR-REP-005 怎么解决
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/runbooks/trace-report-workflow-report-errors
+    required_claims:
+      kernel/shared/runbooks/trace-report-workflow-report-errors: [tr-ana-rep-art-usc-cmp-llm]
+    required_evidence_keys:
+      kernel/shared/runbooks/trace-report-workflow-report-errors: [errors-late, report-check]
+
+  - id: m9_split_profiling_tool_params
+    category: split_profiling_tools
+    language: zh
+    question: mcTracer --odname/--name 参数问题直达 profiling 原生工具卡并命中 mcTracer 契约证据。
+    query: mcTracer --odname 和 --name 参数怎么用
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/guides/profiling-native-tools
+    required_claims:
+      kernel/shared/guides/profiling-native-tools: [mctracer-contract]
+    required_evidence_keys:
+      kernel/shared/guides/profiling-native-tools: [mctracer, profiles-overview]
+
+  - id: m9_split_c500_cycletrace_metrics
+    category: split_c500_metrics
+    language: zh
+    question: trace-report 的 gvm_600cy_peak 与 WIF 四分位口径问题直达 C500 CycleTrace 指标模型卡。
+    query: trace-report 的 gvm_600cy_peak 怎么算，WIF 四分位是什么意思
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/c500-cycletrace-metric-model
+    required_claims:
+      metax/maca/guides/c500-cycletrace-metric-model: [ct-instruction-wave-model]
+    required_evidence_keys:
+      metax/maca/guides/c500-cycletrace-metric-model: [parsers-cycle, metric-names-core]
+
+  - id: m9_split_c500_mctracer_metrics
+    category: split_c500_metrics
+    language: zh
+    question: effective_occupancy_pct 与 shared_memeory_occupancy 拼写口径问题直达 C500 mcTracer 字段卡。
+    query: effective_occupancy_pct 怎么算，shared_memeory_occupancy 拼写问题是什么
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/c500-mctracer-fields-and-occupancy
+    required_claims:
+      metax/maca/guides/c500-mctracer-fields-and-occupancy: [mctracer-fields-derivations]
+    required_evidence_keys:
+      metax/maca/guides/c500-mctracer-fields-and-occupancy: [parsers-tracer, metric-names-core]
