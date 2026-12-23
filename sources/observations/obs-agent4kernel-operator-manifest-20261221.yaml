@@ -1,0 +1,21 @@
+kind: evidence_manifest
+title: agent4kernel operator batch local manifest hash verification (2026-12-21)
+source_id: agent4kernel-all
+observed_at: '2026-12-21'
+environment:
+  host: CPU-only offline hashing; no GPU, compiler, network or installation
+  workspace_label: metax_agent4kernel_all-master (local read-only directory)
+  isolation: hashes, relative paths and line counts only; no source implementation or large tables copied
+original_material:
+  resource: sources/evidence/agent4kernel-operator/manifest.tsv
+  sha256: 20d534ec30d6506b4860d05f043b6609537492d4d51622f38f48c3a1638185c6
+  locator: manifest.tsv (path, sha256, lines; 51 source files)
+verification_status: complete
+gaps: []
+summary: Offline hash/locator manifest for the operator batch evidence bundle. 51 source files under metax_agent4kernel_all-master were hashed from original bytes (path, sha256, lines) without copying source code or large tables. This observation verifies only the local manifest itself and does not claim compilation, device execution, performance measurement or hardware support.
+results:
+- id: manifest_hash_summary
+  files: 51
+  manifest_sha256: 20d534ec30d6506b4860d05f043b6609537492d4d51622f38f48c3a1638185c6
+  source_bytes_copied: false
+  runtime_or_compile_observation: false
