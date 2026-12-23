@@ -1,0 +1,1303 @@
+schema_version: metax-knowledge.navigation.v1
+status_labels:
+  stable: 稳定版
+  draft: 草稿
+  deprecated: 已废弃
+dir_titles:
+  inference: 推理
+  kernel: 内核开发
+  metax: 沐曦平台
+  sglang: SGLang 沐曦适配
+  vllm: vLLM 适配
+  models: 模型优化
+  shared: 共享
+  common: 公共知识
+  gpu: GPU
+  mctlass: mcTlass 模板库
+  mctriton: mcTriton
+  hardware: 硬件架构
+  maca: MACA 软件栈
+  capabilities: 能力与契约
+  guides: 指南
+  recipes: 推荐配置
+  runbooks: 排障手册
+  debugging: 调试排障
+  concepts: 概念
+  apis: API 参考
+  operators: 算子参考
+  optimizations: 优化方法
+  examples: 样例与模板
+  interoperability: 迁移与互操作
+  attention: 注意力
+  moe: MoE 专家混合
+  quantization: 量化
+  kv-cache: KV Cache
+  kv: KV Cache
+  deepep: DeepEP 通信
+  dspark: DSpark 投机
+  speculative: 投机解码
+  speculative-decoding: 投机解码
+  pd: PD 分离
+  pd-disaggregation: PD 分离
+  disaggregation: 解耦部署
+  hicache: HiCache 分层缓存
+  serving: 服务与部署
+  distributed: 分布式与通信
+  runtime: MACA 运行时
+  build: 构建与工具链
+  observability: 可观测性
+  scheduling: 调度
+  multimodal: 多模态
+  platform: 平台判定
+  kernels: 内核约束
+  overview: 总览与基线
+  differences: 分支差异
+  deployment: 部署
+  benchmarks: 性能基准
+directories:
+  knowledge:
+    title: 知识库
+    intro: |-
+      ## 从问题进入
+
+      - **硬件与型号**：[硬件与执行模型指南](metax/hardware/guides/index.md) · [C500/C550/C600-U 型号查找](metax/hardware/guides/metax-hardware-model-lookup.md)
+      - **Runtime**：[MACA Runtime 总览](runtime/maca/guides/runtime-api-overview.md) · [设备/内存/流/事件/启动 API](runtime/maca/apis/index.md)
+      - **mcTlass**：[mcTlass 使用指南](kernel/mctlass/guides/index.md) · [API 参考](kernel/mctlass/apis/index.md)
+      - **算子排障**：[内核排障手册（启动/正确性/瓶颈/wave）](kernel/shared/runbooks/index.md)
+      - **性能分析**：[Profiling 工具链与报告解读](kernel/shared/guides/profiling-toolchain.md) · [Trace 采集/分析与回归指南](inference/shared/guides/index.md)
+      - **通用推理**：[通用推理机制](inference/shared/index.md) · [通用推理指南](inference/shared/guides/index.md)
+      - **MetaX 框架适配**：[SGLang 沐曦适配](inference/sglang/index.md) · [vLLM 适配](inference/vllm/index.md)
+      - **服务与部署**：[SGLang 服务与部署](inference/sglang/guides/serving.md) · [服务就绪与压测指南](inference/shared/guides/serving-readiness-and-health.md)
+
+      > **证据提示**：`draft` 未经独立 stable 审核。引用前请回查固定来源、行段与未决条件，不要仅凭摘要或标题推断。更多按领域入口见下方「主题导航」。
+    topics:
+    - title: 按领域进入
+      dirs:
+      - inference
+      - kernel
+      - metax
+      - runtime
+  inference:
+    title: 推理
+    entry_summary: 推理引擎在沐曦平台上的能力契约、模型源码接口与优化历史，以及跨框架通用推理机制
+    intro: 推理领域分为框架适配（SGLang 沐曦适配、vLLM 适配、模型源码接口与优化历史）与跨框架通用推理机制两部分；框架适配按能力、指南、配方、排障、固定版本接口和历史组织，通用机制按请求、调度、显存、并行、算子等主题及通用实施指南组织。
+    topics:
+    - title: 框架适配与源码接口
+      dirs:
+      - inference/sglang
+      - inference/vllm
+      - inference/models
+    - title: 跨框架通用机制
+      dirs:
+      - inference/shared
+  inference/sglang:
+    title: SGLang 沐曦适配
+    entry_summary: MetaX-MACA/sglang 的分支适配、能力契约、配置配方与排障入口
+    intro: 本目录聚焦 `MetaX-MACA/sglang` 在沐曦 MACA 上的实现差异、能力边界、部署配置与故障排查。初次阅读可先看指南总览与分支差异，再按任务进入能力契约、配方或排障手册。
+    topics:
+    - title: 能力与契约
+      dirs:
+      - inference/sglang/capabilities
+    - title: 使用指南
+      dirs:
+      - inference/sglang/guides
+    - title: 推荐配置（Recipes）
+      dirs:
+      - inference/sglang/recipes
+    - title: 排障手册（Runbooks）
+      dirs:
+      - inference/sglang/runbooks
+  inference/sglang/capabilities:
+    title: 能力与契约（Capabilities）
+    entry_summary: 沐曦补丁与分支特性逐项契约：投机、DeepEP、KV Cache、量化与运行时开关
+    intro: 本页按主题汇总沐曦 SGLang 的能力与契约卡。能力卡描述具体开关、函数和分支行为，引用前请结合对应指南与排障条目核对适用范围和未决条件。
+    topics:
+    - title: 投机解码与 PD 协同
+      cards:
+      - inference/sglang/capabilities/cap-dspark
+      - inference/sglang/capabilities/cap-online-c128
+      - inference/sglang/capabilities/cap-pd-peer-draft
+      - inference/sglang/capabilities/cap-swa-ring
+    - title: DeepEP、MoE 与低精度通信
+      cards:
+      - inference/sglang/capabilities/cap-eplb-remap
+      - inference/sglang/capabilities/cap-num-blocks
+      - inference/sglang/capabilities/cap-sbo-overlap
+      - inference/sglang/capabilities/cap-w4a8-ll
+      - inference/sglang/capabilities/cap-w8a8-ll
+      - inference/sglang/capabilities/deepep-normal-contract
+      - inference/sglang/capabilities/normal-int8-flag
+    - title: KV Cache、HiCache 与稀疏注意力
+      cards:
+      - inference/sglang/capabilities/cap-hicache-maca
+      - inference/sglang/capabilities/cap-hisparse
+      - inference/sglang/capabilities/cap-index-cache
+      - inference/sglang/capabilities/cap-int8-kv
+      - inference/sglang/capabilities/cap-kv-geometry
+      - inference/sglang/capabilities/cap-mooncake-ssd
+    - title: 量化、融合算子与内核
+      cards:
+      - inference/sglang/capabilities/cap-fused-quant
+      - inference/sglang/capabilities/cap-jit-deepgemm
+      - inference/sglang/capabilities/cap-minimax-qknorm
+    - title: 服务启动、平台与运行时资源
+      cards:
+      - inference/sglang/capabilities/cap-engram
+      - inference/sglang/capabilities/cap-grammar-cache
+      - inference/sglang/capabilities/cap-load-workers
+      - inference/sglang/capabilities/cap-numa
+      - inference/sglang/capabilities/cap-prefill-delayer
+      - inference/sglang/capabilities/cap-qwen-workspace
+      - inference/sglang/capabilities/cap-warmup
+  inference/sglang/guides:
+    title: 使用指南（Guides）
+    entry_summary: 从分支基线、硬件与内核约束到部署、量化、镜像依赖溯源和排障的成体系指南
+    intro: 指南页面向整体理解和配置决策；每条指南通常同时标注 cr1 / v0522 分支差异与证据边界。建议先读总览与知识地图，再按主题深入。
+    topics:
+    - title: 入门、分支与知识地图
+      cards:
+      - inference/sglang/guides/overview
+      - inference/sglang/guides/common-vs-metax
+      - inference/sglang/guides/differences
+      - inference/sglang/guides/platform
+    - title: 硬件、构建与内核约束
+      cards:
+      - inference/sglang/guides/build
+      - inference/sglang/guides/kernels
+      - inference/sglang/guides/hardware-c500
+      - inference/sglang/guides/hardware-c550
+      - inference/sglang/guides/hardware-c600u
+    - title: 服务与部署检查
+      cards:
+      - inference/sglang/guides/serving
+      - inference/sglang/guides/deploy-checklist
+    - title: 注意力、KV Cache 与量化
+      cards:
+      - inference/sglang/guides/attention
+      - inference/sglang/guides/kv-memory
+      - inference/sglang/guides/quantization
+    - title: 分布式、PD 分离与投机
+      cards:
+      - inference/sglang/guides/distributed
+      - inference/sglang/guides/pd-hicache
+      - inference/sglang/guides/speculative
+      - inference/sglang/guides/maca-moe-dispatch
+    - title: 编译与内存卸载
+      cards:
+      - inference/sglang/guides/torch-compile
+      - inference/sglang/guides/offload-memory-saver
+    - title: 镜像、依赖与产物溯源
+      cards:
+      - inference/sglang/guides/image-version-and-dependency-provenance
+  inference/sglang/recipes:
+    title: 推荐配置（Recipes）
+    entry_summary: 面向构建、PD 分离、投机与多级缓存的推荐部署配方
+    intro: 配方卡给出可直接对照的部署组合与前置约束；套用前请核对硬件、分支与来源版本。
+    topics:
+    - title: 构建与基础部署
+      cards:
+      - inference/sglang/recipes/recipe-build-wheel
+    - title: PD 分离与投机部署
+      cards:
+      - inference/sglang/recipes/recipe-dsv4-w4a8-tp8-pd
+      - inference/sglang/recipes/recipe-dspark-pd
+    - title: 多级缓存部署
+      cards:
+      - inference/sglang/recipes/recipe-hicache-mooncake
+  inference/sglang/runbooks:
+    title: 排障手册（Runbooks）
+    entry_summary: 按症状归类的沐曦 SGLang 配置陷阱与启动、运行排障入口
+    intro: 排障卡以现象或错误信息为入口，给出触发条件与规避方式；修改配置前请对照分支与能力契约卡。
+    topics:
+    - title: 分支、导入与启动行为
+      cards:
+      - inference/sglang/runbooks/pitfall-branch-capability-mismatch
+      - inference/sglang/runbooks/pitfall-mcoplib-import
+      - inference/sglang/runbooks/pitfall-hisparse-constraints
+      - inference/sglang/runbooks/pitfall-warmup-output-change
+    - title: 投机、PD 与并行开关
+      cards:
+      - inference/sglang/runbooks/pitfall-dspark-deepep-v2
+      - inference/sglang/runbooks/pitfall-pd-swa-mismatch
+      - inference/sglang/runbooks/pitfall-sbo-device-whitelist
+    - title: KV Cache、HiCache 与主机内存
+      cards:
+      - inference/sglang/runbooks/pitfall-hicache-group-bytes
+      - inference/sglang/runbooks/pitfall-int8-kv-not-smaller
+      - inference/sglang/runbooks/pitfall-engram-shared-host-mem
+      - inference/sglang/runbooks/pitfall-mooncake-shared-dir
+  inference/shared:
+    title: 通用推理机制
+    entry_summary: 跨推理框架复用的请求、调度、显存、并行与算子机制概念，以及优化循环、Profiling、精度量化、工程接入与服务压测通用指南
+    intro: 本目录收录不绑定单一框架的推理机制概念与通用实施指南：概念按主题组织在 concepts 子目录，指南按任务入口组织在 guides 子目录；适合先建立机制模型，再查阅通用方法、验证与运维流程，最后对照具体技术栈的适配卡。
+    topics:
+    - title: 推理核心概念与机制主题
+      dirs:
+      - inference/shared/concepts
+    - title: 通用优化、工程与服务指南
+      dirs:
+      - inference/shared/guides
+  inference/shared/concepts:
+    title: 推理核心概念
+    entry_summary: 推理基础指标、请求生命周期，以及按主题组织的推理机制目录
+    intro: 本页先给出推理基础指标与请求阶段概念，再把机制主题卡按主题目录聚合为请求调度、服务形态、并行通信、计算执行与显存状态等入口。进入子目录后可继续按主题分组浏览。
+    topics:
+    - title: 指标、Roofline 与通信代价
+      cards:
+      - inference/shared/concepts/latency-throughput-goodput
+      - inference/shared/concepts/roofline-and-arithmetic-intensity
+      - inference/shared/concepts/communication-cost
+    - title: 请求阶段与显存层次
+      cards:
+      - inference/shared/concepts/inference-request-lifecycle
+      - inference/shared/concepts/prefill-vs-decode
+      - inference/shared/concepts/memory-hierarchy
+    - title: 请求入口、调度与可观测性
+      dirs:
+      - inference/shared/concepts/request-frontend
+      - inference/shared/concepts/scheduling
+      - inference/shared/concepts/routing-control-plane
+      - inference/shared/concepts/observability
+      - inference/shared/concepts/reliability-capacity
+    - title: 服务形态与输入处理
+      dirs:
+      - inference/shared/concepts/adapter-serving
+      - inference/shared/concepts/input-reduction-adjacent
+      - inference/shared/concepts/multimodal
+      - inference/shared/concepts/pooling-reranking
+      - inference/shared/concepts/sampling-structured-output
+    - title: 并行、通信与解耦部署
+      dirs:
+      - inference/shared/concepts/parallelism
+      - inference/shared/concepts/communication
+      - inference/shared/concepts/disaggregation
+    - title: 计算算子与执行优化
+      dirs:
+      - inference/shared/concepts/attention
+      - inference/shared/concepts/moe
+      - inference/shared/concepts/quantization
+      - inference/shared/concepts/kernel-gpu
+      - inference/shared/concepts/graph-compile
+      - inference/shared/concepts/speculative-decoding
+    - title: 内存、KV Cache 与权重管理
+      dirs:
+      - inference/shared/concepts/kv-cache-state
+      - inference/shared/concepts/weight-memory
+  inference/shared/concepts/adapter-serving:
+    title: 适配器服务（Adapter Serving）
+    entry_summary: 多租户 LoRA 适配器的显存、并行、批处理与隔离
+    intro: 本主题汇总多适配器服务场景下的显存占用、分布式部署、异构批处理与租户隔离概念。
+    topics:
+    - title: 适配器资源与隔离
+      cards:
+      - inference/shared/concepts/adapter-serving/adapter-memory
+      - inference/shared/concepts/adapter-serving/tenant-isolation
+    - title: 适配器并行与批处理
+      cards:
+      - inference/shared/concepts/adapter-serving/distributed-adapters
+      - inference/shared/concepts/adapter-serving/heterogeneous-batching
+  inference/shared/concepts/attention:
+    title: 注意力（Attention）
+    entry_summary: 注意力算法、架构、内核族、后端分派与数据布局
+    intro: 本主题从算法、架构到内核实现与数据布局梳理注意力机制；具体框架后端与硬件适配另见各技术栈指南。
+    topics:
+    - title: 算法与架构
+      cards:
+      - inference/shared/concepts/attention/attention-algorithms
+      - inference/shared/concepts/attention/attention-architectures
+    - title: 后端分派、内核与布局
+      cards:
+      - inference/shared/concepts/attention/attention-backend-dispatch
+      - inference/shared/concepts/attention/attention-kernels
+      - inference/shared/concepts/attention/attention-data-layout
+  inference/shared/concepts/communication:
+    title: 通信（Communication）
+    entry_summary: 集合通信原语、算法、互连网络、代价模型与计算重叠
+    intro: 本主题覆盖并行切分产生的通信原语、集合算法与互连瓶颈，以及通信和计算重叠的建模方式。
+    topics:
+    - title: 原语、集合算法与互连
+      cards:
+      - inference/shared/concepts/communication/communication-primitives
+      - inference/shared/concepts/communication/collective-algorithms
+      - inference/shared/concepts/communication/interconnect-network
+    - title: 通信代价与计算重叠
+      cards:
+      - inference/shared/concepts/communication/communication-cost
+      - inference/shared/concepts/communication/communication-overlap
+  inference/shared/concepts/disaggregation:
+    title: 解耦部署（Disaggregation）
+    entry_summary: P/D 分离、KV 交接、多轮与多阶段服务及其他解耦形态
+    intro: 本主题梳理预填充与解码分离及其 KV 交接、传输优化、多轮与多阶段服务，以及注意力和 FFN、编码器等解耦形态。
+    topics:
+    - title: P/D 分离与 KV 交接
+      cards:
+      - inference/shared/concepts/disaggregation/pd-disaggregation
+      - inference/shared/concepts/disaggregation/kv-handoff
+      - inference/shared/concepts/disaggregation/pd-transfer-optimization
+    - title: 多轮、多阶段与前端解耦
+      cards:
+      - inference/shared/concepts/disaggregation/multiturn-pd
+      - inference/shared/concepts/disaggregation/multistage-serving
+      - inference/shared/concepts/disaggregation/frontend-disaggregation
+    - title: 层内与模态解耦
+      cards:
+      - inference/shared/concepts/disaggregation/afd
+      - inference/shared/concepts/disaggregation/epd
+  inference/shared/concepts/graph-compile:
+    title: 图编译与捕获（Graph Compile）
+    entry_summary: CUDA Graph 捕获、运行时图管理、torch.compile 路径、上游编译期融合 pass 与 PyTorch 自定义算子契约
+    intro: 本主题说明小内核启动开销下的图捕获、图生命周期管理、编译执行路径、上游 vLLM 编译期融合 pass 与自定义算子 fake/meta 边界。
+    topics:
+    - title: 图捕获与运行时管理
+      cards:
+      - inference/shared/concepts/graph-compile/cuda-graph
+      - inference/shared/concepts/graph-compile/runtime-graph-management
+    - title: 图编译路径
+      cards:
+      - inference/shared/concepts/graph-compile/torch-compile
+    - title: PyTorch 自定义算子契约
+      cards:
+      - inference/shared/concepts/graph-compile/custom-op-fake
+    - title: 上游 vLLM 编译期融合
+      cards:
+      - inference/shared/concepts/graph-compile/vllm-compile-fusion-passes
+  inference/shared/concepts/input-reduction-adjacent:
+    title: 输入削减与相近优化
+    entry_summary: 输入缩减、语义缓存与模型级联
+    intro: 本主题覆盖在进入昂贵计算前减少输入工作量与复用结果的几种概念。
+    topics:
+    - title: 输入缩减
+      cards:
+      - inference/shared/concepts/input-reduction-adjacent/input-reduction
+    - title: 语义缓存与模型级联
+      cards:
+      - inference/shared/concepts/input-reduction-adjacent/semantic-cache
+      - inference/shared/concepts/input-reduction-adjacent/model-cascade
+  inference/shared/concepts/kernel-gpu:
+    title: GPU 内核与访存（Kernel & GPU）
+    entry_summary: GEMM/GEMV、内核分派、融合、访存模式、运行时小内核与上游融合/重叠家族速查
+    intro: 本主题从计算核心、内核分派与融合到访存和运行时开销，建立推理步内算子执行的基础认知。
+    topics:
+    - title: 矩阵乘与访存
+      cards:
+      - inference/shared/concepts/kernel-gpu/gemm-gemv
+      - inference/shared/concepts/kernel-gpu/memory-access
+    - title: 内核分派、融合与运行时开销
+      cards:
+      - inference/shared/concepts/kernel-gpu/kernel-dispatch
+      - inference/shared/concepts/kernel-gpu/kernel-fusion
+      - inference/shared/concepts/kernel-gpu/runtime-kernels
+    - title: 融合/重叠家族查表
+      cards:
+      - inference/shared/concepts/kernel-gpu/fuse-overlap-catalog
+  inference/shared/concepts/kv-cache-state:
+    title: KV Cache 与状态管理
+    entry_summary: KV 生命周期、分页分配、前缀缓存、量化布局、混合状态与卸载传输
+    intro: 本主题覆盖 KV Cache 与循环状态的完整生命周期：分配与淘汰、前缀复用、布局与量化、混合状态，以及卸载分层和跨节点传输。
+    topics:
+    - title: 生命周期、分页分配与前缀复用
+      cards:
+      - inference/shared/concepts/kv-cache-state/kv-lifecycle
+      - inference/shared/concepts/kv-cache-state/paged-kv-allocation
+      - inference/shared/concepts/kv-cache-state/prefix-cache
+      - inference/shared/concepts/kv-cache-state/eviction-admission
+    - title: 布局、量化与混合/循环状态
+      cards:
+      - inference/shared/concepts/kv-cache-state/kv-layout-addressing
+      - inference/shared/concepts/kv-cache-state/kv-quantization
+      - inference/shared/concepts/kv-cache-state/hybrid-state
+      - inference/shared/concepts/kv-cache-state/recurrent-state-pool
+    - title: 卸载分层与传输连接器
+      cards:
+      - inference/shared/concepts/kv-cache-state/cache-offload-tiering
+      - inference/shared/concepts/kv-cache-state/kv-transfer-connector
+  inference/shared/concepts/moe:
+    title: MoE 专家混合（MoE）
+    entry_summary: 路由选择、Token 分派、专家计算、合并、流水线与负载均衡
+    intro: 本主题按 MoE 层的执行顺序汇总路由、分派、专家计算、合并以及负载均衡与流水线概念。
+    topics:
+    - title: 路由与 Token 分派
+      cards:
+      - inference/shared/concepts/moe/router-expert-selection
+      - inference/shared/concepts/moe/token-dispatch
+    - title: 专家计算与结果合并
+      cards:
+      - inference/shared/concepts/moe/expert-compute
+      - inference/shared/concepts/moe/combine
+    - title: 流水线与专家负载均衡
+      cards:
+      - inference/shared/concepts/moe/moe-pipeline
+      - inference/shared/concepts/moe/expert-load-balance
+  inference/shared/concepts/multimodal:
+    title: 多模态（Multimodal）
+    entry_summary: 多模态运行时与视觉、视频、音频服务处理路径
+    intro: 本主题涵盖多模态请求的预处理与运行时组织，以及视觉、视频和音频媒体的服务特征。
+    topics:
+    - title: 多模态运行时
+      cards:
+      - inference/shared/concepts/multimodal/multimodal-runtime
+    - title: 视觉、视频与音频服务
+      cards:
+      - inference/shared/concepts/multimodal/vision-serving
+      - inference/shared/concepts/multimodal/video-serving
+      - inference/shared/concepts/multimodal/audio-serving
+  inference/shared/concepts/observability:
+    title: 可观测性（Observability）
+    entry_summary: 端到端、GPU 内核、缓存与通信指标，以及负载维度和诊断图
+    intro: 本主题从指标分层采集到归因诊断，帮助把延迟或吞吐异常映射到可观测的机制。
+    topics:
+    - title: 指标分层采集
+      cards:
+      - inference/shared/concepts/observability/end-to-end-metrics
+      - inference/shared/concepts/observability/gpu-kernel-metrics
+      - inference/shared/concepts/observability/cache-state-metrics
+      - inference/shared/concepts/observability/communication-metrics
+    - title: 负载维度与诊断归因
+      cards:
+      - inference/shared/concepts/observability/workload-dimensions
+      - inference/shared/concepts/observability/diagnosis-maps
+  inference/shared/concepts/parallelism:
+    title: 并行策略（Parallelism）
+    entry_summary: TP/PP/DP/EP、上下文与注意力并行，以及组合与拓扑感知
+    intro: 本主题涵盖模型切分的基础并行方式、上下文与注意力专用并行，以及多种并行组合和拓扑感知调度。
+    topics:
+    - title: 模型切分基础
+      cards:
+      - inference/shared/concepts/parallelism/tensor-parallelism
+      - inference/shared/concepts/parallelism/pipeline-parallelism
+      - inference/shared/concepts/parallelism/expert-parallelism
+      - inference/shared/concepts/parallelism/data-parallelism
+    - title: 上下文与注意力并行
+      cards:
+      - inference/shared/concepts/parallelism/prefill-context-parallelism
+      - inference/shared/concepts/parallelism/decode-context-parallelism
+      - inference/shared/concepts/parallelism/attention-data-parallelism
+    - title: 并行组合与拓扑感知
+      cards:
+      - inference/shared/concepts/parallelism/parallelism-composition
+      - inference/shared/concepts/parallelism/topology-aware-parallelism
+  inference/shared/concepts/pooling-reranking:
+    title: 池化与重排（Pooling & Reranking）
+    entry_summary: 非生成式嵌入、分类、打分与重排模型的服务与池化语义
+    intro: 本主题区分非生成式模型的服务形态与池化语义。
+    topics:
+    - title: 非生成式服务与池化
+      cards:
+      - inference/shared/concepts/pooling-reranking/non-generation-serving
+      - inference/shared/concepts/pooling-reranking/pooling
+  inference/shared/concepts/quantization:
+    title: 量化（Quantization）
+    entry_summary: 权重与激活量化、量化计算、运行时兼容与数值质量
+    intro: 本主题从权重/激活量化到运行时兼容与数值质量，梳理量化在推理系统中的概念边界。
+    topics:
+    - title: 权重与激活量化
+      cards:
+      - inference/shared/concepts/quantization/weight-quantization
+      - inference/shared/concepts/quantization/activation-quantization
+    - title: 量化计算、兼容性与数值质量
+      cards:
+      - inference/shared/concepts/quantization/quantized-compute
+      - inference/shared/concepts/quantization/quant-runtime-compatibility
+      - inference/shared/concepts/quantization/numerical-quality
+  inference/shared/concepts/reliability-capacity:
+    title: 可靠性与容量（Reliability & Capacity）
+    entry_summary: 准入背压、容量规划与故障恢复
+    intro: 本主题覆盖过载保护、资源与副本规划以及分布式故障恢复概念。
+    topics:
+    - title: 准入与背压
+      cards:
+      - inference/shared/concepts/reliability-capacity/admission-backpressure
+    - title: 容量规划与故障恢复
+      cards:
+      - inference/shared/concepts/reliability-capacity/capacity-planning
+      - inference/shared/concepts/reliability-capacity/failure-recovery
+  inference/shared/concepts/request-frontend:
+    title: 请求前端（Request Frontend）
+    entry_summary: 聊天模板与分词、多模态预处理、CPU 调度路径与后处理解析
+    intro: 本主题覆盖请求进入推理引擎前后的模板、分词、多模态预处理、CPU 调度关键路径与输出解析。
+    topics:
+    - title: 输入预处理
+      cards:
+      - inference/shared/concepts/request-frontend/chat-template-tokenization
+      - inference/shared/concepts/request-frontend/multimodal-preprocess
+    - title: CPU 调度路径与输出后处理
+      cards:
+      - inference/shared/concepts/request-frontend/cpu-scheduler-path
+      - inference/shared/concepts/request-frontend/postprocess-parsing
+  inference/shared/concepts/routing-control-plane:
+    title: 路由与控制面（Routing）
+    entry_summary: 请求路由、缓存感知、语义路由、准入控制与 P/D 路由
+    intro: 本主题区分面向前端请求的副本路由方式与准入、P/D 专门路由。
+    topics:
+    - title: 请求与语义、缓存感知路由
+      cards:
+      - inference/shared/concepts/routing-control-plane/request-routing
+      - inference/shared/concepts/routing-control-plane/cache-aware-routing
+      - inference/shared/concepts/routing-control-plane/semantic-routing
+    - title: 准入控制与 P/D 路由
+      cards:
+      - inference/shared/concepts/routing-control-plane/admission-control
+      - inference/shared/concepts/routing-control-plane/pd-routing
+  inference/shared/concepts/sampling-structured-output:
+    title: 采样与结构化输出
+    entry_summary: 采样策略与受约束结构化输出
+    intro: 本主题覆盖 logits 到 token 的采样过程与语法/模式约束的结构化输出。
+    topics:
+    - title: 采样与结构化输出
+      cards:
+      - inference/shared/concepts/sampling-structured-output/sampling
+      - inference/shared/concepts/sampling-structured-output/structured-output
+  inference/shared/concepts/scheduling:
+    title: 调度（Scheduling）
+    entry_summary: 连续批处理、分块预填、抢占、微批重叠、调度策略、SLO 与分布式调度
+    intro: 本主题按单引擎批处理、重叠与抢占，再到策略、SLO 与跨副本分布式调度组织。
+    topics:
+    - title: 批处理、分块预填、抢占与重叠
+      cards:
+      - inference/shared/concepts/scheduling/continuous-batching
+      - inference/shared/concepts/scheduling/chunked-prefill
+      - inference/shared/concepts/scheduling/preemption
+      - inference/shared/concepts/scheduling/microbatch-overlap
+    - title: 调度策略、SLO 与分布式调度
+      cards:
+      - inference/shared/concepts/scheduling/scheduling-policies
+      - inference/shared/concepts/scheduling/slo-aware-scheduling
+      - inference/shared/concepts/scheduling/distributed-scheduling
+  inference/shared/concepts/speculative-decoding:
+    title: 投机解码（Speculative Decoding）
+    entry_summary: 草稿方法、验证接受、运行时集成与自适应投机
+    intro: 本主题覆盖投机解码的草稿生成、目标模型验证、运行时集成与深度自适应。
+    topics:
+    - title: 草稿与验证
+      cards:
+      - inference/shared/concepts/speculative-decoding/draft-methods
+      - inference/shared/concepts/speculative-decoding/verification-acceptance
+    - title: 运行时集成与自适应
+      cards:
+      - inference/shared/concepts/speculative-decoding/speculative-runtime
+      - inference/shared/concepts/speculative-decoding/adaptive-speculation
+  inference/shared/concepts/weight-memory:
+    title: 权重与显存管理
+    entry_summary: GPU 显存规划、权重加载以及驻留与卸载
+    intro: 本主题覆盖 HBM 预算划分、权重加载开销以及权重驻留与卸载策略。
+    topics:
+    - title: 显存规划与权重加载
+      cards:
+      - inference/shared/concepts/weight-memory/gpu-memory-planning
+      - inference/shared/concepts/weight-memory/weight-loading
+    - title: 权重驻留与卸载
+      cards:
+      - inference/shared/concepts/weight-memory/weight-residency-offload
+  inference/shared/guides:
+    title: 通用推理指南
+    entry_summary: 跨框架通用方法、工程接入与服务压测指南（含 SGLang/LMCache/MetaX 适配 companion）
+    intro: 本目录按任务入口汇总跨框架通用方法与工程接入指南（部分条目为 SGLang/vLLM/LMCache 等适配 companion）：先选优化循环、模型/格式与量化准备，再查精度验证与 Profiling 分析，最后进入自定义算子、测试、产物等工程契约以及服务压测运维；引用前核对适用边界与未决条件。
+    topics:
+    - title: 优化循环与证据方法
+      cards:
+      - inference/shared/guides/evidence-driven-optimization-loop
+    - title: 模型资产、格式与量化准备
+      cards:
+      - inference/shared/guides/model-download-tools-and-param-estimate
+      - inference/shared/guides/model-format-detect-and-prep
+      - inference/shared/guides/fp8-bf16-conversion-deepseek
+      - inference/shared/guides/llmc-lightcompress-w8a8-quantization
+      - inference/shared/guides/quantize-failure-triage
+    - title: 正确性验证与精度回归
+      cards:
+      - inference/shared/guides/accuracy-verification-ladder
+      - inference/shared/guides/msprobe-dump-compare-contract
+      - inference/shared/guides/precision-regression-msprobe-triage
+      - inference/shared/guides/onnx-output-compare-abi-contract
+      - inference/shared/guides/ais-bench-evaluate-profile
+    - title: 自定义算子、测试与产物契约
+      cards:
+      - inference/shared/guides/torch-custom-op-contract
+      - inference/shared/guides/sglang-test-execution-contracts
+      - inference/shared/guides/lmcache-metax-adaptation-and-build
+      - inference/shared/guides/wheel-artifact-provenance-checks
+    - title: Profiling 采集、Trace 分析与回归
+      cards:
+      - inference/shared/guides/torch-profiler-capture-vllm-sglang
+      - inference/shared/guides/vllm-profiling-and-shape-capture
+      - inference/shared/guides/torch-profiler-trace-analysis
+      - inference/shared/guides/torch-profiler-hotspot-pipeline-analysis
+      - inference/shared/guides/torch-profiler-op-csv-aggregation
+      - inference/shared/guides/vllm-op-profiling-csv
+      - inference/shared/guides/profiling-regression-diff-diagnosis
+    - title: 服务、压测与运维
+      cards:
+      - inference/shared/guides/serving-readiness-and-health
+      - inference/shared/guides/service-config-binding-and-launch-contract
+      - inference/shared/guides/serving-vram-tp-precheck
+      - inference/shared/guides/vllm-serve-params-planning
+      - inference/shared/guides/serving-lifecycle-and-teardown
+      - inference/shared/guides/serving-runtime-failure-triage
+      - inference/shared/guides/serving-benchmark-methodology
+      - inference/shared/guides/serving-benchmark-commands-and-params
+      - inference/shared/guides/benchmark-sweep-operations
+  inference/vllm:
+    title: vLLM 适配
+    entry_summary: 上游 vLLM 编译归属、参数覆盖（override）与 vLLM-MetaX MACA fork 插件、平台、补丁、GEMM、注意力/MoE 后端及 allocator 适配
+    intro: 本目录区分上游 vLLM 框架行为、参数覆盖/服务参数工作流与 vLLM-MetaX MACA fork 的插件、平台钩子、补丁、GEMM 写回、后端和 allocator 语义；引用前先看清卡片来源 pin 与平台 scope。
+    topics:
+    - title: 概念与指南
+      dirs:
+      - inference/vllm/concepts
+      - inference/vllm/guides
+  inference/vllm/guides:
+    title: vLLM 指南
+    entry_summary: 上游 vLLM torch.compile、参数覆盖速查、服务参数规划与 vLLM-MetaX 插件、平台、补丁、GEMM 写回、后端及 profiling 适配
+    intro: 本目录同时包含上游 vLLM 固定 checkout 的通用行为卡、参数覆盖/服务参数工作流规范与 vLLM-MetaX MACA fork 的适配卡；两者来源提交与平台 scope 不同，引用时请按卡片范围区分。
+    topics:
+    - title: 上游与通用编译归属
+      cards:
+      - inference/vllm/guides/torch-compile
+    - title: 参数覆盖速查
+      cards:
+      - inference/vllm/guides/model-support-and-overrides
+    - title: 服务参数规划（工作流规范）
+      cards:
+      - inference/vllm/guides/serve-params-proposal
+    - title: vLLM-MetaX GEMM profiling、写回与 W8A8 类链
+      cards:
+      - inference/vllm/guides/vllm-gemm-op-profiling-csv
+      - inference/vllm/guides/out-of-tree-gemm-plugin-writeback
+      - inference/vllm/guides/gemm-casegen-ut-contract
+      - inference/vllm/guides/vllm-metax-w8a8-linear-class-hierarchy
+    - title: vLLM-MetaX 插件、平台与补丁
+      dirs:
+      - inference/vllm/guides/plugin-registration
+      - inference/vllm/guides/platform-hooks
+      - inference/vllm/guides/patch-framework
+    - title: 自定义算子接入与源码构建
+      cards:
+      - inference/vllm/guides/custom-op-integration
+      - inference/vllm/guides/build-install
+    - title: vLLM-MetaX 注意力与 MoE 后端
+      dirs:
+      - inference/vllm/guides/attention-backend-selection
+      - inference/vllm/guides/int8-moe-backend
+      - inference/vllm/guides/w4a8-moe
+    - title: 融合算子与量化直连
+      cards:
+      - inference/vllm/guides/mcoplib-fused-op-dispatch
+    - title: Profiling 与 trace 三角分析
+      cards:
+      - inference/vllm/guides/cudagraph-profiling
+      - inference/vllm/guides/hotspot-triage-pipeline-analysis
+  inference/vllm/guides/attention-backend-selection:
+    title: vLLM-MetaX 注意力后端选择
+    entry_summary: 优先级列表、有效性校验、显式选择回退与历史 PR 备注
+    intro: 本主题以固定 2b99eff7 的公开主卡说明注意力后端优先级与选择逻辑；历史 PR 备注卡为补充材料，未对 2b99eff7 复核的内容只作历史线索。
+    topics:
+    - title: 固定快照实现与历史备注
+      cards:
+      - inference/vllm/guides/attention-backend-selection/backend-priority
+      - inference/vllm/guides/attention-backend-selection/vllm-metax-attention-pr-history
+  inference/vllm/concepts:
+    title: vLLM 概念
+    entry_summary: vLLM-MetaX 显存与睡眠模式 allocator 语义，以及 vLLM-MetaX 证据驱动的优化分流方法学
+    intro: 本目录记录 vLLM-MetaX MACA fork 的运行时与优化流程概念卡；涉及 allocator、sleep/wake 与优化流程结论时，以卡片内的来源与边界为准。
+    topics:
+    - title: 显存与睡眠模式
+      dirs:
+      - inference/vllm/concepts/sleep-mode-memory
+    - title: 优化循环与分流
+      cards:
+      - inference/vllm/concepts/optimization-loop-dispatch
+  inference/models:
+    title: 模型源码接口与优化历史
+    entry_summary: Qwen/GLM/Kimi/MiniMax/DeepSeek 等模型族的源码接口与适用条件、跨模型优化方向目录与上游 PR 优化历史
+    intro: 本目录按“固定版本源码接口”“优化方向与历史库概念”“模型族 PR 优化历史”组织：guides 绑定固定框架 pin 的源码接口、实现条件与适用边界，concepts 提供跨模型方向目录与历史库结构说明，optimizations 汇总 sglang/vllm/vllm_metax 的 PR 审计记录。历史 PR 卡只作优化方向线索，不等同于 MetaX 实测结论。
+    topics:
+    - title: 固定版本源码接口
+      dirs:
+      - inference/models/guides
+    - title: 优化方向与历史库概念
+      dirs:
+      - inference/models/concepts
+    - title: 模型族优化历史
+      dirs:
+      - inference/models/optimizations
+  inference/models/guides:
+    title: 模型源码与接口指南
+    entry_summary: Qwen3.5、GLM-5.3-Flash、Kimi-K3 在 vLLM-MetaX 与 SGLang 上的源码接口、实现条件与适用边界
+    intro: 每张指南绑定固定提交/发布线、源码接口与适用条件，不把单模型实现外推到其他型号或其他 SKU；引用前先核对版本、条件与证据边界。
+    topics:
+    - title: 固定版本源码接口
+      cards:
+      - inference/models/guides/qwen3-5-vllm-metax
+      - inference/models/guides/glm-5-3-flash-vllm-metax
+      - inference/models/guides/kimi-k3-vllm-metax-sglang
+  inference/models/concepts:
+    title: 模型优化概念
+    entry_summary: 模型 PR 优化历史知识库结构、跨模型性能方向目录与证据边界
+    intro: 本页汇总模型 PR 优化历史库的覆盖规模、文档卡片结构与启发式分类限制，以及跨模型性能 PR 方向目录；它只作方向先验，不是 recipe，也不含 MACA 实测。
+    topics:
+    - title: 历史库总览
+      cards:
+      - inference/models/concepts/model-pr-optimization-history
+    - title: 优化方向与编译融合
+      cards:
+      - inference/models/concepts/optimization-direction-catalog
+  inference/models/optimizations:
+    title: 模型族优化历史
+    entry_summary: DeepSeek、GLM、Qwen、Kimi、MiniMax/Step3.5 与多模态长尾模型的上游 PR 优化记录
+    intro: 本目录按模型族汇总 PR 审计记录；均为 doc 级历史线索，不含本地实测或支持承诺。
+    topics:
+    - title: 模型族历史
+      cards:
+      - inference/models/optimizations/deepseek-family-history
+      - inference/models/optimizations/glm-family-history
+      - inference/models/optimizations/qwen-family-history
+      - inference/models/optimizations/kimi-family-history
+      - inference/models/optimizations/minimax-step35-multimodal-history
+  kernel:
+    title: 内核开发
+    entry_summary: 沐曦内核开发的跨技术共享知识与 mcTlass 模板库接口/使用指南
+    intro: 内核领域分为跨技术共享的内核知识（算子、优化、排障、指南、样例、迁移）与 mcTlass 模板库接口/使用指南。
+    topics:
+    - title: 共享内核知识
+      dirs:
+      - kernel/shared
+    - title: mcTlass 模板库
+      dirs:
+      - kernel/mctlass
+  kernel/mctlass:
+    title: mcTlass 模板库
+    entry_summary: mcTlass / MCTlassEx 的接口、模板模型、使用指南与迁移参考入口
+    intro: mcTlass 是沐曦 C++ 模板算子库；本目录按接口参考与使用指南组织，与共享内核知识中的模板指南和迁移指南配合阅读。
+    topics:
+    - title: 接口参考
+      dirs:
+      - kernel/mctlass/apis
+    - title: 使用指南
+      dirs:
+      - kernel/mctlass/guides
+  kernel/mctlass/guides:
+    title: mcTlass 使用指南
+    entry_summary: 从接口选择、构建版本、静默空操作与精度检查，到 grouped GEMM 元数据、源仓可观测名称与 MMA 操作数顺序补充证据
+    intro: 本页按实际任务入口组织 mcTlass 短指南：先选对接口并核对 SDK 版本与特化，再从症状排查返回成功却输出没变，核对 grouped GEMM 元数据的生产与消费，并通过消费者/profiler 可观测名称与补充证据理解源仓中的 mcTlass 线索；细节以固定来源和 API 卡为准。
+    topics:
+    - title: 接口选择、正确性与 grouped 元数据
+      cards:
+      - kernel/mctlass/guides/interface-selection-build
+      - kernel/mctlass/guides/success-but-wrong-output
+      - kernel/mctlass/guides/grouped-metadata
+    - title: 源仓可观测名称与 MMA 操作数顺序证据
+      cards:
+      - kernel/mctlass/guides/mctlass-observable-names-in-consumers-and-profilers
+      - kernel/mctlass/guides/mctlass-mma-operand-order-source-evidence
+  kernel/mctlass/apis:
+    title: mcTlass API 参考
+    entry_summary: mcTlass 基础模板、GEMM 主循环、布局工具与 MCTlassEx 融合接口
+    intro: 本页按使用路径汇总 mcTlass 与 MCTlassEx 的接口契约：先看入门与目录，再看架构布局、GEMM 主循环、卷积归约和 MCTlassEx 融合算子。
+    topics:
+    - title: 入门、作者指南与内核目录
+      cards:
+      - kernel/mctlass/apis/mctlass-authoring-guide
+      - kernel/mctlass/apis/mctlass-gemm-kernel-catalog
+      - kernel/mctlass/apis/mctlass-example-dense-gemm
+    - title: 架构、布局与基础工具
+      cards:
+      - kernel/mctlass/apis/mctlass-arch-mma
+      - kernel/mctlass/apis/mctlass-cute-layer
+      - kernel/mctlass/apis/mctlass-layout
+      - kernel/mctlass/apis/mctlass-public-core
+      - kernel/mctlass/apis/mctlass-public-transform
+    - title: GEMM 设备层、主循环与 Epilogue
+      cards:
+      - kernel/mctlass/apis/mctlass-device-gemm
+      - kernel/mctlass/apis/mctlass-threadblock-mma
+      - kernel/mctlass/apis/mctlass-warp-mma
+      - kernel/mctlass/apis/mctlass-epilogue
+    - title: 卷积与归约
+      cards:
+      - kernel/mctlass/apis/mctlass-conv
+      - kernel/mctlass/apis/mctlass-reduction
+    - title: MCTlassEx 与融合算子接口
+      cards:
+      - kernel/mctlass/apis/contiguous-grouped-gemm
+      - kernel/mctlass/apis/mctlass-ex-fused-moe
+      - kernel/mctlass/apis/mctlass-ex-hc-prenorm-gemm
+      - kernel/mctlass/apis/mctlass-ex-linear-combination-scale
+      - kernel/mctlass/apis/mctlass-ex-masked-grouped-gemm
+      - kernel/mctlass/apis/mctlass-ex-scaled-gemm
+  kernel/shared:
+    title: 跨技术共享内核知识
+    entry_summary: 跨技术栈复用的内核编程指南、算子参考、优化方法、排障、迁移与样例
+    intro: 本目录收录不依赖单一技术实现的内核知识：按编程指南、算子参考、优化方法、排障手册、迁移互操作和可运行样例组织。
+    topics:
+    - title: 编程与工具指南
+      dirs:
+      - kernel/shared/guides
+    - title: 算子参考
+      dirs:
+      - kernel/shared/operators
+    - title: 优化方法
+      dirs:
+      - kernel/shared/optimizations
+    - title: 排障手册
+      dirs:
+      - kernel/shared/runbooks
+    - title: 迁移与互操作
+      dirs:
+      - kernel/shared/interoperability
+    - title: 可运行样例与模板
+      dirs:
+      - kernel/shared/examples
+  kernel/shared/examples:
+    title: 算子样例与模板
+    entry_summary: 算子原型选型，以及注意力、MoE、GEMM 与逐元素算子模板
+    intro: 本页按原型总览与模板类别组织可运行样例和起点模板。
+    topics:
+    - title: 算子原型总览
+      cards:
+      - kernel/shared/examples/kernel-archetypes
+    - title: 注意力与 MoE 模板
+      cards:
+      - kernel/shared/examples/operator-template-mcflashinfer-batch-decode
+      - kernel/shared/examples/operator-template-mcoplib-moe-gate
+    - title: GEMM 与逐元素模板
+      cards:
+      - kernel/shared/examples/operator-template-mctlass-dense-gemm
+      - kernel/shared/examples/operator-template-standalone-bf16-training
+      - kernel/shared/examples/operator-template-standalone-row-ops
+      - kernel/shared/examples/operator-template-maca-builtin-bf16-gemm
+  kernel/shared/guides:
+    title: 编程与工具指南
+    entry_summary: mxcc 编译器、MACA C++ 与 builtin、环境/版本证据、独立单测与验收方法、mcTlass、mcTriton、TileLang、Profiler 原生工具与 trace-report 采集配置、C500 瓶颈诊断与报告解读、微基准指南
+    intro: 本页覆盖沐曦内核编程的工具链、语言特性、环境与版本证据、单测/验收方法学、各技术路线入门、Profiler 原生工具与 trace-report 采集配置、C500 六维度/诊断 playbook 与报告动作、微基准方法与性能剖析证据契约；先定位编译工具与语言/内建参考，再按测试方法、模板库/DSL 或剖析问题深入。
+    topics:
+    - title: 编译工具、构建环境与版本证据
+      cards:
+      - kernel/shared/guides/mxcc
+      - kernel/shared/guides/mxcc-cli-options-and-device-link
+      - kernel/shared/guides/cuda-cpp-maca
+      - kernel/shared/guides/maca-environment-and-build-vars
+      - kernel/shared/guides/maca-version-evidence-and-alignment
+    - title: 语言特性与 MACA 内建
+      cards:
+      - kernel/shared/guides/mxmaca-cpp-programming-guide
+      - kernel/shared/guides/maca-builtins
+    - title: 入门、独立单测与仿真
+      cards:
+      - kernel/shared/guides/maca-environment-and-first-kernel
+      - kernel/shared/guides/maca-standalone-ut-harness
+      - kernel/shared/guides/mcsim-simulator
+    - title: 精度、测试、验收与失败分类
+      cards:
+      - kernel/shared/guides/precision-guard
+      - kernel/shared/guides/kernel-test-tolerance-and-data-domain
+      - kernel/shared/guides/kernel-iteration-acceptance-gates
+      - kernel/shared/guides/kernel-optimization-failure-taxonomy
+      - kernel/shared/guides/operator-family-test-optimization-checklists
+      - kernel/shared/guides/host-side-operator-checklist
+    - title: 模板库与 DSL 路线
+      cards:
+      - kernel/shared/guides/mctlass
+      - kernel/shared/guides/mctriton
+      - kernel/shared/guides/tilelang-maca
+    - title: GEMM 单测契约与优化闭环
+      cards:
+      - kernel/shared/guides/gemm-kernel-harness-contract
+      - kernel/shared/guides/vllm-gemm-optimization-loop
+    - title: 算子优化模式、反例与家族速查
+      cards:
+      - kernel/shared/guides/maca-divmodfast-and-reciprocal-pitfalls
+      - kernel/shared/guides/maca-peak-formula-and-roofline-notes
+      - kernel/shared/guides/maca-wave-reduce-and-32lane-counterexamples
+      - kernel/shared/guides/ppl-torch-operator-kernel-inventory
+      - kernel/shared/guides/torch-adapted-kernel-families
+      - kernel/shared/guides/pytorch-aten-kernel-patterns
+    - title: 性能剖析、阶段计时与报告解读
+      cards:
+      - kernel/shared/guides/profiling-toolchain
+      - kernel/shared/guides/stage-timing-analysis
+      - kernel/shared/guides/roofline-and-metric-interpretation
+      - kernel/shared/guides/profiling-report-evidence-contract
+    - title: Profiler 原生工具与 trace-report 采集配置
+      cards:
+      - kernel/shared/guides/profiling-native-tools
+      - kernel/shared/guides/trace-report-collect-run-config
+      - kernel/shared/guides/trace-report-collect-stages-and-autoselect
+    - title: CycleTrace 有效性、source-latency 与 pydpg 入口
+      cards:
+      - kernel/shared/guides/trace-report-cycletrace-validity-kernel-filter
+      - kernel/shared/guides/trace-report-source-latency-pydpg-entry
+    - title: C500 六维度与诊断 playbook
+      cards:
+      - kernel/shared/guides/c500-profiling-six-dimensions
+      - kernel/shared/guides/c500-profiling-playbook-ah
+    - title: trace-report 报告动作、overlay 与 usecase 归属
+      cards:
+      - kernel/shared/guides/trace-report-tensor-gate-and-next-edit
+      - kernel/shared/guides/profiling-source-line-overlay
+      - kernel/shared/guides/trace-report-usecase-decision-routing
+    - title: 微基准方法学与 C500 测试套件
+      cards:
+      - kernel/shared/guides/gpu-microbenchmark-methodology
+      - kernel/shared/guides/c500-microbenchmark-suite
+    - title: 容器与运行时环境
+      cards:
+      - kernel/shared/guides/maca-container-device-injection
+  kernel/shared/interoperability:
+    title: 迁移与互操作
+    entry_summary: CUDA/TileLang 到 MACA、CUTLASS 到 mcTlass 以及 C500 到 C550 迁移
+    intro: 本页按源技术或硬件代际组织迁移指南与验证要点。
+    topics:
+    - title: CUDA 与 TileLang 迁移到 MACA
+      cards:
+      - kernel/shared/interoperability/cuda-to-maca
+      - kernel/shared/interoperability/tilelang-cuda-to-maca
+    - title: CUTLASS 迁移与硬件代际升级
+      cards:
+      - kernel/shared/interoperability/cutlass-to-mctlass
+      - kernel/shared/interoperability/c500-to-c550
+  kernel/shared/operators:
+    title: 算子参考
+    entry_summary: GEMM、注意力、KV Cache、MoE、归一化、量化、采样与布局类算子契约
+    intro: 本页按算子族汇总 MACA 上的算子契约、实现变体与证据边界；查找具体算子时按主题进入。
+    topics:
+    - title: 矩阵乘、MoE 与 mcTlass 集成
+      cards:
+      - kernel/shared/operators/dense-gemm
+      - kernel/shared/operators/grouped-gemm
+      - kernel/shared/operators/moe
+      - kernel/shared/operators/mctlass-integration
+    - title: 注意力与 KV Cache
+      cards:
+      - kernel/shared/operators/flash-attention
+      - kernel/shared/operators/flashmla
+      - kernel/shared/operators/paged-attention
+      - kernel/shared/operators/linear-attention
+      - kernel/shared/operators/kv-cache
+    - title: 归一化、激活与位置编码
+      cards:
+      - kernel/shared/operators/activation
+      - kernel/shared/operators/elementwise
+      - kernel/shared/operators/layernorm
+      - kernel/shared/operators/rmsnorm
+      - kernel/shared/operators/rope
+    - title: 量化、采样与归约扫描
+      cards:
+      - kernel/shared/operators/quantization
+      - kernel/shared/operators/sampling
+      - kernel/shared/operators/reduction-scan
+    - title: 数据重排、收集与卷积小算子
+      cards:
+      - kernel/shared/operators/gather-scatter
+      - kernel/shared/operators/transpose
+      - kernel/shared/operators/stencil-conv
+  kernel/shared/optimizations:
+    title: 优化方法
+    entry_summary: 决策模型、GEMM shape 特征、流水线、共享内存与占用率、访存向量化、融合、调度负载均衡、归约与坐标解码/行归一化模式
+    intro: 本页把优化意图映射到方法主题：可先看总览、决策模型与 GEMM shape 特征，再按瓶颈进入流水线、存储层次、访存、融合、调度、归约或坐标解码、数据搬运与行归一化/Softmax 模式。
+    topics:
+    - title: 总览、决策模型、分块与 GEMM shape 特征
+      cards:
+      - kernel/shared/optimizations/mctlass-optimization-map
+      - kernel/shared/optimizations/dispatch-cost-model
+      - kernel/shared/optimizations/wave-filling-tiles
+      - kernel/shared/optimizations/maca-gemm-shape-patterns
+    - title: 异步拷贝、多缓冲与流水线调度
+      cards:
+      - kernel/shared/optimizations/async-copy-maca
+      - kernel/shared/optimizations/maca-async-copy-predicator-and-template-stubs
+      - kernel/shared/optimizations/double-buffering
+      - kernel/shared/optimizations/software-pipeline
+      - kernel/shared/optimizations/ping-pong-scheduling
+    - title: 共享内存、Swizzle、寄存器与占用率
+      cards:
+      - kernel/shared/optimizations/shared-memory-tiling
+      - kernel/shared/optimizations/swizzling
+      - kernel/shared/optimizations/register-budgeting
+      - kernel/shared/optimizations/occupancy-tuning
+    - title: 向量化访存、线程粗化与边界对齐
+      cards:
+      - kernel/shared/optimizations/vectorized-loads
+      - kernel/shared/optimizations/thread-coarsening
+      - kernel/shared/optimizations/ppl-thread-coarsening-patterns
+      - kernel/shared/optimizations/topk-aligned-vectorization
+      - kernel/shared/optimizations/stride-and-empty-state-contract
+    - title: 融合与细粒度量化
+      cards:
+      - kernel/shared/optimizations/kernel-fusion
+      - kernel/shared/optimizations/elementwise-fusion
+      - kernel/shared/optimizations/epilogue-fusion
+      - kernel/shared/optimizations/fine-grained-quantization
+      - kernel/shared/optimizations/ppl-int8-packed-elementwise-patterns
+    - title: 持久化调度、负载均衡、Split-K 与尾波
+      cards:
+      - kernel/shared/optimizations/persistent-kernels
+      - kernel/shared/optimizations/grouped-gemm-persistent
+      - kernel/shared/optimizations/load-balancing
+      - kernel/shared/optimizations/tail-effect
+      - kernel/shared/optimizations/split-k
+    - title: 归约、MoE 对齐与几何一致性
+      cards:
+      - kernel/shared/optimizations/wave-reduction
+      - kernel/shared/optimizations/moe-align-barrier-sentinel
+      - kernel/shared/optimizations/host-device-geometry-parity
+    - title: 坐标解码、数据搬运与行归一化/Softmax 模式
+      cards:
+      - kernel/shared/optimizations/divmodfast
+      - kernel/shared/optimizations/branchless-stencil-loads
+      - kernel/shared/optimizations/data-movement-operator-patterns
+      - kernel/shared/optimizations/vpt-row-norm-softmax-dispatch
+      - kernel/shared/optimizations/row-wise-norm-softmax-specialization
+  kernel/shared/runbooks:
+    title: 排障手册
+    entry_summary: 按启动门控、正确性与性能症状归类的 MACA 内核排障入口，含 hang/运行日志诊断、profiling 瓶颈分诊、trace-report 错误码族与常见问题、GEMM shape/trace 门
+    intro: 排障页以症状为入口：先定位构建/启动/静默错误，再按计算、访存、流水线、资源压力或调度尾波排查；剖析相关入口覆盖 hang/运行日志诊断、profiling 瓶颈分诊、trace-report 错误码排错（配置/SSH/目标环境、采集链路、阶段码与报告质量门、常见问题）与 GEMM shape/trace 门。
+    topics:
+    - title: 构建、版本、门控与无启动
+      cards:
+      - kernel/shared/runbooks/arch-gated-kernel
+      - kernel/shared/runbooks/build-reproducibility
+      - kernel/shared/runbooks/op-schema-drift
+      - kernel/shared/runbooks/silent-no-launch
+    - title: 布局、缓存与边界类正确性问题
+      cards:
+      - kernel/shared/runbooks/cache-layout-mismatch
+      - kernel/shared/runbooks/strided-layout-misread
+      - kernel/shared/runbooks/int-overflow
+      - kernel/shared/runbooks/vector-access-boundary-fault
+      - kernel/shared/runbooks/split-k-accumulation-drift
+    - title: 静默错误、MoE 路由与 wave 语义
+      cards:
+      - kernel/shared/runbooks/silent-wrong-answer
+      - kernel/shared/runbooks/attention-merge-empty-state
+      - kernel/shared/runbooks/moe-routing-corruption
+      - kernel/shared/runbooks/warp-lane-assumption
+      - kernel/shared/runbooks/wave64-partial-mask
+    - title: 计算、访存与启动瓶颈
+      cards:
+      - kernel/shared/runbooks/compute-bound
+      - kernel/shared/runbooks/memory-bound
+      - kernel/shared/runbooks/launch-bound
+      - kernel/shared/runbooks/low-occupancy
+    - title: 流水线、归约与资源压力
+      cards:
+      - kernel/shared/runbooks/atomic-contention
+      - kernel/shared/runbooks/pipeline-stalls
+      - kernel/shared/runbooks/reduction-bottleneck
+      - kernel/shared/runbooks/register-pressure
+      - kernel/shared/runbooks/shared-memory-pressure
+    - title: MoE 负载与尾波调度
+      cards:
+      - kernel/shared/runbooks/moe-expert-imbalance
+      - kernel/shared/runbooks/wave-tail
+    - title: 性能剖析、hang 与 trace-report 排障
+      cards:
+      - kernel/shared/runbooks/hang-and-runtime-log-diagnosis
+      - kernel/shared/runbooks/profiling-bottleneck-triage
+      - kernel/shared/runbooks/trace-report-troubleshooting
+      - kernel/shared/runbooks/profiler-gemm-shape-and-trace-gates
+    - title: trace-report 配置、采集与阶段/报告错误码
+      cards:
+      - kernel/shared/runbooks/trace-report-config-ssh-target-errors
+      - kernel/shared/runbooks/trace-report-collect-kernel-errors
+      - kernel/shared/runbooks/trace-report-workflow-report-errors
+    - title: trace-report 常见问题与参数/指标口径
+      cards:
+      - kernel/shared/runbooks/trace-report-common-issues
+  metax:
+    title: 沐曦平台
+    entry_summary: 沐曦硬件架构、执行模型、MACA 软件栈概念、工具指南与实机观测
+    intro: 本领域汇总沐曦硬件档案、MACA 执行与存储模型，以及 MACA 软件栈概念和实机观测入口。
+    topics:
+    - title: 硬件与执行模型
+      dirs:
+      - metax/hardware
+    - title: MACA 软件栈与实机观测
+      dirs:
+      - metax/maca
+  metax/hardware:
+    title: 硬件架构
+    entry_summary: 硬件代际与型号查找、MACA 共架构执行模型、矩阵/dtype、存储层次、GEMM 硬件预算、约束/验收口径、工具链与编译目标
+    intro: 硬件目录按芯片档案与型号查找、执行/存储/矩阵模型、约束速查与验收冲突、GEMM 硬件预算、互联/安装/宿主机环境、mx-* 工具以及编译目标组织指南。
+    topics:
+    - title: 硬件指南
+      dirs:
+      - metax/hardware/guides
+  metax/hardware/guides:
+    title: 硬件与执行模型指南
+    entry_summary: C500/C550 档案与共架构、型号查找、C600-U 软件证据、矩阵/dtype、存储层次、GEMM 硬件预算、约束/冲突/验收口径、互联/安装/功耗与 mx-* 工具
+    intro: 本页先区分芯片代际与型号/target，再沿共用执行模型、存储层次、矩阵/dtype 理解硬件，随后查看 GEMM 硬件预算算例、约束速查、验收门限与冲突登记，再进入多卡互联、安装布局、宿主机性能与 mx-* 工具，最后定位编译器目标与 C600-U 软件边界。
+    topics:
+    - title: 芯片档案与型号查找
+      cards:
+      - metax/hardware/guides/c500
+      - metax/hardware/guides/c550
+      - metax/hardware/guides/metax-hardware-model-lookup
+    - title: 总览、约束速查与 SKU/target 差异
+      cards:
+      - metax/hardware/guides/metax-hardware-overview-and-support-matrix
+      - metax/hardware/guides/c500-constraints-cheatsheet
+      - metax/hardware/guides/metax-sku-target-and-threshold-differences
+    - title: 执行模型、向量单元、存储层次与矩阵计算
+      cards:
+      - metax/hardware/guides/maca-execution-model
+      - metax/hardware/guides/c500-vector-unit
+      - metax/hardware/guides/memory-hierarchy
+      - metax/hardware/guides/matrix-compute
+    - title: GEMM 硬件预算与 mcTlass 桥接
+      cards:
+      - metax/hardware/guides/c500-gemm-hardware-envelope
+    - title: 验收门限、观测方法论与冲突登记
+      cards:
+      - metax/hardware/guides/metax-hardware-acceptance-thresholds
+      - metax/hardware/guides/c500-measured-observations-and-methodology
+      - metax/hardware/guides/hardware-conflict-register-and-verification-plan
+    - title: 编译目标与 C600-U 软件证据
+      cards:
+      - metax/hardware/guides/compiler-targets
+      - metax/hardware/guides/c600u-software-evidence
+    - title: 多卡互联、网络与 RDMA 检查
+      cards:
+      - metax/hardware/guides/interconnect-p2p-mccl
+      - metax/hardware/guides/network-rdma-observation-checks
+    - title: 安装布局、宿主机性能与功耗包络
+      cards:
+      - metax/hardware/guides/maca-sdk-driver-install-layout
+      - metax/hardware/guides/server-perf-env-and-power-envelope
+    - title: mx-* 工具、验收与可观测性
+      cards:
+      - metax/hardware/guides/mx-smi-command-reference
+      - metax/hardware/guides/mxvs-acceptance-test-suite
+      - metax/hardware/guides/mx-diagease-command-reference
+      - metax/hardware/guides/mx-report-command-reference
+      - metax/hardware/guides/mx-exporter-metrics
+  metax/maca:
+    title: MACA 软件栈
+    entry_summary: MACA 软件栈中的术语与已退役概念、K8s/量化/ONNX/服务/Profiler 指南与 C500 实机观测
+    intro: 本目录汇总 MACA 软件栈的术语与已退役概念，K8s GPU Operator、量化/ONNX 工具链、服务就绪与 trace-report 指南，以及绑定固定设备、版本与输入范围的实机观测指南。
+    topics:
+    - title: 实机观测指南
+      dirs:
+      - metax/maca/guides
+    - title: 概念目录
+      dirs:
+      - metax/maca/concepts
+  metax/maca/guides:
+    title: MACA 指南
+    entry_summary: C500 实机观测入口，以及 MACA 服务就绪、量化/ONNX、K8s GPU Operator、Profiler 指标模型/字段映射/Roofline/Bound 阈值与 trace-report 指南
+    intro: 本页汇总 C500 实机观测记录与 MACA 侧服务、量化/ONNX、K8s、Profiler 指标模型/字段映射/Roofline 派生/Bound 阈值与 trace-report 覆盖度/归因指南；实机观测卡绑定固定设备、二进制/版本、命令与输入范围，引用前请核对适用边界与版本门限。
+    topics:
+    - title: 服务就绪与健康
+      cards:
+      - metax/maca/guides/maca-serving-readiness-and-health
+    - title: 量化与 ONNX 工具链
+      cards:
+      - metax/maca/guides/maca-quantize-container-run
+      - metax/maca/guides/maca-onnx-converter-quantizer-precision
+      - metax/maca/guides/maca-onnxruntime-provider-contract
+    - title: K8s GPU Operator 与调度
+      cards:
+      - metax/maca/guides/metax-k8s-gpu-device-modes-and-sgpu
+      - metax/maca/guides/metax-k8s-driver-and-maca-lifecycle
+      - metax/maca/guides/metax-k8s-topology-and-gpu-scheduler
+    - title: C500 Profiler、trace 类别与 trace-report
+      cards:
+      - metax/maca/guides/c500-profiler-metrics
+      - metax/maca/guides/maca-torch-profiler-category-patterns
+      - metax/maca/guides/cycle-trace-pydpg-bulk
+      - metax/maca/guides/trace-report-kernel-filter-and-usecase-split
+      - metax/maca/guides/trace-report-source-latency-attribution
+    - title: C500 指标模型与字段映射
+      cards:
+      - metax/maca/guides/c500-cycletrace-metric-model
+      - metax/maca/guides/c500-mctracer-fields-and-occupancy
+      - metax/maca/guides/c500-mcprofiler-field-map
+    - title: C500 Roofline 派生与 Bound/Diagnose 阈值
+      cards:
+      - metax/maca/guides/c500-roofline-peaks-and-placement
+      - metax/maca/guides/c500-bound-thresholds-and-diagnose
+    - title: trace-report 指标覆盖度与 source-latency actionability
+      cards:
+      - metax/maca/guides/trace-report-metric-coverage-and-source-latency
+    - title: 实机观测
+      dirs:
+      - metax/maca/guides/observations
+  metax/maca/guides/observations:
+    title: 实机观测
+    entry_summary: C500 设备属性、mcoplib 算子、SGLang 采样核与 mcTlass dense GEMM 的实机观测卡
+    intro: 本页按实测主题汇总 C500 实机观测卡；每张卡只覆盖其记录的二进制哈希、SDK/框架版本、命令与输入，不把单次观测外推到其他环境。
+    topics:
+    - title: 设备属性与 mcTlass dense GEMM
+      cards:
+      - metax/maca/guides/observations/c500-mctlass-dense-gemm-20261221
+    - title: mcoplib 算子与 SGLang 采样
+      cards:
+      - metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16
+      - metax/maca/guides/observations/c500-mcoplib-rope-bf16
+      - metax/maca/guides/observations/c500-sglang-sampling-params-op
+  metax/maca/concepts:
+    title: MACA 软件栈概念
+    entry_summary: MACA 术语表以及已退役的 C550 FP4/FP8 与高并发假设概念（仅保留历史导航）
+    intro: 本页收录 MACA 术语表与已退役概念卡；退役条目仅保留历史导航，不作为推荐入口。
+    topics:
+    - title: 术语表
+      cards:
+      - metax/maca/concepts/maca-glossary
+    - title: 硬件能力与性能问题
+      cards:
+      - metax/maca/concepts/hyp-c550-fp4
+      - metax/maca/concepts/hyp-c550-perf
+  runtime:
+    title: MACA 运行时
+    entry_summary: MACA Runtime API 的调用顺序、精确符号参考、流/事件/启动语义与 C500 最小 smoke
+    intro: 本目录收录 MACA Runtime API（mc_runtime.h / mcr 头文件）的入口指南、设备/内存/流/事件/启动/回调 API 卡与可复查 smoke；每个签名绑定 3.10.1.11 安装头文件行段与哈希，实机结果只覆盖记录的 C500 环境。
+    topics:
+    - title: MACA Runtime 参考
+      dirs:
+      - runtime/maca
+  runtime/maca:
+    title: MACA Runtime
+    entry_summary: 设备查询、内存、流/事件、内核启动、流回调与端到端 smoke
+    intro: 本页按任务入口组织 MACA Runtime：先读调用顺序总览，再查具体 API 的签名、参数方向、返回与失败条件；与 CUDA 的符号对应见迁移互操作中的 cuda-to-maca。
+    topics:
+    - title: 入门指南
+      dirs:
+      - runtime/maca/guides
+    - title: API 参考
+      dirs:
+      - runtime/maca/apis
+    - title: 可运行样例
+      dirs:
+      - runtime/maca/examples
+  runtime/maca/guides:
+    title: Runtime 指南
+    entry_summary: 从设备查询到内存、流/事件、启动与错误检查的调用顺序与边界
+    intro: 本页提供 Runtime 调用顺序总览与跨卡阅读路径；API 细节、返回码与反例以对应 API 卡和固定来源为准。
+    topics:
+    - title: 调用顺序与边界
+      cards:
+      - runtime/maca/guides/runtime-api-overview
+  runtime/maca/apis:
+    title: Runtime API 参考
+    entry_summary: 设备管理、内存管理、Stream、Event、内核启动与流回调 API 契约
+    intro: 本页按任务汇总 MACA Runtime API：每张卡给出头文件签名与行段、参数方向、返回码、最小用法、实机观测边界与失败/反例。
+    topics:
+    - title: 设备与内存
+      cards:
+      - runtime/maca/apis/device-management
+      - runtime/maca/apis/memory-management
+    - title: 流、事件与依赖
+      cards:
+      - runtime/maca/apis/stream
+      - runtime/maca/apis/event
+    - title: 内核启动与回调
+      cards:
+      - runtime/maca/apis/launch
+      - runtime/maca/apis/stream-callback
+  runtime/maca/examples:
+    title: Runtime 样例
+    entry_summary: C500 上可复查的设备查询、拷贝、流事件依赖、启动与回调 smoke
+    intro: 本页收录最小可复查的 Runtime 样例与脱敏输出；每个样例绑定源码哈希、编译命令、环境版本与未覆盖范围。
+    topics:
+    - title: 端到端 smoke
+      cards:
+      - runtime/maca/examples/device-stream-copy-event-smoke

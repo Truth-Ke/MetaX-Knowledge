@@ -1,0 +1,14 @@
+checks:
+  - schema
+  - path
+  - registry
+  - reference
+  - evidence
+  - tags
+  - local_only
+  - stable
+  - verified
+  - lifecycle
+  - navigation
+  - links
+error_shape: [code, path, field, message, hint]

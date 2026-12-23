@@ -1,0 +1,12 @@
+routes:
+  - {domain: common, technology: gpu, profiles: [concepts]}
+  - {domain: kernel, technology: shared, profiles: [operators, guides, concepts, runbooks, optimizations, examples, interoperability]}
+  - {domain: kernel, technology: mctlass, profiles: [apis, guides, examples]}
+  - {domain: kernel, technology: mctriton, profiles: [apis, guides]}
+  - {domain: inference, technology: shared, profiles: [concepts, guides]}
+  - {domain: inference, technology: sglang, profiles: [capabilities, recipes, guides, concepts, runbooks, debugging]}
+  - {domain: inference, technology: vllm, profiles: [guides, concepts]}
+  - {domain: inference, technology: models, profiles: [optimizations, concepts, guides]}
+  - {domain: metax, technology: maca, profiles: [concepts, guides, interoperability]}
+  - {domain: metax, technology: hardware, profiles: [guides]}
+  - {domain: runtime, technology: maca, profiles: [apis, guides, examples]}

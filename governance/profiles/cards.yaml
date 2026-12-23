@@ -1,0 +1,13 @@
+profiles:
+  concepts: {okf_type: Concept, required: []}
+  apis: {okf_type: API, required: []}
+  examples: {okf_type: Example, required: []}
+  guides: {okf_type: Guide, required: []}
+  debugging: {okf_type: Guide, required: []}
+  operators: {okf_type: Operator, required: [contracts, variants]}
+  optimizations: {okf_type: Optimization, required: []}
+  runbooks: {okf_type: Runbook, required: [symptoms, steps, exit_criteria, rollback]}
+  interoperability: {okf_type: Interoperability, required: [source_technology, target_technology]}
+  glossaries: {okf_type: Glossary, required: []}
+  capabilities: {okf_type: Capability, required: [support_status, public_api, constraints]}
+  recipes: {okf_type: Recipe, required: [support_status, constraints]}

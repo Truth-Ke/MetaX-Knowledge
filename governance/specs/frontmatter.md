@@ -1,0 +1,16 @@
+# Frontmatter 与证据契约
+
+- 每张非 index 卡包含：type、title、description、tags、status、sources、created_at、updated_at、claims；Profile 附加字段由 `profiles/cards.yaml` 约束。
+- `status` 仅 `draft | stable | deprecated`，直接决定默认查询可见性与 `workflow_stage`（与 `status` 一致，无独立 `review` 状态）；新卡与 ingest 只写 `draft`，stable 由维护者在 PR 复核后修改 `status`。`verified` 是可选真实复核记录，与 `status` 分离，不能替代维护者 PR 复核，也不是 stable 的必填字段。支持状态写在 `support_status`，与发布状态和信任独立。
+- 日期统一加引号（YYYY-MM-DD）；YAML 加载拒绝重复键、未加引号的时间戳和未知字段。
+- `tags`：新 stable 卡必须使用 `governance/registries/tags.yaml` 的受控标签，并至少包含一个 `task.*` 与一个 `topic.*`（含 `task.validation`、`topic.precision`，卡片实现按注册表适配，不新增临时标签）；旧 draft 迁移卡保留历史标签，不强制回填。
+- `sources[]` 必填 `key`、`resource`；可选 `role` 为 `primary | reference | supporting | example | constraint | implementation | evidence | header`，默认语义按 `reference` 参考来源理解，显式声明优先。卡内 key 唯一。
+- 来源目标：远程 URL 必须指向已登记的 `snapshot` 或 `observation`，URL 中的 40 位 SHA 必须与 snapshot revision 一致；本地材料使用仓内安全相对路径（如 `sources/evidence/...`、`evidence/...` 或 `sources/observations/...`），可直接作为 `sources` 条目或 observation 的 `original_material.resource`，路径不得绝对、越界或含符号链接。本地材料文件必须存在；claim 通过 `evidence` key 引用它。
+- `claims[]` 必填 `id`、`kind`、`section`、`scope`、`evidence`。`section` 必须是正文标题锚点；`evidence` 只能引用本卡 sources key。`scope.platforms` 必须显式给出 `unknown`、`any` 或已登记平台集合；分支断言必须写明 `cr1` 或 `v0522`，禁止用 `any` 代替。文档、代码与通用概念不要求硬件观测；只有实验性结论（`support_status: experimental` 或 `kind: experiment`）在 stable 时必须匹配完整观测。
+- `claims[].operator_usages` 可选显式结构化使用关系（如 `operator: grouped-gemm`, `relation: calls`），继承该 claim 的 `scope`/`evidence`；仅表示调用/使用，不定义也不替代 `contracts`/`variants`。`search --operator` 不带 `--contract` 时可返回 `match_level: operator_usage`（`operator_usage_only: true`，`matched_contracts`/`variant_ids` 为空）；不得从正文/note 自由文本推断，带 `--contract` 或 `--strict` 时 usage 命中不得绕过合同/严格过滤。
+- draft 可以有缺口并列出 `gaps`；stable 必须有非空一手证据且 `gaps` 为空，不能只有 `kind: migration` 的迁移摘要 claim。`verified` 可选，如存在为 `{by, at}`，只记录真实复核人或过程与时间（格式有效），stable 可省略，不得伪造 `human:*` 或补造记录；不要求匹配历史审核事件。旧卡保留的真实 `verified` 可继续保留，但不作为 stable 必填条件。
+- 生命周期：Draft（默认）→ PR 复核（维护者复核来源、scope、证据与门禁，PR 历史承载复核记录）→ Stable（维护者在 PR 中改 `status` 并合并）→ Deprecated（写清理由，可选 `replaced_by`）；逐卡 `submit`/`approve` 事件与 digest 门禁已退役，历史 `logs/reviews/` 事件只读、不参与加载。stable 修订在 PR 中展示差异并重新复核。
+- `local_only` 标记来源许可/访问元数据受限或未知，不是正确性/发布状态的替代：真实本地技术复核对结论、scope、证据与反例负责。`local_only` stable 必须同样满足全部 stable 资格与维护者 PR 复核，且非 migration claim 必须有一手/非迁移证据（旧 wiki 迁移 snapshot 不能充当技术证据）；保留 `local_only` 与来源 registry 的许可/访问元数据。历史假设等 `local_only` 内容可退役并说明理由，保留 `gaps` 与许可元数据。未复核 draft 或缺少证据仍不能 stable。例外：仅作旧 Wiki 迁移 provenance、`role: reference` 且 key 未被任何 claim `evidence` 引用的 URL 元数据，不因许可未知单独触发 `local_only` 要求；一旦 claim evidence 使用该来源、引用实际受限 observation 或显式设置 `local_only: true`，仍保留该标记。
+- 实验性 stable：`support_status: experimental` 或实验 claim 必须引用匹配当前 claim scope 的完整观测（`verification_status` 为 `verified`/`complete` 且 `gaps` 为空），且 `original_material.sha256` 与本地材料实际哈希或固定 snapshot 文件 sha256 一致。
+- 适用范围一致的普通 Concept/Guide：作者可只填基本字段、明确 scope、来源与正文；兼容工具可据此生成最小 claims 草稿供作者核对。多个来源时由作者选择支持该断言的证据，不能自动全选。缺 scope 保持 `unknown`，不得默认 `any`，读路径不凭空生成证据或扩大覆盖。多版本、硬件观测、API 差异与算子契约保留显式 claims/scope/contracts/variants；正文写结论和边界，声明只做定位、范围和证据映射，不抄整节；通用框架行为与 MetaX 特化按证据划分，不按库名判断。固定提交、路径、行段与原始观测保留，外部源码与可再生成物留在 `artifacts/`，不得按零引用自动删除快照或观测。
+- lint 错误统一输出 code/path/field/message/hint，并按路径与字段排序；离线 lint 不把 YAML 自证的身份当成受信审批，也不扫描历史审核事件。

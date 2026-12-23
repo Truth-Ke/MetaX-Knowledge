@@ -1,0 +1,35 @@
+# 受控标签词表：标签只用于新 stable 卡（及需要受控标签的检索/文档规范），
+# 旧 draft 迁移卡保留历史标签，不强制回填。
+# dimension 由前缀决定；后续与并行卡片对齐时只扩展本文件，不在 lint 中复制清单。
+tags:
+  task.design: {dimension: task, description: 设计语义、结构、算法或数据流}
+  task.implementation: {dimension: task, description: 编写或集成实现}
+  task.debugging: {dimension: task, description: 定位构建、运行时、精度或性能问题}
+  task.optimization: {dimension: task, description: 优化时延、吞吐、显存或资源使用}
+  task.testing: {dimension: task, description: 设计测试、断言与回归}
+  task.validation: {dimension: task, description: 验证结论、证据或发布条件}
+  task.migration: {dimension: task, description: 跨版本、平台或技术迁移}
+  task.lookup: {dimension: task, description: 查询术语、接口或规范事实}
+  task.integration: {dimension: task, description: 集成组件、框架或工具链}
+
+  topic.architecture: {dimension: topic, description: 平台、执行引擎或软件栈架构}
+  topic.attention: {dimension: topic, description: Attention 结构、算子路径与缓存语义}
+  topic.compilation: {dimension: topic, description: 编译、构建、图捕获与接口签名}
+  topic.data_movement: {dimension: topic, description: 存储层级间的数据搬运与布局变换}
+  topic.memory: {dimension: topic, description: 存储层级、容量、生命周期与显存}
+  topic.precision: {dimension: topic, description: 数值精度、量化与误差}
+  topic.terminology: {dimension: topic, description: 受控术语与定义}
+  topic.model_architecture: {dimension: topic, description: 模型、网络模块与端到端结构}
+  topic.kv_cache: {dimension: topic, description: KV Cache 布局、管理与复用}
+  topic.parallelism: {dimension: topic, description: 推理或训练的并行与切分策略}
+  topic.graph_execution: {dimension: topic, description: 图捕获、编译、缓存与执行}
+  topic.speculative_decoding: {dimension: topic, description: 投机解码、草稿模型与接受策略}
+  topic.model_serving: {dimension: topic, description: 在线服务、调度、部署与请求处理}
+  topic.quantization: {dimension: topic, description: 量化方案、精度与兼容性}
+  topic.operators: {dimension: topic, description: 算子语义、契约与实现变体}
+  topic.hardware: {dimension: topic, description: 硬件特性、平台限制与差异}
+  topic.runtime: {dimension: topic, description: 运行时、环境变量与配置}
+  topic.debugging: {dimension: topic, description: 排障信号、根因与验证步骤}
+  topic.performance: {dimension: topic, description: 性能分析、基准与优化收益}
+  topic.tooling: {dimension: topic, description: 工具链、脚本与开发流程}
+  topic.deployment: {dimension: topic, description: 部署形态、配置与运维}

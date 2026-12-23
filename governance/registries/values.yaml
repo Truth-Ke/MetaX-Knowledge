@@ -1,0 +1,11 @@
+platforms: [c500, c550, c600u]
+statuses: [draft, stable, deprecated]
+support_statuses: [supported, partially_supported, experimental, internal_only, unsupported, unknown]
+frameworks: [sglang, vllm, none]
+sdks: ["3.8.2.6", "3.10.1.11", "3.10.2.6"]
+branches:
+  cr1: [release/v0.5.22-cr1]
+  v0522: [release/v0.5.22, "0522"]
+claim_kinds: [code, doc, declaration, experiment, migration, config]
+source_roles: [primary, reference, supporting, example, constraint, implementation, evidence, header]
+migration_source_ids: [metax-sglang-wiki, metax-kernelwiki]
