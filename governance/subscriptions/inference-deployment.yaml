@@ -25,9 +25,17 @@ stages:
           - "result.device"
         configuration:
           - "result.final_stack"
+          - "context.explored_trials"
         metrics:
           - "result.final_report"
           - "result.coverage"
+          - "context.explored_trials"
+        explored_trials:
+          - "context.explored_trials"
+        stage_summary:
+          - "result.stage_summary"
+        search_effort:
+          - "result.search_effort"
         baseline:
           - "result.baseline"
         final_report:
@@ -37,6 +45,16 @@ stages:
         workload_id: "result.workload_id"
         workload_fingerprint:
           - "result.workload_fingerprint"
+        model_name:
+          - "context.model_name"
+          - "result.model_name"
+        model_type:
+          - "context.model_type"
+        architectures:
+          - "context.architectures"
+        model_config_sha256:
+          - "context.model_config_sha256"
+          - "result.model_config_sha256"
         chip:
           - "result.target.chip"
           - "result.target.platform"
@@ -52,14 +70,70 @@ stages:
         comparison_group:
           - ["result.workload_id", "result.workload"]
           - ["result.workload_fingerprint"]
+          - ["context.model_config_sha256", "context.model_name"]
           - ["context.environment.platform", "result.target.chip", "result.target.platform", "result.device.target"]
           - ["context.environment.framework", "result.target.framework"]
         knowledge_key_fields:
-          - ["result.workload_id", "result.workload"]
+          - ["context.model_name", "result.workload_id", "result.workload"]
           - ["context.environment.platform", "result.target.chip", "result.target.platform", "result.device.target"]
     contribute:
       - "optimization"
       - "failure"
       - "observation"
+      - "env_behavior"
+      - "constraint"
+  - id: "trial_evaluated"
+    trigger: "candidate_verified"
+    artifacts:
+      - name: "trial"
+        path: "trial_knowledge.json"
+        format: "json"
+        required: true
+    extract:
+      profile: "model"
+      mapping:
+        environment:
+          - "context.environment"
+          - "trial.environment"
+        configuration:
+          - "trial.parameters"
+        metrics:
+          - "trial.metrics"
+        baseline:
+          - "trial.baseline"
+        verification:
+          - "trial.verification"
+        workload_id:
+          - "context.workload_id"
+          - "trial.workload_id"
+        workload_fingerprint:
+          - "context.workload_fingerprint"
+        model_name:
+          - "context.model_name"
+        model_type:
+          - "context.model_type"
+        architectures:
+          - "context.architectures"
+        model_config_sha256:
+          - "context.model_config_sha256"
+        chip:
+          - "context.environment.platform"
+        failure_class:
+          - "trial.failure_class"
+        summary:
+          - "trial.summary"
+        comparison_group:
+          - ["context.workload_id", "trial.workload_id"]
+          - ["context.workload_fingerprint"]
+          - ["context.model_config_sha256", "context.model_name"]
+          - ["trial.stage"]
+          - ["context.environment.platform"]
+          - ["context.environment.framework"]
+        knowledge_key_fields:
+          - ["context.model_name", "context.workload_id", "trial.workload_id"]
+          - ["context.environment.platform"]
+    contribute:
+      - "observation"
+      - "failure"
       - "env_behavior"
       - "constraint"

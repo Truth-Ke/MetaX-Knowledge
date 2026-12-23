@@ -3127,6 +3127,195 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
         self.assertTrue(hit0.get("description") or hit0.get("snippet"))
         self.assertIsInstance(hit0.get("matched_claims"), list)
 
+    def test_e2e_distill_schema_and_large_online_metrics_budget(self):
+        # E2E fix 1: claude distillation uses --output-format json --json-schema and extracts structured_output.
+        calls: list[list[str]] = []
+
+        class _JsonProc:
+            returncode = 0
+            stderr = ""
+            stdout = (
+                '[claude-code:unrecognized_model] {"model":"deepseek-v41-flash-1214[1m]"}\n'
+                + json.dumps(
+                    {
+                        "type": "result",
+                        "is_error": False,
+                        "structured_output": {
+                            "entries": [
+                                {
+                                    "source_event_ids": ["evt-1"],
+                                    "contribution_kind": "optimization",
+                                    "title": "Test",
+                                    "observed_fact": "Fact",
+                                    "hypothesis": "Hyp",
+                                }
+                            ],
+                            "supersede_online": [],
+                            "refute_offline": [],
+                        },
+                    }
+                )
+            )
+
+        def _fake_run(cmd, **kwargs):
+            calls.append(list(cmd))
+            return _JsonProc()
+
+        with mock.patch.object(knowledge_worker.subprocess, "run", _fake_run):
+            parsed = knowledge_worker.invoke_cli_agent(
+                "claude",
+                "prompt",
+                cwd=self.tmp,
+                model="deepseek-v41-flash-1214[1m]",
+                json_schema=knowledge_worker.DISTILL_OUTPUT_SCHEMA,
+            )
+        self.assertEqual(parsed["entries"][0]["source_event_ids"], ["evt-1"])
+        self.assertIn("--json-schema", calls[-1])
+        self.assertIn("json", calls[-1])
+
+        # E2E fix 2: oversized raw metrics (>12k chars, e.g. sglang startup_evidence) must NOT be dropped from unified_search.
+        huge_metrics = {
+            "speedup": 1.25,
+            "baseline": {
+                "failure": "service exited before ready (rc=-9)",
+                "startup_evidence": {"worker-0": {"cuda_graph_config": "x" * 22000}},
+            },
+        }
+        big = upsert_entry(
+            knowledge_key="inference:sglang-big-metrics:c500",
+            comparison_id="cmp-big-metrics",
+            domain="inference",
+            technology="sglang",
+            contribution_kind="failure",
+            title="SGLang C500 huge metrics entry",
+            observed_fact="SGLang deployment baseline failed with rc=-9 on C500",
+            platform="c500",
+            framework="sglang",
+            metrics=huge_metrics,
+            evidence_refs=[{"event_id": "evt-big", "artifact": "result.json", "sha256": "a" * 64}],
+            source_event_ids=["evt-big"],
+            knowledge_home=self.home,
+        )
+        uni = unified_search(
+            REPO_ROOT,
+            query="sglang huge metrics rc=-9",
+            platform="c500",
+            framework="sglang",
+            include_offline=True,
+            include_online=True,
+            limit=8,
+            knowledge_home=self.home,
+        )
+        online_ids = [item["entry_id"] for item in uni["online"]]
+        self.assertIn(big["entry_id"], online_ids)
+        # Compacted in unified response, full raw metrics preserved in SQLite get_entry().
+        hit = next(item for item in uni["online"] if item["entry_id"] == big["entry_id"])
+        self.assertTrue(hit["metrics"].get("_truncated"))
+        raw = get_entry(big["entry_id"], knowledge_home=self.home)
+        self.assertEqual(len(raw["metrics"]["baseline"]["startup_evidence"]["worker-0"]["cuda_graph_config"]), 22000)
+
+        # G1: inference-deployment isolates distinct models sharing the same workload_id.
+        base_res = {
+            "workload_id": "qwen3-8b-metax-sglang-test",
+            "workload_fingerprint": "wf-shared",
+            "accepted": False,
+            "final_report": {"status": "baseline_failed"},
+        }
+        ev_sage = emit_stage(
+            flow_id="inference-deployment",
+            run_id="run-g1-sage",
+            stage_id="task_close",
+            trigger="task_completed",
+            instance={"attempt": 1},
+            artifacts=[{"name": "result", "path": "result.json", "format": "json", "bytes": json.dumps(base_res).encode()}],
+            context={
+                "run_id": "run-g1-sage",
+                "workload_id": "qwen3-8b-metax-sglang-test",
+                "model_name": "Sage-A1.5-modelscope",
+                "model_config_sha256": "sha-sage",
+                "environment": {"platform": "c500", "framework": "sglang"},
+            },
+            knowledge_root=REPO_ROOT,
+            knowledge_home=self.home,
+        )
+        ev_qwen = emit_stage(
+            flow_id="inference-deployment",
+            run_id="run-g1-qwen",
+            stage_id="task_close",
+            trigger="task_completed",
+            instance={"attempt": 1},
+            artifacts=[{"name": "result", "path": "result.json", "format": "json", "bytes": json.dumps(base_res).encode()}],
+            context={
+                "run_id": "run-g1-qwen",
+                "workload_id": "qwen3-8b-metax-sglang-test",
+                "model_name": "Qwen3-8B",
+                "model_config_sha256": "sha-qwen",
+                "environment": {"platform": "c500", "framework": "sglang"},
+            },
+            knowledge_root=REPO_ROOT,
+            knowledge_home=self.home,
+        )
+        self.assertNotEqual(ev_sage["comparison_id"], ev_qwen["comparison_id"])
+        self.assertNotEqual(ev_sage["knowledge_key"], ev_qwen["knowledge_key"])
+        self.assertIn("sage-a1.5-modelscope", ev_sage["knowledge_key"].lower())
+        self.assertIn("qwen3-8b", ev_qwen["knowledge_key"].lower())
+
+        # Parameter exploration: trial_evaluated stage accepts observation/failure and rejects optimization.
+        from metax_knowledge.evidence import validate_candidate
+
+        trial_ok = {
+            "stage": "topology",
+            "candidate": "candidate-4",
+            "parameters": {"workers": [{"args": ["--tp-size", "1", "--dp-size", "2"]}]},
+            "metrics": {"scenarios": [{"scenario": "long-comparison-1k", "output_throughput": 386.9, "median_ttft_ms": 243.4, "sla_passed": True}]},
+            "verification": {"verdict": "passed", "passed": True, "exact": None, "failure": None},
+            "summary": "stage=topology candidate=candidate-4 verdict=passed",
+        }
+        ev_trial = emit_stage(
+            flow_id="inference-deployment",
+            run_id="run-g1-qwen",
+            stage_id="trial_evaluated",
+            trigger="candidate_verified",
+            instance={"node": "topology", "trial_id": "candidate-4"},
+            artifacts=[{"name": "trial", "path": "trial_knowledge.json", "format": "json", "bytes": json.dumps(trial_ok).encode()}],
+            context={
+                "run_id": "run-g1-qwen",
+                "workload_id": "qwen3-8b-metax-sglang-test",
+                "workload_fingerprint": "wf-shared",
+                "model_name": "Qwen3-8B",
+                "model_config_sha256": "sha-qwen",
+                "environment": {"platform": "c500", "framework": "sglang"},
+            },
+            knowledge_root=REPO_ROOT,
+            knowledge_home=self.home,
+        )
+        self.assertEqual(ev_trial["status"], "enqueued")
+        st = task_state(ev_trial["event_id"], knowledge_home=self.home)
+        rec_obs, err_obs = validate_candidate(
+            {
+                "source_event_ids": [ev_trial["event_id"]],
+                "contribution_kind": "observation",
+                "title": "Qwen3-8B C500 DP=2 TP=1 TTFT observation",
+                "observed_fact": "Measured TTFT 243.4ms with --tp-size 1 --dp-size 2.",
+                "hypothesis": "Eliminates TP allreduce at cost of decode throughput.",
+            },
+            {ev_trial["event_id"]: st["payload"]},
+        )
+        self.assertIsNone(err_obs)
+        self.assertIsNotNone(rec_obs)
+        rec_opt, err_opt = validate_candidate(
+            {
+                "source_event_ids": [ev_trial["event_id"]],
+                "contribution_kind": "optimization",
+                "title": "Should be rejected on probe trial",
+                "observed_fact": "L2 probe only.",
+                "hypothesis": "",
+            },
+            {ev_trial["event_id"]: st["payload"]},
+        )
+        self.assertIsNone(rec_opt)
+        self.assertIn("contribution_kind_not_allowed", str(err_opt))
+
 
 if __name__ == "__main__":
     unittest.main()

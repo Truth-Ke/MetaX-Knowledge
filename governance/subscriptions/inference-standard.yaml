@@ -40,6 +40,9 @@ stages:
           - "result.stop_reason"
         workload_id: "result.workload_id"
         workload_fingerprint: "result.workload_fingerprint"
+        model_name:
+          - "context.model_name"
+          - "result.model_name"
         chip:
           - "result.target.chip"
           - "result.target.platform"
@@ -53,10 +56,11 @@ stages:
         comparison_group:
           - ["result.workload_id", "result.workload"]
           - ["result.workload_fingerprint"]
+          - ["context.model_name", "result.model_name"]
           - ["context.environment.platform", "result.target.chip", "result.target.platform", "result.device.target"]
           - ["context.environment.framework", "result.target.framework"]
         knowledge_key_fields:
-          - ["result.workload_id", "result.workload"]
+          - ["context.model_name", "result.workload_id", "result.workload"]
           - ["context.environment.platform", "result.target.chip", "result.target.platform", "result.device.target"]
           - ["context.environment.framework", "result.target.framework"]
     contribute:

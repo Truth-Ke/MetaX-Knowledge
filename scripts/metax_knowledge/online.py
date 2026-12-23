@@ -925,6 +925,50 @@ def search_online(
 DEFAULT_MAX_TOTAL_CHARS = 12000
 
 
+_MAX_ONLINE_FIELD_CHARS = 1200
+
+
+def _compact_nested_value(value, max_chars: int = _MAX_ONLINE_FIELD_CHARS):
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    if len(raw) <= max_chars:
+        return value
+    if isinstance(value, dict):
+        compact: dict = {}
+        for key, item in value.items():
+            if isinstance(item, (str, int, float, bool)) or item is None:
+                compact[key] = item if not isinstance(item, str) or len(item) <= 240 else item[:237] + "..."
+            elif isinstance(item, dict):
+                sub = {
+                    sk: sv
+                    for sk, sv in item.items()
+                    if (isinstance(sv, (str, int, float, bool)) or sv is None)
+                    and (not isinstance(sv, str) or len(sv) <= 160)
+                }
+                if sub:
+                    compact[key] = sub
+        compact["_truncated"] = True
+        if len(json.dumps(compact, ensure_ascii=False, sort_keys=True)) <= max_chars:
+            return compact
+        return {"_truncated": True, "_original_chars": len(raw)}
+    if isinstance(value, list):
+        return {"_truncated": True, "_count": len(value), "_original_chars": len(raw)}
+    if isinstance(value, str):
+        return value[: max(0, max_chars - 3)] + "..."
+    return value
+
+
+def _compact_online_hit(item: dict) -> dict:
+    """Keep unified retrieval online hits compact so large raw metrics never drop hits from budget."""
+    compacted = dict(item)
+    for field in ("metrics", "conditions"):
+        if field in compacted and compacted[field] is not None:
+            compacted[field] = _compact_nested_value(compacted[field], _MAX_ONLINE_FIELD_CHARS)
+    for field in ("observed_fact", "hypothesis"):
+        if isinstance(compacted.get(field), str) and len(compacted[field]) > _MAX_ONLINE_FIELD_CHARS:
+            compacted[field] = compacted[field][: _MAX_ONLINE_FIELD_CHARS - 3] + "..."
+    return compacted
+
+
 def _item_char_cost(item: dict) -> int:
     return len(json.dumps(item, ensure_ascii=False, sort_keys=True))
 
@@ -1396,6 +1440,7 @@ def unified_search(
             )
         ]
 
+    online_hits = [_compact_online_hit(hit) for hit in online_hits]
     offline_hits, online_hits, budget = _apply_result_budget(
         offline_hits,
         online_hits,

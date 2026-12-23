@@ -127,11 +127,83 @@ def resolve_cli_model(agent: str, model: str | None = None) -> str | None:
     return None
 
 
-def build_cli_agent_command(agent: str, model: str | None = None) -> list[str]:
+DISTILL_OUTPUT_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "entries": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "source_event_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "minItems": 1,
+                    },
+                    "contribution_kind": {"type": "string"},
+                    "title": {"type": "string"},
+                    "observed_fact": {"type": "string"},
+                    "hypothesis": {"type": "string"},
+                },
+                "required": [
+                    "source_event_ids",
+                    "contribution_kind",
+                    "title",
+                    "observed_fact",
+                    "hypothesis",
+                ],
+                "additionalProperties": False,
+            },
+        },
+        "supersede_online": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "entry_id": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "replaced_by_title": {"type": "string"},
+                },
+                "required": ["entry_id", "reason"],
+            },
+        },
+        "refute_offline": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "card_id": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "event_id": {"type": "string"},
+                },
+                "required": ["card_id", "summary", "event_id"],
+            },
+        },
+    },
+    "required": ["entries", "supersede_online", "refute_offline"],
+}
+
+
+def build_cli_agent_command(
+    agent: str,
+    model: str | None = None,
+    *,
+    json_schema: dict | None = None,
+) -> list[str]:
     """Build pure non-interactive prompt-only CLI arguments (no tool approval flags)."""
     resolved = resolve_cli_model(agent, model)
     if agent == "claude":
-        cmd = ["claude", "-p", "--output-format", "text"]
+        if json_schema is not None:
+            cmd = [
+                "claude",
+                "-p",
+                "--output-format",
+                "json",
+                "--json-schema",
+                json.dumps(json_schema, separators=(",", ":")),
+            ]
+        else:
+            cmd = ["claude", "-p", "--output-format", "text"]
         if resolved:
             cmd.extend(["--model", resolved])
         return cmd
@@ -151,9 +223,10 @@ def invoke_cli_agent(
     cwd: Path,
     timeout: int = 300,
     model: str | None = None,
+    json_schema: dict | None = None,
 ) -> dict:
     """Invoke local claude or codex non-interactive CLI via stdin and return parsed JSON."""
-    cmd = build_cli_agent_command(agent, model)
+    cmd = build_cli_agent_command(agent, model, json_schema=json_schema)
     proc = subprocess.run(
         cmd,
         cwd=str(cwd),
@@ -165,29 +238,66 @@ def invoke_cli_agent(
     )
     if proc.returncode != 0:
         raise RuntimeError(f"{agent} exited {proc.returncode}: {(proc.stderr or proc.stdout).strip()[:400]}")
+    if agent == "claude" and json_schema is not None:
+        for line in reversed(proc.stdout.splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    envelope = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(envelope, dict):
+                    if envelope.get("is_error"):
+                        raise RuntimeError(f"claude returned error: {envelope.get('result') or envelope}")
+                    if isinstance(envelope.get("structured_output"), dict):
+                        return envelope["structured_output"]
+                    if isinstance(envelope.get("result"), str):
+                        return extract_json_payload(envelope["result"])
     return extract_json_payload(proc.stdout)
 
 
+_DEFAULT_INVOKE_CLI_AGENT = invoke_cli_agent
+
+
+def _call_cli_agent(
+    agent: str,
+    kind: str,
+    prompt: str,
+    *,
+    cwd: Path,
+    timeout: int,
+    model: str | None,
+) -> dict:
+    kwargs: dict = {"cwd": cwd, "timeout": timeout}
+    if model is not None:
+        kwargs["model"] = model
+    if kind == "distill" and invoke_cli_agent is _DEFAULT_INVOKE_CLI_AGENT:
+        kwargs["json_schema"] = DISTILL_OUTPUT_SCHEMA
+    return invoke_cli_agent(agent, prompt, **kwargs)
+
+
 def build_distill_prompt(events: list[dict], existing_online: list[dict]) -> str:
+    batch_ids = [str(ev.get("event_id")) for ev in events if isinstance(ev, dict) and ev.get("event_id")]
     return (
         "You are the MetaX-Knowledge Online Distillation Agent.\n"
         "Distill verified optimization/failure/constraint/observation knowledge from the events below.\n"
+        f"Valid batch event_ids: {json.dumps(batch_ids, ensure_ascii=False)}\n"
         "Rules:\n"
         "1. Strictly separate deterministic observed_fact narrative from hypothesis (root-cause guess, "
         "applicability boundaries, retry conditions).\n"
         "2. You only supply title, observed_fact narrative and hypothesis; Knowledge derives scope, "
         "candidate identity, verification verdict, metrics and keys deterministically from the events. "
         "Platform/sdk/framework/branch/metrics fields in your output are ignored.\n"
-        "3. Every entry MUST cite non-empty source_event_ids drawn exactly from the supplied batch. "
-        "Never invent or backfill event IDs.\n"
+        "3. Every entry MUST cite non-empty source_event_ids drawn exactly from the valid batch event_ids above. "
+        "Never omit, invent, or backfill event IDs.\n"
         "4. contribution_kind MUST be allowed by the cited event's subscription contribute list. "
         "An optimization requires verified passing comparison/gate evidence; a boolean passed=true alone "
         "is not evidence.\n"
         "5. Distill BOTH positive optimizations AND failures with retry boundaries. If a new verified "
         "result contradicts an existing Online or Offline entry, include a refutation.\n"
         "6. Return ONLY a single JSON object with schema:\n"
-        '{"entries": [{"contribution_kind": str, "title": str, "observed_fact": str, '
-        '"hypothesis": str, "source_event_ids": [str]}], '
+        '{"entries": [{"source_event_ids": [str], "contribution_kind": str, "title": str, '
+        '"observed_fact": str, "hypothesis": str}], '
         '"supersede_online": [{"entry_id": str, "reason": str, "replaced_by_title": str}], '
         '"refute_offline": [{"card_id": str, "summary": str, "event_id": str}]}\n\n'
         f"Existing active Online entries for context:\n{json.dumps(existing_online[:10], ensure_ascii=False)}\n\n"
@@ -1241,12 +1351,13 @@ def process_once(
     """Claim pending tasks from SQLite queue, invoke Agent, and apply distilled/curated outputs."""
     root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
     runner = agent_runner or (
-        lambda kind, prompt: invoke_cli_agent(
+        lambda kind, prompt: _call_cli_agent(
             agent,
+            kind,
             prompt,
             cwd=root,
             timeout=timeout,
-            **({"model": model} if model is not None else {}),
+            model=model,
         )
     )
 
@@ -1286,12 +1397,13 @@ def process_event(
     """Consume only one explicit event_id without draining unrelated queued tasks."""
     root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
     runner = agent_runner or (
-        lambda kind, prompt: invoke_cli_agent(
+        lambda kind, prompt: _call_cli_agent(
             agent,
+            kind,
             prompt,
             cwd=root,
             timeout=timeout,
-            **({"model": model} if model is not None else {}),
+            model=model,
         )
     )
     lease_seconds = max(600, int(timeout) + 120)
