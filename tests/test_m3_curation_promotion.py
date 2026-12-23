@@ -1332,15 +1332,16 @@ class TestM3CurationPromotion(unittest.TestCase):
             branch="Release/v0.5.22",
             knowledge_home=self.home,
         )
-        with self.assertRaises(KnowledgeError):
+        with self.assertRaises(KnowledgeError) as cm_trav:
             promote_online_to_offline_draft(
                 root,
                 entry["entry_id"],
                 card_id="inference/sglang/guides/../../../../tmp/pwned-test",
-                source_id="metax-internal-test",
+                source_id="local-c500-observation",
                 evidence_path="logs/ev-check.txt",
                 knowledge_home=self.home,
             )
+        self.assertEqual(cm_trav.exception.code, "curation.card_id")
         with self.assertRaises(KnowledgeError):
             create_curation_proposal(
                 card_id,
@@ -1404,6 +1405,166 @@ class TestM3CurationPromotion(unittest.TestCase):
             curate_online_entry(
                 entry["entry_id"], "promote", actor="human", rationale="empty card", knowledge_home=self.home
             )
+
+    def test_independent_review_m5_m6_m7_and_s3_regressions(self) -> None:
+        import os
+        from unittest import mock
+
+        from metax_knowledge import proposals as proposals_mod
+        from metax_knowledge.curation import apply_curation_proposal, create_curation_proposal
+        from metax_knowledge.curation_common import card_file
+
+        root, card_id = self._repo("indrevmark")
+        card_path = root / "knowledge" / f"{card_id}.md"
+
+        # M5: Rollback must reject creating two simultaneously active sibling versions.
+        e1 = upsert_entry(
+            knowledge_key="inference:m5sib:c500",
+            comparison_id="cmp-m5-1",
+            domain="inference",
+            technology="sglang",
+            contribution_kind="observation",
+            title="m5 sibling",
+            observed_fact="Original fact",
+            platform="c500",
+            framework="sglang",
+            source_event_ids=["evt-m5-1"],
+            knowledge_home=self.home,
+        )
+        wd = curate_online_entry(
+            e1["entry_id"], "withdraw", actor="human", rationale="withdraw v1", knowledge_home=self.home
+        )
+        e2 = upsert_entry(
+            knowledge_key="inference:m5sib:c500",
+            comparison_id="cmp-m5-2",
+            domain="inference",
+            technology="sglang",
+            contribution_kind="observation",
+            title="m5 sibling",
+            observed_fact="Newer verified fact",
+            platform="c500",
+            framework="sglang",
+            source_event_ids=["evt-m5-2"],
+            knowledge_home=self.home,
+        )
+        self.assertEqual(e2["entry_id"], f"{e1['entry_id']}-v2")
+        with self.assertRaises(KnowledgeError) as cm_m5:
+            rollback_online_audit(wd["audit"]["audit_id"], knowledge_home=self.home)
+        self.assertEqual(cm_m5.exception.code, "curation.active_sibling_exists")
+        self.assertEqual(get_entry(e1["entry_id"], knowledge_home=self.home)["status"], "withdrawn")
+        self.assertEqual(get_entry(e2["entry_id"], knowledge_home=self.home)["status"], "active")
+
+        # M6.1: Audit failure in apply_curation_proposal must restore card file and leave proposal pending.
+        orig_text = card_path.read_text(encoding="utf-8")
+        orig_sha = hashlib.sha256(orig_text.encode("utf-8")).hexdigest()
+        prop = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="deprecate with audit fault",
+            suggested_action="deprecate",
+            card_sha256=orig_sha,
+            knowledge_home=self.home,
+        )
+        with mock.patch.object(proposals_mod, "record_audit", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                apply_curation_proposal(
+                    prop["proposal_id"], knowledge_root=root, actor="human", knowledge_home=self.home
+                )
+        self.assertEqual(card_path.read_text(encoding="utf-8"), orig_text)
+        self.assertEqual(get_proposal(prop["proposal_id"], knowledge_home=self.home)["status"], "pending")
+
+        # M6.2: Concurrent draft creation hitting FileExistsError must NOT delete pre-existing card.
+        ev_file = root / "logs" / "m62-ev.txt"
+        ev_file.parent.mkdir(parents=True, exist_ok=True)
+        ev_file.write_text("evidence\n", encoding="utf-8")
+        target_cid = "inference/sglang/guides/m62-concurrent-card"
+        target_path = root / "knowledge" / f"{target_cid}.md"
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_text("pre-existing winner card\n", encoding="utf-8")
+        # Force past the upfront exists() check to simulate concurrent writer creating target_path.
+        from metax_knowledge import promotion as promotion_mod
+
+        orig_write = promotion_mod._write_new_text
+
+        def racing_write(path: Path, text: str) -> None:
+            if path == target_path:
+                raise FileExistsError(str(path))
+            orig_write(path, text)
+
+        with mock.patch.object(Path, "exists", return_value=False), mock.patch.object(
+            promotion_mod, "_write_new_text", side_effect=racing_write
+        ):
+            with self.assertRaises(FileExistsError):
+                promote_online_to_offline_draft(
+                    root,
+                    e2["entry_id"],
+                    card_id=target_cid,
+                    source_id="local-c500-observation",
+                    evidence_path="logs/m62-ev.txt",
+                    knowledge_home=self.home,
+                )
+        self.assertEqual(target_path.read_text(encoding="utf-8"), "pre-existing winner card\n")
+        target_path.unlink()
+
+        # M6.3: card_file rejects parent-directory symlink escaping knowledge/.
+        outside = self.tmp / "outside-dir"
+        outside.mkdir()
+        sym_parent = root / "knowledge" / "symlinked-dir"
+        sym_parent.symlink_to(outside)
+        with self.assertRaises(KnowledgeError) as cm_sym:
+            card_file(root, "symlinked-dir/escape-card")
+        self.assertEqual(cm_sym.exception.code, "curation.card_symlink")
+
+        # M7: finalize_online_promotion rejects wrong card and stale revision after entry update.
+        draft_cid = "inference/sglang/guides/m7-promoted-card"
+        draft = promote_online_to_offline_draft(
+            root,
+            e2["entry_id"],
+            card_id=draft_cid,
+            source_id="local-c500-observation",
+            evidence_path="logs/m62-ev.txt",
+            knowledge_home=self.home,
+        )
+        draft_path = Path(draft["card_path"])
+        draft_path.write_text(
+            draft_path.read_text(encoding="utf-8").replace("status: draft", "status: stable", 1),
+            encoding="utf-8",
+        )
+        build_index(root)
+        # Wrong existing stable card cannot finalize e2.
+        with self.assertRaises(KnowledgeError) as cm_m7_wrong:
+            finalize_online_promotion(root, e2["entry_id"], card_id, knowledge_home=self.home)
+        self.assertEqual(cm_m7_wrong.exception.code, "promotion.identity_mismatch")
+        # Updating e2 to revision 2 invalidates finalizing with the revision-1 stable card.
+        curate_online_entry(
+            e2["entry_id"],
+            "update",
+            actor="human",
+            rationale="bump rev to 2",
+            updates={"hypothesis": "refined"},
+            knowledge_home=self.home,
+        )
+        with self.assertRaises(KnowledgeError) as cm_m7_rev:
+            finalize_online_promotion(root, e2["entry_id"], draft_cid, knowledge_home=self.home)
+        self.assertEqual(cm_m7_rev.exception.code, "promotion.identity_mismatch")
+
+        # S3: enqueue_from_refutation resolves METAX_KNOWLEDGE_HOME env var when knowledge_home=None.
+        prev_env = os.environ.get("METAX_KNOWLEDGE_HOME")
+        os.environ["METAX_KNOWLEDGE_HOME"] = str(self.home)
+        try:
+            ref_res = enqueue_from_refutation(
+                event_id="evt-s3-c550",
+                entry_id=e2["entry_id"],
+                observed_scope={"platform": "c550", "framework": "sglang"},
+                summary="c550 behaves differently",
+            )
+            self.assertEqual(ref_res["scope_relation"], "scope_split")
+            self.assertFalse(ref_res["same_scope"])
+        finally:
+            if prev_env is None:
+                os.environ.pop("METAX_KNOWLEDGE_HOME", None)
+            else:
+                os.environ["METAX_KNOWLEDGE_HOME"] = prev_env
 
 
 if __name__ == "__main__":

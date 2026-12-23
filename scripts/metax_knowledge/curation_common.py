@@ -105,7 +105,25 @@ def card_file(root: Path, card_id: str) -> Path:
     cid = normalize_card_id(card_id)
     if not cid or cid.startswith("/") or "\\" in cid or ".." in cid.split("/"):
         raise KnowledgeError("curation.card_id", f"invalid card id: {card_id}", exit_code=2)
-    return root / "knowledge" / f"{cid}.md"
+    knowledge_dir = (root / "knowledge").resolve()
+    rel = Path(f"{cid}.md")
+    cur = knowledge_dir
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise KnowledgeError(
+                "curation.card_symlink",
+                f"card path contains a symlink: {card_id}",
+                exit_code=2,
+            )
+    resolved = cur.resolve()
+    if not resolved.is_relative_to(knowledge_dir):
+        raise KnowledgeError(
+            "curation.card_id",
+            f"card path escapes knowledge/: {card_id}",
+            exit_code=2,
+        )
+    return cur
 
 
 def card_sha_for(root: Path | None, card_id: str | None) -> str | None:

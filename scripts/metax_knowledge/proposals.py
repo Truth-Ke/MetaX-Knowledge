@@ -602,6 +602,7 @@ def apply_curation_proposal(
             lint_label = "patched"
 
         write_text_atomic(card_path_obj, after_text)
+        audit = None
         try:
             errors = _lint_card_errors(lint_repo(root), rel_card)
             if errors:
@@ -617,50 +618,55 @@ def apply_curation_proposal(
                     f"sync_indexes failed after updating {card_id}",
                     exit_code=6,
                 )
+            audit = record_audit(
+                "offline",
+                card_id,
+                audit_action,
+                actor,
+                reason,
+                before_snapshot=before_text,
+                after_snapshot=after_text,
+                trigger_event_ids=proposal.get("source_task_ids") or [],
+                knowledge_home=knowledge_home,
+                connection=con,
+            )
+            card_path = str(card_path_obj)
+            now = utcnow()
+            cur = con.execute(
+                """
+                UPDATE curation_proposals
+                SET status = 'applied', applied_at = ?, applied_audit_id = ?, updated_at = ?
+                WHERE proposal_id = ? AND status = 'pending'
+                """,
+                (now, audit["audit_id"], now, proposal_id),
+            )
+            if cur.rowcount != 1:
+                raise KnowledgeError(
+                    "curation.proposal_not_pending",
+                    f"proposal {proposal_id} was concurrently modified",
+                    exit_code=6,
+                )
+            if own:
+                con.commit()
         except Exception:
             write_text_atomic(card_path_obj, before_text)
             try:
                 sync_indexes(root, check=False)
             except Exception:
                 pass
+            if audit and audit.get("archive_file"):
+                try:
+                    arc = Path(audit["archive_file"])
+                    if arc.exists():
+                        arc.unlink()
+                except OSError:
+                    pass
             raise
-
-        audit = record_audit(
-            "offline",
-            card_id,
-            audit_action,
-            actor,
-            reason,
-            before_snapshot=before_text,
-            after_snapshot=after_text,
-            trigger_event_ids=proposal.get("source_task_ids") or [],
-            knowledge_home=knowledge_home,
-            connection=con,
-        )
-        card_path = str(card_path_obj)
-        now = utcnow()
-        cur = con.execute(
-            """
-            UPDATE curation_proposals
-            SET status = 'applied', applied_at = ?, applied_audit_id = ?, updated_at = ?
-            WHERE proposal_id = ? AND status = 'pending'
-            """,
-            (now, audit["audit_id"], now, proposal_id),
-        )
-        if cur.rowcount != 1:
-            write_text_atomic(card_path_obj, before_text)
-            try:
-                sync_indexes(root, check=False)
-            except Exception:
-                pass
-            raise KnowledgeError(
-                "curation.proposal_not_pending",
-                f"proposal {proposal_id} was concurrently modified",
-                exit_code=6,
-            )
-        if own:
-            con.commit()
-        append_daily_log(root, log_line)
+        warnings: list[str] = []
+        try:
+            append_daily_log(root, log_line)
+        except OSError as exc:
+            warnings.append(f"daily_log_write_failed:{exc}")
         updated = _row_to_proposal(
             con.execute("SELECT * FROM curation_proposals WHERE proposal_id = ?", (proposal_id,)).fetchone(),
             knowledge_home,
@@ -673,8 +679,11 @@ def apply_curation_proposal(
         if own:
             con.close()
     if own:
-        _refresh_proposal_archive(updated, knowledge_home)
-    return {
+        try:
+            _refresh_proposal_archive(updated, knowledge_home)
+        except OSError as exc:
+            warnings.append(f"proposal_archive_refresh_failed:{exc}")
+    result_out = {
         "proposal": updated,
         "proposal_id": proposal_id,
         "status": "applied",
@@ -684,3 +693,6 @@ def apply_curation_proposal(
         "audit": audit,
         "audit_id": audit["audit_id"] if audit else None,
     }
+    if warnings:
+        result_out["warnings"] = warnings
+    return result_out

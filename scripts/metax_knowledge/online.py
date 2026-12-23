@@ -534,10 +534,47 @@ def upsert_entry(
                     seen_ev.add(key)
             existing_conditions = json.loads(target_row["conditions_json"] or "{}")
             existing_counter = json.loads(target_row["counterexamples_json"] or "[]")
+            existing_metrics = json.loads(target_row["metrics_json"] or "{}")
+            merged_metrics = metrics if metrics is not None else existing_metrics
             merged_conditions = existing_conditions if conditions is None else {
                 **existing_conditions,
                 **conditions,
             }
+            prior_cmp = target_row["comparison_id"] or ""
+            prior_base = existing_metrics.get("baseline") if isinstance(existing_metrics, dict) else None
+            new_base = merged_metrics.get("baseline") if isinstance(merged_metrics, dict) else None
+            if (
+                metrics is not None
+                and (
+                    (prior_cmp and comparison_id and prior_cmp != comparison_id)
+                    or (prior_base is not None and new_base is not None and not _json_equal(prior_base, new_base))
+                )
+            ):
+                prior_obs = list(existing_conditions.get("observations") or [])
+                prev_record = {
+                    "comparison_id": prior_cmp,
+                    "baseline": prior_base,
+                    "speedup": (existing_metrics.get("verification") or {}).get("speedup")
+                    if isinstance(existing_metrics.get("verification"), dict)
+                    else None,
+                    "source_event_ids": sorted(_events_of(target_row)),
+                }
+                new_record = {
+                    "comparison_id": comparison_id,
+                    "baseline": new_base,
+                    "speedup": (merged_metrics.get("verification") or {}).get("speedup")
+                    if isinstance(merged_metrics.get("verification"), dict)
+                    else None,
+                    "source_event_ids": sorted(effective_events),
+                }
+                seen_obs = {canonical_json(o) for o in prior_obs}
+                for obs in (prev_record, new_record):
+                    obs_key = canonical_json(obs)
+                    if obs_key not in seen_obs:
+                        prior_obs.append(obs)
+                        seen_obs.add(obs_key)
+                merged_conditions = dict(merged_conditions)
+                merged_conditions["observations"] = prior_obs[-10:]
             if counterexamples is None:
                 merged_counter = list(existing_counter)
             else:
@@ -548,8 +585,6 @@ def upsert_entry(
                     if ce_key not in seen_ce:
                         merged_counter.append(ce)
                         seen_ce.add(ce_key)
-            existing_metrics = json.loads(target_row["metrics_json"] or "{}")
-            merged_metrics = metrics if metrics is not None else existing_metrics
             existing_strategy = target_row["strategy"]
             strategy_value = strategy if strategy is not None else (
                 direction if direction is not None else existing_strategy
@@ -1062,6 +1097,70 @@ def _filter_offline_exclusions(
     return kept
 
 
+def _enrich_offline_hit(hit: dict, offline_batch: QueryBatch) -> dict:
+    """Attach description, merged claim scope, and concise section snippet for downstream consumers."""
+    item = dict(hit)
+    item["layer"] = "offline"
+    item["trust"] = "reference_only"
+    cid = item.get("id")
+    row = offline_batch._rows_by_id.get(cid) if cid else None
+    bundle = offline_batch._bundles.get(cid) if cid else None
+    if not bundle:
+        return item
+    fm = bundle.get("fm") if isinstance(bundle.get("fm"), dict) else {}
+    desc = str(fm.get("description") or "").strip()
+    if desc:
+        item["description"] = desc
+    matched_ids = set(item.get("matched_claims") or [])
+    claim_rows = bundle.get("claims") or []
+    selected = [cl for cl in claim_rows if not matched_ids or cl["claim_id"] in matched_ids] or claim_rows
+    scope_acc: dict[str, list[str]] = {}
+    sections: list[str] = []
+    for cl in selected:
+        sec = str(cl["section"] or "").strip()
+        if sec and sec not in sections:
+            sections.append(sec)
+        try:
+            sc = json.loads(cl["scope_json"] or "{}")
+        except (TypeError, ValueError):
+            sc = {}
+        if isinstance(sc, dict):
+            for dim, aliases in (
+                ("platform", ("platforms", "platform")),
+                ("sdk", ("sdk",)),
+                ("framework", ("framework",)),
+                ("branch", ("branch",)),
+            ):
+                for key in aliases:
+                    raw_val = sc.get(key)
+                    if raw_val in (None, "", "unknown"):
+                        continue
+                    vals = raw_val if isinstance(raw_val, list) else [raw_val]
+                    for v in vals:
+                        sv = str(v).strip()
+                        if sv and sv.lower() != "unknown" and sv not in scope_acc.setdefault(dim, []):
+                            scope_acc[dim].append(sv)
+    if scope_acc:
+        item["scope"] = {k: (v[0] if len(v) == 1 else v) for k, v in scope_acc.items()}
+    body = str(row["body"] if row else "").strip()
+    snippet = ""
+    if body:
+        for sec in sections:
+            match = re.search(rf"(?m)^#+\s*{re.escape(sec)}\s*$", body)
+            if match:
+                tail = body[match.end() :].strip()
+                nxt = re.search(r"(?m)^#+\s+", tail)
+                chunk = tail[: nxt.start()].strip() if nxt else tail
+                snippet = re.sub(r"\s+", " ", chunk)[:280]
+                break
+        if not snippet:
+            plain = re.sub(r"(?m)^#+\s+.*$", "", body)
+            snippet = re.sub(r"\s+", " ", plain).strip()[:280]
+    if snippet:
+        item["snippet"] = snippet
+    return item
+
+
 def _search_layers_once(
     offline_batch: QueryBatch | None,
     query: str | None,
@@ -1108,10 +1207,7 @@ def _search_layers_once(
                 result = offline_batch.search(raw_filters, limit=fetch_limit, allow_empty=True)
                 offline_available = True
                 for hit in result.get("hits", []):
-                    item = dict(hit)
-                    item["layer"] = "offline"
-                    item["trust"] = "reference_only"
-                    offline_hits.append(item)
+                    offline_hits.append(_enrich_offline_hit(hit, offline_batch))
         except KnowledgeError as exc:
             warning = f"offline_unavailable:{exc.code}:{exc.message}"
             if warning not in warnings:

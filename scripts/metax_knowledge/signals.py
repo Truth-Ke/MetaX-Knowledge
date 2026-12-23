@@ -298,7 +298,7 @@ def enqueue_from_refutation(
     primary_claim = claim_id or (claim_list[0] if claim_list else None)
     resolved_revision = revision if revision is not None else entry_revision
     entry_record = None
-    if entry_id and knowledge_home:
+    if entry_id:
         entry_record = get_entry(entry_id, knowledge_home=knowledge_home)
         if resolved_revision is None and entry_record is not None:
             resolved_revision = entry_record.get("revision")
@@ -339,29 +339,40 @@ def enqueue_from_refutation(
             different_fields = [
                 dim for dim in sorted(set(old_norm) | set(new_norm)) if old_norm.get(dim) != new_norm.get(dim)
             ] or ["declared_scope"]
+        relation = "same_scope_contradiction" if same_scope else "scope_split"
+        invalidate_existing = same_scope
     elif old_norm and new_norm:
         different_fields = [
             dim for dim in sorted(set(old_norm) | set(new_norm)) if old_norm.get(dim) != new_norm.get(dim)
         ]
         same_scope = not different_fields
+        relation = "same_scope_contradiction" if same_scope else "scope_split"
+        invalidate_existing = same_scope
+    elif new_norm and not old_norm:
+        same_scope = False
+        different_fields = ["original_scope_unknown"]
+        relation = "needs_review"
+        invalidate_existing = False
     else:
         same_scope = True
         different_fields = []
-    relation = "same_scope_contradiction" if same_scope else "scope_split"
+        relation = "same_scope_contradiction"
+        invalidate_existing = True
     comparison_out = dict(comparison_scope) if isinstance(comparison_scope, dict) else {}
     comparison_out.update(
         {
             "same_scope": same_scope,
-            "scope_match": "same" if same_scope else "different",
+            "scope_match": "same" if same_scope else ("unknown" if relation == "needs_review" else "different"),
             "relation": relation,
             "scope_relation": relation,
             "different_fields": different_fields,
             "refuted_scope": old_norm or old_scope,
             "observed_scope": new_norm or new_scope,
             "normalized": {"refuted": old_norm, "observed": new_norm},
-            "invalidate_existing": same_scope,
-            "requires_scope_split": not same_scope,
-            "scope_split": not same_scope,
+            "invalidate_existing": invalidate_existing,
+            "requires_scope_split": relation == "scope_split",
+            "scope_split": relation == "scope_split",
+            "needs_review": relation == "needs_review",
         }
     )
     if old_scope:
@@ -422,9 +433,10 @@ def enqueue_from_refutation(
         "comparison_scope": comparison_out,
         "scope_relation": relation,
         "same_scope": same_scope,
-        "scope_split": not same_scope,
-        "requires_scope_split": not same_scope,
-        "invalidate_existing": same_scope,
+        "scope_split": relation == "scope_split",
+        "requires_scope_split": relation == "scope_split",
+        "invalidate_existing": invalidate_existing,
+        "needs_review": relation == "needs_review",
         "old_scope": old_norm or old_scope,
         "new_scope": new_norm or new_scope,
         "different_fields": different_fields,
@@ -452,7 +464,8 @@ def enqueue_from_refutation(
         "target_ids": enqueue_target_ids,
         "scope_relation": relation,
         "same_scope": same_scope,
-        "scope_split": not same_scope,
+        "scope_split": relation == "scope_split",
+        "needs_review": relation == "needs_review",
         "entry_id": entry_id,
         "entry_revision": resolved_revision,
     }

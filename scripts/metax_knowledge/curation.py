@@ -66,6 +66,29 @@ _ROLLBACK_REQUIRED_KEYS = (
 )
 
 
+def _ensure_no_active_sibling(con, entry_id: str, *, verb: str) -> None:
+    base_id = (
+        entry_id.rsplit("-v", 1)[0]
+        if "-v" in entry_id and entry_id.rsplit("-v", 1)[1].isdigit()
+        else entry_id
+    )
+    active_sibling = con.execute(
+        """
+        SELECT entry_id FROM online_entries
+        WHERE (entry_id = ? OR entry_id LIKE ?) AND entry_id != ? AND status = 'active'
+        LIMIT 1
+        """,
+        (base_id, f"{base_id}-v%", entry_id),
+    ).fetchone()
+    if active_sibling is not None:
+        raise KnowledgeError(
+            "curation.active_sibling_exists",
+            f"cannot {verb} {entry_id} while sibling {active_sibling['entry_id']} is active",
+            hint="先 supersede 或 withdraw 当前 active 版本后再恢复旧条目",
+            exit_code=6,
+        )
+
+
 def curate_online_entry(
     entry_id: str,
     action: str,
@@ -76,6 +99,8 @@ def curate_online_entry(
     superseded_by: str | None = None,
     promoted_card_id: str | None = None,
     updates: dict | None = None,
+    expected_revision: int | None = None,
+    append_counterexamples: bool = False,
     knowledge_home: Path | str | None = None,
     connection=None,
 ) -> dict:
@@ -96,6 +121,12 @@ def curate_online_entry(
             raise KnowledgeError("curation.not_found", f"online entry not found: {entry_id}", exit_code=4)
         before = _row_to_entry(row)
         before_rev = int(before.get("revision") or 1)
+        if expected_revision is not None and before_rev != int(expected_revision):
+            raise KnowledgeError(
+                "curation.revision_conflict",
+                f"online entry {entry_id} is at revision {before_rev}, expected {expected_revision}",
+                exit_code=6,
+            )
         now = utcnow()
         if action == "approve":
             if before.get("status") != "pending_review":
@@ -104,22 +135,7 @@ def curate_online_entry(
                     f"approve requires pending_review status, got {before.get('status')}",
                     exit_code=6,
                 )
-            base_id = entry_id.rsplit("-v", 1)[0] if "-v" in entry_id and entry_id.rsplit("-v", 1)[1].isdigit() else entry_id
-            active_sibling = con.execute(
-                """
-                SELECT entry_id FROM online_entries
-                WHERE (entry_id = ? OR entry_id LIKE ?) AND entry_id != ? AND status = 'active'
-                LIMIT 1
-                """,
-                (base_id, f"{base_id}-v%", entry_id),
-            ).fetchone()
-            if active_sibling is not None:
-                raise KnowledgeError(
-                    "curation.active_sibling_exists",
-                    f"cannot approve {entry_id} while sibling {active_sibling['entry_id']} is active",
-                    hint="先 supersede 或 withdraw 当前 active 版本后再批准旧条目",
-                    exit_code=6,
-                )
+            _ensure_no_active_sibling(con, entry_id, verb="approve")
             cur = con.execute(
                 """
                 UPDATE online_entries
@@ -195,6 +211,16 @@ def curate_online_entry(
                 raise KnowledgeError("curation.invalid_updates", "updates.conditions must be an object", exit_code=2)
             if counterexamples is not None and not isinstance(counterexamples, list):
                 raise KnowledgeError("curation.invalid_updates", "updates.counterexamples must be a list", exit_code=2)
+            if append_counterexamples and "counterexamples" in patch:
+                existing_ce = list(before.get("counterexamples") or [])
+                seen_ce = {json.dumps(x, ensure_ascii=False, sort_keys=True) for x in existing_ce}
+                merged_ce = list(existing_ce)
+                for item in counterexamples or []:
+                    key = json.dumps(item, ensure_ascii=False, sort_keys=True)
+                    if key not in seen_ce:
+                        merged_ce.append(item)
+                        seen_ce.add(key)
+                counterexamples = merged_ce
             if evidence_refs is not None and not isinstance(evidence_refs, list):
                 raise KnowledgeError("curation.invalid_updates", "updates.evidence_refs must be a list", exit_code=2)
             cur = con.execute(
@@ -324,6 +350,8 @@ def rollback_online_audit(
                 hint="重新检查当前条目并针对最新修订生成新的审计/回退",
                 exit_code=6,
             )
+        if snap.get("status") == "active":
+            _ensure_no_active_sibling(con, eid, verb="rollback")
         new_rev = current_rev + 1
         now = utcnow()
         cur = con.execute(

@@ -207,9 +207,6 @@ def promote_online_to_offline_draft(
     evidence_sha = hashlib.sha256(evidence_bytes).hexdigest()
     cid = normalize_card_id(card_id)
     card_path = card_file(root, cid)
-    knowledge_dir = (root / "knowledge").resolve()
-    if not card_path.resolve().is_relative_to(knowledge_dir):
-        raise KnowledgeError("promotion.card_id_route", f"card path escapes knowledge/: {card_id}", exit_code=2)
     rel_card = f"knowledge/{cid}.md"
     if card_path.exists():
         raise KnowledgeError(
@@ -367,9 +364,12 @@ def promote_online_to_offline_draft(
         + body
     )
     obs_path = root / rel_obs
-    _write_new_text(obs_path, obs_text)
+    created_files: list[Path] = []
     try:
+        _write_new_text(obs_path, obs_text)
+        created_files.append(obs_path)
         _write_new_text(card_path, card_text)
+        created_files.append(card_path)
         from .ingest import sync_indexes
 
         sync_indexes(root, check=False)
@@ -384,18 +384,19 @@ def promote_online_to_offline_draft(
                 exit_code=6,
             )
     except Exception:
-        for p in (card_path, obs_path):
+        for p in reversed(created_files):
             try:
                 if p.exists():
                     p.unlink()
             except OSError:
                 pass
-        try:
-            from .ingest import sync_indexes
+        if created_files:
+            try:
+                from .ingest import sync_indexes
 
-            sync_indexes(root, check=False)
-        except Exception:
-            pass
+                sync_indexes(root, check=False)
+            except Exception:
+                pass
         raise
     text_reason = rationale or f"promote verified online entry {entry_id} revision {entry.get('revision')} to draft"
     log_path = append_daily_log(
@@ -466,6 +467,42 @@ def finalize_online_promotion(
             f"offline card {cid} is {fm.get('status')}, not stable; keep Online entry active",
             exit_code=6,
         )
+    expected_rev = int(entry.get("revision") or 1)
+    expected_locator = f"online-entry:{entry_id}@r{expected_rev}"
+    matched_source = None
+    for src in fm.get("sources") or []:
+        if isinstance(src, dict) and str(src.get("locator") or "").strip() == expected_locator:
+            matched_source = src
+            break
+    if matched_source is None:
+        raise KnowledgeError(
+            "promotion.identity_mismatch",
+            f"offline card {cid} does not cite expected locator {expected_locator}",
+            hint="确保 Offline 卡由对应 Online 条目的当前 revision 升级生成后再执行 finalize-promotion",
+            exit_code=6,
+        )
+    obs_id = matched_source.get("observation")
+    if obs_id:
+        obs_path = (root / "sources" / "observations" / f"{obs_id}.yaml").resolve()
+        obs_root = (root / "sources" / "observations").resolve()
+        if not obs_path.is_relative_to(obs_root) or not obs_path.is_file():
+            raise KnowledgeError(
+                "promotion.observation_missing",
+                f"referenced observation not found: {obs_id}",
+                exit_code=4,
+            )
+        try:
+            obs_data = yaml.safe_load(obs_path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            raise KnowledgeError("promotion.observation_invalid", f"invalid observation {obs_id}: {exc}", exit_code=2) from exc
+        orig_mat = obs_data.get("original_material") if isinstance(obs_data, dict) else None
+        obs_locator = str(orig_mat.get("locator") or "").strip() if isinstance(orig_mat, dict) else ""
+        if obs_data.get("verification_status") != "verified" or obs_locator != expected_locator:
+            raise KnowledgeError(
+                "promotion.identity_mismatch",
+                f"observation {obs_id} does not match verified {expected_locator}",
+                exit_code=6,
+            )
     rel_card = f"knowledge/{cid}.md"
     card_paths = {rel_card}
     for src in fm.get("sources") or []:
@@ -556,6 +593,7 @@ def finalize_online_promotion(
         actor=actor,
         rationale=text_reason,
         promoted_card_id=cid,
+        expected_revision=expected_rev,
         knowledge_home=knowledge_home,
     )
     return {

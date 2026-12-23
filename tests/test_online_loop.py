@@ -2845,6 +2845,288 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
             )
         self.assertEqual(cm.exception.code, "collect.invalid_json")
 
+    def test_independent_review_m1_m2_m3_m4_and_s2_regressions(self) -> None:
+        from metax_knowledge.events import claim_batch, enqueue_curation
+        from metax_knowledge.evidence import validate_candidate
+
+        def make_ev(eid: str, data: dict, cmp_id: str = "cmp-rev") -> dict:
+            return {
+                "event_id": eid,
+                "flow_id": "recipe-tuning",
+                "stage_id": "round_report",
+                "domain": "inference",
+                "technology": "vllm",
+                "comparison_id": cmp_id,
+                "knowledge_key": "inference:demo:c500",
+                "contribute": ["optimization", "failure", "observation"],
+                "data": data,
+                "evidence_refs": [{"name": "iter", "rel_path": "iter_output.json", "sha256": "c" * 64}],
+            }
+
+        cand = lambda ids: {
+            "contribution_kind": "optimization",
+            "title": "opt",
+            "observed_fact": "Faster.",
+            "source_event_ids": ids,
+        }
+
+        # M1.1: metrics.exact=True with failing case followed by incomplete case {}.
+        e_m1a = make_ev(
+            "evt-m1a",
+            {
+                "verification": {"verdict": "improved"},
+                "baseline": {"throughput": 100.0},
+                "metrics": {"throughput": 120.0, "exact": True, "cases": [{"exact": False}, {}]},
+            },
+        )
+        self.assertIsNone(validate_candidate(cand(["evt-m1a"]), {"evt-m1a": e_m1a})[0])
+
+        # M1.2: verification.cases has failing case while metrics.exact=True.
+        e_m1b = make_ev(
+            "evt-m1b",
+            {
+                "verification": {"verdict": "improved", "cases": [{"passed": False}]},
+                "baseline": {"throughput": 100.0},
+                "metrics": {"throughput": 120.0, "exact": True},
+            },
+        )
+        self.assertIsNone(validate_candidate(cand(["evt-m1b"]), {"evt-m1b": e_m1b})[0])
+
+        # M1.3: verdict=improved conflicts with approved=False.
+        e_m1c = make_ev(
+            "evt-m1c",
+            {
+                "verification": {"verdict": "improved", "approved": False},
+                "baseline": {"throughput": 100.0},
+                "metrics": {"throughput": 120.0, "exact": True},
+            },
+        )
+        self.assertIsNone(validate_candidate(cand(["evt-m1c"]), {"evt-m1c": e_m1c})[0])
+
+        # M1.4: JSON overflow 1e309 rejected by emit_stage AND by derive_verification.
+        over_dir = self.tmp / "overflow_round"
+        over_dir.mkdir()
+        (over_dir / "iter_output.json").write_text('{"throughput": 1e309}', encoding="utf-8")
+        with self.assertRaises(KnowledgeError) as cm_over:
+            emit_stage(
+                "recipe-tuning", "round_report", over_dir, run_id="over-1",
+                knowledge_root=REPO_ROOT, knowledge_home=self.home, best_effort=False,
+            )
+        self.assertEqual(cm_over.exception.code, "collect.invalid_json")
+        e_m1d = make_ev(
+            "evt-m1d",
+            {
+                "verification": {"verdict": "improved", "exact": True},
+                "baseline": {"throughput": 100.0},
+                "metrics": {"throughput": float("inf")},
+                "comparison": {"speedup": 1.2},
+            },
+        )
+        self.assertIsNone(validate_candidate(cand(["evt-m1d"]), {"evt-m1d": e_m1d})[0])
+
+        # M2: Different baselines cannot be merged into one candidate; different baseline configs
+        # get distinct comparison_ids; upsert_entry preserves observations across different baselines.
+        e_base60 = make_ev(
+            "evt-b60",
+            {
+                "verification": {"verdict": "improved", "exact": True},
+                "baseline": {"throughput": 60.0},
+                "metrics": {"throughput": 120.0, "exact": True},
+                "configuration": {"max_num_seqs": 32},
+            },
+            cmp_id="cmp-same",
+        )
+        e_base100 = make_ev(
+            "evt-b100",
+            {
+                "verification": {"verdict": "improved", "exact": True},
+                "baseline": {"throughput": 100.0},
+                "metrics": {"throughput": 120.0, "exact": True},
+                "configuration": {"max_num_seqs": 32},
+            },
+            cmp_id="cmp-same",
+        )
+        rec_mix, reason_mix = validate_candidate(
+            cand(["evt-b60", "evt-b100"]), {"evt-b60": e_base60, "evt-b100": e_base100}
+        )
+        self.assertIsNone(rec_mix)
+        self.assertEqual(reason_mix, "cross_event_baseline_conflict")
+
+        up1 = upsert_entry(
+            knowledge_key="inference:m2obs:c500",
+            comparison_id="cmp-a",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="optimization",
+            title="m2 obs",
+            observed_fact="Gain 2.0x on baseline 60.",
+            platform="c500",
+            framework="vllm",
+            strategy="cfg-1",
+            metrics={"baseline": {"throughput": 60.0}, "verification": {"speedup": 2.0}},
+            source_event_ids=["evt-b60"],
+            knowledge_home=self.home,
+        )
+        up2 = upsert_entry(
+            knowledge_key="inference:m2obs:c500",
+            comparison_id="cmp-b",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="optimization",
+            title="m2 obs",
+            observed_fact="Gain 1.2x on baseline 100.",
+            platform="c500",
+            framework="vllm",
+            strategy="cfg-1",
+            metrics={"baseline": {"throughput": 100.0}, "verification": {"speedup": 1.2}},
+            source_event_ids=["evt-b100"],
+            knowledge_home=self.home,
+        )
+        self.assertEqual(up1["entry_id"], up2["entry_id"])
+        self.assertEqual(len(up2["conditions"].get("observations") or []), 2)
+
+        # M3: Superseded queued AND in-flight processing old events cannot publish active entries.
+        sup_dir = self.tmp / "sup_round"
+        sup_dir.mkdir()
+        (sup_dir / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=1, candidate_exact=True, candidate_throughput=120.0)),
+            encoding="utf-8",
+        )
+        ev_old = self._emit_recipe(sup_dir, run_id="sup-run-1", round_no=1)
+        # Claim old event so it is in-flight 'processing', then emit superseding failure B.
+        claimed_old = claim_batch(event_id=ev_old["event_id"], limit=1, knowledge_home=self.home)
+        self.assertEqual(len(claimed_old), 1)
+        (sup_dir / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=1, candidate_exact=False, candidate_throughput=80.0)),
+            encoding="utf-8",
+        )
+        ev_new = self._emit_recipe(sup_dir, run_id="sup-run-1", round_no=1)
+        self.assertEqual(ev_new["supersedes_event_id"], ev_old["event_id"])
+        # Now finish processing claimed_old: worker must reject publishing active entry from superseded A.
+        res_old = knowledge_worker._process_claimed(
+            claimed_old,
+            root=REPO_ROOT,
+            knowledge_home=self.home,
+            agent="claude",
+            allow_offline_write=False,
+            agent_runner=lambda _k, _p: {
+                "entries": [
+                    {
+                        "contribution_kind": "optimization",
+                        "title": "stale opt from A",
+                        "observed_fact": "120 tps",
+                        "source_event_ids": [ev_old["event_id"]],
+                    }
+                ]
+            },
+        )
+        self.assertEqual(res_old["distilled"], 0)
+        self.assertTrue(any("event_superseded" in r["reason"] for r in res_old["rejections"]))
+        self.assertEqual(task_state(ev_old["event_id"], knowledge_home=self.home)["result"]["outcome"], "superseded")
+
+        # Queued old event is immediately marked superseded when newer event arrives.
+        sup_dir2 = self.tmp / "sup_round_q"
+        sup_dir2.mkdir()
+        (sup_dir2 / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=1, candidate_exact=True, candidate_throughput=120.0)),
+            encoding="utf-8",
+        )
+        ev_q1 = self._emit_recipe(sup_dir2, run_id="sup-run-q", round_no=1)
+        (sup_dir2 / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=1, candidate_exact=False, candidate_throughput=80.0)),
+            encoding="utf-8",
+        )
+        ev_q2 = self._emit_recipe(sup_dir2, run_id="sup-run-q", round_no=1)
+        self.assertEqual(task_state(ev_q1["event_id"], knowledge_home=self.home)["status"], "done")
+        self.assertEqual(
+            task_state(ev_q1["event_id"], knowledge_home=self.home)["result"]["superseded_by"],
+            ev_q2["event_id"],
+        )
+
+        # M4: Worker cannot update unauthorized entry B, cannot forge metrics/evidence on A,
+        # and cannot overwrite a concurrent human revision bump on A.
+        entry_a = upsert_entry(
+            knowledge_key="inference:m4a:c500",
+            comparison_id="cmp-m4a",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="optimization",
+            title="Entry A",
+            observed_fact="Verified A fact",
+            platform="c500",
+            framework="vllm",
+            metrics={"speedup": 1.15},
+            counterexamples=["ce-existing"],
+            evidence_refs=[{"name": "ev", "rel_path": "a.json", "sha256": "d" * 64}],
+            knowledge_home=self.home,
+        )
+        entry_b = upsert_entry(
+            knowledge_key="inference:m4b:c500",
+            comparison_id="cmp-m4b",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="optimization",
+            title="Entry B",
+            observed_fact="Verified B fact",
+            platform="c500",
+            framework="vllm",
+            metrics={"speedup": 1.10},
+            evidence_refs=[{"name": "ev", "rel_path": "b.json", "sha256": "e" * 64}],
+            knowledge_home=self.home,
+        )
+        enqueue_curation(
+            "stale", summary="curate only A", target_ids=[entry_a["entry_id"]], knowledge_home=self.home
+        )
+        m4_res = knowledge_worker.process_once(
+            knowledge_root=REPO_ROOT,
+            knowledge_home=self.home,
+            mode="curate",
+            agent_runner=lambda _k, _p: {
+                "online_actions": [
+                    {
+                        "entry_id": entry_b["entry_id"],
+                        "action": "update",
+                        "updates": {"metrics": {"speedup": 99}, "evidence_refs": []},
+                    },
+                    {
+                        "entry_id": entry_a["entry_id"],
+                        "action": "update",
+                        "updates": {"metrics": {"speedup": 99}, "evidence_refs": []},
+                    },
+                    {
+                        "entry_id": entry_a["entry_id"],
+                        "action": "update",
+                        "updates": {"counterexamples": ["ce-new"]},
+                        "rationale": "append new boundary",
+                    },
+                ]
+            },
+        )
+        err_codes = {e["code"] for e in m4_res["curation_errors"]}
+        self.assertIn("curation.target_unauthorized", err_codes)
+        self.assertIn("curation.worker_update_forbidden", err_codes)
+        # Entry B completely untouched; Entry A preserved metrics/evidence and appended counterexample.
+        b_after = get_entry(entry_b["entry_id"], knowledge_home=self.home)
+        self.assertEqual(b_after["metrics"], {"speedup": 1.10})
+        self.assertEqual(len(b_after["evidence_refs"]), 1)
+        a_after = get_entry(entry_a["entry_id"], knowledge_home=self.home)
+        self.assertEqual(a_after["metrics"], {"speedup": 1.15})
+        self.assertEqual(a_after["counterexamples"], ["ce-existing", "ce-new"])
+
+        # S2: unified_search enriches Offline hits with description, scope, and snippet.
+        uni_off = unified_search(
+            REPO_ROOT,
+            query="vllm profiling",
+            include_offline=True,
+            include_online=False,
+            limit=3,
+            knowledge_home=self.home,
+        )
+        self.assertTrue(uni_off["offline"])
+        hit0 = uni_off["offline"][0]
+        self.assertTrue(hit0.get("description") or hit0.get("snippet"))
+        self.assertIsInstance(hit0.get("matched_claims"), list)
+
 
 if __name__ == "__main__":
     unittest.main()

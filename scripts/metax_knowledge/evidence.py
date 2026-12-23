@@ -212,24 +212,49 @@ def _primary_perf(mapping: dict | None) -> tuple[str | None, float | None]:
     return None, None
 
 
+def _has_non_finite_number(value) -> bool:
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    if isinstance(value, dict):
+        return any(_has_non_finite_number(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_non_finite_number(v) for v in value)
+    return False
+
+
+def _has_negative_flag(data: dict, raw_verification) -> bool:
+    if data.get("accepted") is False or data.get("passed") is False:
+        return True
+    if raw_verification is False:
+        return True
+    if isinstance(raw_verification, dict):
+        return any(raw_verification.get(k) is False for k in ("passed", "approved", "accepted", "verified"))
+    return False
+
+
 def _cases_exact(cases) -> bool | None:
+    """Three-state case evaluation: any explicit False -> False; all valid True -> True; else None."""
     if not isinstance(cases, list) or not cases:
         return None
-    values: list[bool] = []
+    saw_false = False
+    all_valid = True
     for case in cases:
         if not isinstance(case, dict):
-            return None
+            all_valid = False
+            continue
         bools = [
             case[key]
             for key in ("correct", "passed", "ok", "exact")
             if isinstance(case.get(key), bool)
         ]
         if not bools:
-            return None
-        values.append(all(bools))
-    if any(value is False for value in values):
+            all_valid = False
+            continue
+        if any(flag is False for flag in bools):
+            saw_false = True
+    if saw_false:
         return False
-    return True if len(values) == len(cases) else None
+    return True if all_valid else None
 
 
 def derive_verification(event: dict) -> dict:
@@ -272,9 +297,9 @@ def derive_verification(event: dict) -> dict:
         for flag_key in ("exact", "correct"):
             if isinstance(source.get(flag_key), bool):
                 exact_signals.append(source[flag_key])
-    cases_ok = _cases_exact(metrics.get("cases"))
-    if isinstance(cases_ok, bool):
-        exact_signals.append(cases_ok)
+        cases_ok = _cases_exact(source.get("cases"))
+        if isinstance(cases_ok, bool):
+            exact_signals.append(cases_ok)
     if any(sig is False for sig in exact_signals):
         exact = False
     elif exact_signals:
@@ -287,6 +312,12 @@ def derive_verification(event: dict) -> dict:
         reasons.append("correctness_failed")
     elif exact is None:
         reasons.append("missing_correctness")
+
+    if _has_negative_flag(data, raw_verification):
+        reasons.append("conflicting_negative_signal")
+
+    if any(_has_non_finite_number(src) for src in (baseline, metrics, comparison, raw_verification)):
+        reasons.append("non_finite_metric")
 
     speedup = None
     for source in (verification, comparison, metrics, data):
@@ -317,12 +348,15 @@ def derive_verification(event: dict) -> dict:
                 if direction == "lower"
                 else candidate_value / baseline_value
             )
-            if computed <= 1.0:
-                reasons.append("no_verified_gain")
-            if speedup is None:
-                speedup = computed
-            elif abs(computed - speedup) > max(0.02, 0.05 * abs(speedup)):
-                reasons.append("comparison_mismatch_baseline")
+            if not math.isfinite(computed):
+                reasons.append("non_finite_metric")
+            else:
+                if computed <= 1.0:
+                    reasons.append("no_verified_gain")
+                if speedup is None:
+                    speedup = computed
+                elif abs(computed - speedup) > max(0.02, 0.05 * abs(speedup)):
+                    reasons.append("comparison_mismatch_baseline")
     if speedup is None:
         reasons.append("missing_comparison_metric")
     elif speedup <= 1.0 and "no_verified_gain" not in reasons:
@@ -426,18 +460,9 @@ def _has_failure_evidence(event: dict, facts: dict) -> bool:
     if facts.get("failure_class") and facts["failure_class"] not in {"none", "unknown", "env_anomaly"}:
         return True
     data = event.get("data") if isinstance(event.get("data"), dict) else {}
-    if data.get("accepted") is False or data.get("passed") is False:
-        return True
     if data.get("hypothesis_refuted") is True or data.get("refuted") is True:
         return True
-    raw_verification = verification.get("verification")
-    if raw_verification is False:
-        return True
-    if isinstance(raw_verification, dict):
-        for key in ("passed", "approved", "accepted"):
-            if raw_verification.get(key) is False:
-                return True
-    return False
+    return _has_negative_flag(data, verification.get("verification"))
 
 
 def _gate_reason(
@@ -477,20 +502,10 @@ def _gate_reason(
                 bad = sorted(tokens & BAD_STATE_TOKENS)[0]
                 return f"evidence_gate:{kind}_rejects_{bad}_event:{eid}"
             data = event.get("data") if isinstance(event.get("data"), dict) else {}
-            raw_verification = verification.get("verification")
-            rejected_flag = (
-                data.get("accepted") is False
-                or data.get("passed") is False
-                or raw_verification is False
-                or (
-                    isinstance(raw_verification, dict)
-                    and any(raw_verification.get(k) is False for k in ("passed", "approved", "accepted"))
-                )
-            )
             if (
                 verification.get("verdict") in FAILURE_VERDICTS
                 or verification.get("exact") is False
-                or rejected_flag
+                or _has_negative_flag(data, verification.get("verification"))
             ):
                 return f"evidence_gate:{kind}_rejects_failed_event:{eid}"
         if not _has_evidence_refs(event):
@@ -564,6 +579,13 @@ def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[di
     }
     if len(configs) > 1:
         return None, "cross_candidate_join"
+    baseline_sigs = {
+        canonical_json(facts["verification"]["baseline"])
+        for facts in facts_list
+        if facts["verification"].get("baseline") not in (None, {})
+    }
+    if len(baseline_sigs) > 1:
+        return None, "cross_event_baseline_conflict"
     metrics_sigs = {canonical_json(facts["metrics"]) for facts in facts_list if facts["metrics"]}
     if len(metrics_sigs) > 1:
         return None, "cross_event_metrics_conflict"

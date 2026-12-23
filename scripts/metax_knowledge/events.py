@@ -7,6 +7,7 @@ import fnmatch
 import glob
 import hashlib
 import json
+import math
 import re
 import sqlite3
 import uuid
@@ -106,16 +107,32 @@ def _reject_non_finite(token: str):
     raise ValueError(f"non-finite JSON number not allowed: {token}")
 
 
+def _assert_finite_json(value) -> None:
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite JSON number not allowed: {value!r}")
+    elif isinstance(value, dict):
+        for item in value.values():
+            _assert_finite_json(item)
+    elif isinstance(value, list):
+        for item in value:
+            _assert_finite_json(item)
+
+
 def _parse_artifact_bytes(raw: bytes, fmt: str):
     text = raw.decode("utf-8", errors="replace")
     if fmt == "json":
         try:
-            return json.loads(text, parse_constant=_reject_non_finite)
+            parsed = json.loads(text, parse_constant=_reject_non_finite)
+            _assert_finite_json(parsed)
+            return parsed
         except (json.JSONDecodeError, ValueError) as exc:
             raise KnowledgeError("collect.invalid_json", f"invalid json artifact: {exc}", exit_code=3) from exc
     if fmt == "jsonl":
         try:
-            return [json.loads(line, parse_constant=_reject_non_finite) for line in text.splitlines() if line.strip()]
+            rows = [json.loads(line, parse_constant=_reject_non_finite) for line in text.splitlines() if line.strip()]
+            _assert_finite_json(rows)
+            return rows
         except (json.JSONDecodeError, ValueError) as exc:
             raise KnowledgeError("collect.invalid_json", f"invalid jsonl artifact: {exc}", exit_code=3) from exc
     return text[:8000]
@@ -472,6 +489,8 @@ def _field_text(value) -> str:
         return "unknown"
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, (dict, list)):
+        return canonical_json(value)
     text = str(value).strip()
     return text if text else "unknown"
 
@@ -765,6 +784,21 @@ def emit_stage(
                 ),
             )
             if cur.rowcount == 1 and supersedes_event_id:
+                superseded_result = json.dumps(
+                    {"outcome": "superseded", "superseded_by": event_id},
+                    ensure_ascii=False,
+                    sort_keys=True,
+                )
+                con.execute(
+                    """
+                    UPDATE event_queue
+                    SET status = 'done', error_message = NULL, result_json = ?,
+                        lease_until = NULL, lease_token = NULL, updated_at = ?
+                    WHERE flow_id = ? AND run_id = ? AND stage_id = ?
+                      AND instance_json = ? AND event_id <> ? AND status = 'queued'
+                    """,
+                    (superseded_result, now, flow_id, str(run_id), stage_id, instance_json, event_id),
+                )
                 active_rows = con.execute(
                     "SELECT entry_id, source_event_ids FROM online_entries WHERE status = 'active' AND source_event_ids LIKE ?",
                     (f"%{supersedes_event_id}%",),
