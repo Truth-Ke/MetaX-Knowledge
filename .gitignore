@@ -1,0 +1,6 @@
+/logs/reviews/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+artifacts/
