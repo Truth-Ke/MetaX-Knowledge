@@ -1,0 +1,3 @@
+# Runtime dependency lock for MetaX-Knowledge (offline; Python >= 3.10).
+# Standard library + PyYAML only; no network downloads in checks/tests.
+PyYAML==6.0.1
