@@ -12,12 +12,20 @@ stages:
         path: "review.json"
         format: "json"
         required: true
-      - name: "evidence"
-        path: "evidence.json"
+      - name: "hardware_measured"
+        path: "hardware.measured.json"
+        format: "json"
+        required: false
+      - name: "calibration"
+        path: "calibration.json"
         format: "json"
         required: false
       - name: "validation"
         path: "validation.json"
+        format: "json"
+        required: false
+      - name: "evidence"
+        path: "evidence.json"
         format: "json"
         required: false
       - name: "report"
@@ -33,26 +41,43 @@ stages:
       mapping:
         environment:
           - "context.environment"
+          - "hardware_measured.metadata"
           - "evidence.hardware"
           - "evidence.environment"
         metrics:
+          - "validation"
+          - "calibration.calibration"
           - "evidence.calibration"
           - "evidence.validation"
-          - "validation"
         verification: "review"
         summary:
-          - "report"
           - "reviewed_report"
-        hardware: "evidence.hardware"
-        validation: "validation"
-        calibration: "evidence.calibration"
-        omitted_cases: "evidence.omitted_cases"
+          - "report"
+        hardware:
+          - "context.environment.hardware"
+          - "hardware_measured"
+          - "evidence.hardware"
+        toolchain:
+          - "context.environment.toolchain"
+          - "hardware_measured.metadata.toolchain"
+          - "hardware_measured.metadata.cann_version"
+          - "evidence.hardware.toolchain"
+        validation:
+          - "validation"
+          - "evidence.validation"
+        calibration:
+          - "calibration.calibration"
+          - "calibration"
+          - "evidence.calibration"
+        omitted_cases:
+          - "evidence.omitted_cases"
+          - "context.omitted_cases"
         comparison_group:
-          - "evidence.hardware.chip"
-          - "evidence.hardware.toolchain"
+          - ["context.environment.platform", "hardware_measured.metadata.platform", "hardware_measured.metadata.chip", "evidence.hardware.chip"]
+          - ["context.environment.toolchain", "hardware_measured.metadata.toolchain", "hardware_measured.metadata.cann_version", "evidence.hardware.toolchain"]
         knowledge_key_fields:
-          - "evidence.hardware.chip"
-          - "evidence.hardware.toolchain"
+          - ["context.environment.platform", "hardware_measured.metadata.platform", "hardware_measured.metadata.chip", "evidence.hardware.chip"]
+          - ["context.environment.toolchain", "hardware_measured.metadata.toolchain", "hardware_measured.metadata.cann_version", "evidence.hardware.toolchain"]
     contribute:
       - "hardware_fact"
       - "observation"

@@ -12,9 +12,7 @@ import sqlite3
 import uuid
 from pathlib import Path
 
-import yaml
-
-from .loader import REPO_ROOT, KnowledgeError, canonical_json, load_yaml_file, resolve_knowledge_root
+from .loader import KnowledgeError, canonical_json, load_yaml_file, resolve_knowledge_root, validate_schema
 from .online import (
     CONTRIBUTION_KINDS,
     connect_online_db,
@@ -25,40 +23,37 @@ from .trace import KEY_NAME_RE, sanitize_text, utcnow
 
 _NAT_RE = re.compile(r"(\d+)")
 SOURCE_NAMESPACE = "metax-knowledge"
-INSTANCE_KEYS = ("round", "node", "call_id", "attempt")
+INSTANCE_KEYS = ("round", "node", "call_id", "attempt", "trial_id", "trial")
 SUBSCRIPTION_SCHEMA_VERSION = "metax.subscription.v1"
 EVENT_SCHEMA_VERSION = "metax.contribution_event.v1"
-
-_ALLOWED_TOP_FIELDS = {
-    "schema_version",
-    "flow_id",
-    "domain",
-    "technology",
-    "description",
-    "stages",
-}
-_ALLOWED_DOMAINS = {"inference", "kernel", "metax", "runtime"}
-_ALLOWED_TRIGGERS = {"stage_completed", "candidate_verified", "task_completed"}
 _ALLOWED_FORMATS = {"json", "jsonl", "markdown", "text"}
 _ALLOWED_PROFILES = {"ops", "model", "general"}
-_ALLOWED_STAGE_FIELDS = {"id", "trigger", "artifacts", "extract", "contribute"}
-_ALLOWED_ARTIFACT_FIELDS = {"name", "path", "format", "required"}
 _PATH_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.*?\[\]-]+$")
 _PATH_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_SUBSCRIPTION_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "governance" / "schemas" / "subscription.schema.json"
+_SUBSCRIPTION_SCHEMA: dict | None = None
 
 
-def _natural_sort_key(path: Path):
-    return [int(tok) if tok.isdigit() else tok.casefold() for tok in _NAT_RE.split(path.name)]
+def _natural_sort_key(path: Path, base_dir: Path | None = None):
+    label = path.relative_to(base_dir).as_posix() if base_dir is not None else path.name
+    return [int(tok) if tok.isdigit() else tok.casefold() for tok in _NAT_RE.split(label)]
 
 
-def _sanitize_payload(value, *, depth: int = 0, max_depth: int = 8):
-    """Recursively sanitize nested dicts/lists without truncating deep metrics/config trees."""
+def _subscription_schema() -> dict:
+    global _SUBSCRIPTION_SCHEMA
+    if _SUBSCRIPTION_SCHEMA is None:
+        _SUBSCRIPTION_SCHEMA = json.loads(_SUBSCRIPTION_SCHEMA_PATH.read_text(encoding="utf-8"))
+    return _SUBSCRIPTION_SCHEMA
+
+
+def _sanitize_payload(value, *, depth: int = 0, max_depth: int = 10):
+    """Recursively sanitize nested dicts/lists without truncating correctness lists."""
     if depth > max_depth:
         return "<TRUNCATED>", 0
     count = 0
     if isinstance(value, dict):
         out = {}
-        for key in sorted(value, key=str)[:64]:
+        for key in sorted(value, key=str):
             ck, n = sanitize_text(key)
             count += n
             key_plain = str(ck).strip().strip("\"'")
@@ -72,7 +67,7 @@ def _sanitize_payload(value, *, depth: int = 0, max_depth: int = 8):
         return out, count
     if isinstance(value, list):
         items = []
-        for item in value[:50]:
+        for item in value:
             cv, m = _sanitize_payload(item, depth=depth + 1, max_depth=max_depth)
             items.append(cv)
             count += m
@@ -82,20 +77,12 @@ def _sanitize_payload(value, *, depth: int = 0, max_depth: int = 8):
     return sanitize_text(value)
 
 
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def _sha256_obj(obj) -> str:
     return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
 
 
 def _extract_path(root: dict, expr):
-    """Resolve a dot-path string or fallback list of paths; False/0 are valid values."""
+    """Resolve dot paths; empty string is missing, while False/0 are valid values."""
     paths = [expr] if isinstance(expr, str) else (expr if isinstance(expr, list) else [])
     for dotted in paths:
         if not isinstance(dotted, str) or not dotted.strip():
@@ -110,22 +97,28 @@ def _extract_path(root: dict, expr):
             else:
                 found = False
                 break
-        if found and cur is not None and not (isinstance(cur, dict) and not cur):
+        if found and cur is not None and cur != "" and not (isinstance(cur, dict) and not cur):
             return cur
     return None
+
+
+def _reject_non_finite(token: str):
+    raise ValueError(f"non-finite JSON number not allowed: {token}")
 
 
 def _parse_artifact_bytes(raw: bytes, fmt: str):
     text = raw.decode("utf-8", errors="replace")
     if fmt == "json":
-        return json.loads(text)
+        try:
+            return json.loads(text, parse_constant=_reject_non_finite)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise KnowledgeError("collect.invalid_json", f"invalid json artifact: {exc}", exit_code=3) from exc
     if fmt == "jsonl":
-        return [json.loads(line) for line in text.splitlines() if line.strip()]
+        try:
+            return [json.loads(line, parse_constant=_reject_non_finite) for line in text.splitlines() if line.strip()]
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise KnowledgeError("collect.invalid_json", f"invalid jsonl artifact: {exc}", exit_code=3) from exc
     return text[:8000]
-
-
-def _read_artifact(path: Path, fmt: str):
-    return _parse_artifact_bytes(path.read_bytes(), fmt)
 
 
 def _instance_identity(instance: dict | None, extra_metadata: dict | None) -> dict[str, str]:
@@ -135,14 +128,14 @@ def _instance_identity(instance: dict | None, extra_metadata: dict | None) -> di
         if isinstance(nested, dict):
             for key in INSTANCE_KEYS:
                 if nested.get(key) not in (None, ""):
-                    values[key] = str(nested[key])
+                    values[key] = sanitize_text(str(nested[key]))[0]
         for key in INSTANCE_KEYS:
             if extra_metadata.get(key) not in (None, ""):
-                values[key] = str(extra_metadata[key])
+                values[key] = sanitize_text(str(extra_metadata[key]))[0]
     if isinstance(instance, dict):
         for key in INSTANCE_KEYS:
             if instance.get(key) not in (None, ""):
-                values[key] = str(instance[key])
+                values[key] = sanitize_text(str(instance[key]))[0]
     return values
 
 
@@ -155,8 +148,7 @@ def _validate_artifact_path(path, source: str, label: str, *, allow_glob: bool =
         _invalid(source, f"{label}: invalid artifact path")
     if path.startswith("/") or re.match(r"^[A-Za-z]:", path):
         _invalid(source, f"{label}: absolute artifact path is forbidden: {path}")
-    parts = path.split("/")
-    for part in parts:
+    for part in path.split("/"):
         if not part or part in (".", ".."):
             _invalid(source, f"{label}: escaping artifact path is forbidden: {path}")
         if not allow_glob and any(ch in part for ch in "*?[]"):
@@ -166,101 +158,75 @@ def _validate_artifact_path(path, source: str, label: str, *, allow_glob: bool =
     return path
 
 
-def _validate_mapping_path(value, source: str, label: str) -> None:
+def _validate_mapping_path(value, source: str, label: str, artifact_names: set[str]) -> str:
     if not isinstance(value, str) or not value.strip():
         _invalid(source, f"{label}: mapping path must be a nonempty string")
     if "\\" in value or "\x00" in value:
         _invalid(source, f"{label}: invalid mapping path: {value!r}")
-    for part in value.strip().split("."):
+    parts = value.strip().split(".")
+    for part in parts:
         if not part or part in (".", "..") or not _PATH_KEY_RE.fullmatch(part):
             _invalid(source, f"{label}: invalid mapping path segment in {value!r}")
+    root_name = parts[0]
+    if root_name not in artifact_names and root_name not in {"context", "metadata"}:
+        _invalid(
+            source,
+            f"{label}: mapping root {root_name!r} is not a declared artifact or context/metadata",
+        )
+    return value
 
 
-def _validate_mapping_value(value, source: str, label: str, *, allow_list_of_lists: bool) -> None:
+def _normalize_mapping_value(value, source: str, label: str, *, artifact_names: set[str], allow_list_of_lists: bool):
     if isinstance(value, str):
-        _validate_mapping_path(value, source, label)
-        return
+        path = _validate_mapping_path(value, source, label, artifact_names)
+        return [path] if allow_list_of_lists else path
     if not isinstance(value, list) or not value:
         _invalid(source, f"{label}: mapping must be a path string or nonempty path list")
+    out = []
     for item in value:
         if isinstance(item, list):
             if not allow_list_of_lists or not item:
                 _invalid(source, f"{label}: nested path list is not allowed here")
-            for nested in item:
-                _validate_mapping_path(nested, source, label)
+            out.append([_validate_mapping_path(nested, source, label, artifact_names) for nested in item])
         else:
-            _validate_mapping_path(item, source, label)
+            out.append(_validate_mapping_path(item, source, label, artifact_names))
+    return out
 
 
 def validate_subscription(spec: dict, source: str = "<subscription>") -> dict:
-    """Validate the full subscription contract before any artifact path is opened."""
+    """Validate via loader.validate_schema plus semantic subscription checks; return normalized copy."""
     if not isinstance(spec, dict):
         raise KnowledgeError("subscription.invalid", f"{source}: must be a YAML mapping", exit_code=2)
-    unknown = set(spec) - _ALLOWED_TOP_FIELDS
-    if unknown:
-        _invalid(source, f"unsupported top-level fields: {', '.join(sorted(unknown))}")
-    if spec.get("schema_version") != SUBSCRIPTION_SCHEMA_VERSION:
-        raise KnowledgeError(
-            "subscription.invalid",
-            f"{source}: schema_version must be {SUBSCRIPTION_SCHEMA_VERSION}",
-            exit_code=2,
-        )
-    for req in ("flow_id", "domain", "stages"):
-        if not spec.get(req):
-            raise KnowledgeError("subscription.invalid", f"{source}: missing required field '{req}'", exit_code=2)
-    if not isinstance(spec["flow_id"], str):
-        _invalid(source, "flow_id must be a string")
-    if spec.get("domain") not in _ALLOWED_DOMAINS:
-        _invalid(source, f"unknown domain: {spec.get('domain')!r}")
-    if "technology" in spec and not isinstance(spec["technology"], str):
-        _invalid(source, "technology must be a string")
-    if "description" in spec and not isinstance(spec["description"], str):
-        _invalid(source, "description must be a string")
-    if not isinstance(spec["stages"], list) or not spec["stages"]:
-        _invalid(source, "stages must be a nonempty list")
+    for index, stage in enumerate(spec.get("stages") or []):
+        if isinstance(stage, dict) and stage.get("trigger") == "scheduled":
+            raise KnowledgeError(
+                "subscription.trigger_unsupported",
+                f"{source}: stages[{index}]: trigger 'scheduled' is unsupported until a real scheduler exists",
+                exit_code=2,
+            )
+    errs = validate_schema(spec, _subscription_schema(), source)
+    if errs:
+        first = errs[0]
+        _invalid(source, f"{first['field'] or 'root'}: {first['message']}")
+    flow_id = spec.get("flow_id")
+    if any(x in flow_id for x in ("/", "\\", "..")):
+        _invalid(source, "flow_id must be a safe nonempty identifier")
 
+    normalized = dict(spec)
+    normalized_stages = []
     seen_stage_ids: set[str] = set()
-    seen_stage_pairs: set[tuple[str, str]] = set()
     for index, stage in enumerate(spec["stages"]):
         label = f"stages[{index}]"
-        if not isinstance(stage, dict):
-            _invalid(source, f"{label}: must be a mapping")
-        extra = set(stage) - _ALLOWED_STAGE_FIELDS
-        if extra:
-            _invalid(source, f"{label}: unsupported fields {', '.join(sorted(extra))}")
+        stage = dict(stage)
         stage_id = stage.get("id")
         if not isinstance(stage_id, str) or not stage_id.strip():
             _invalid(source, f"{label}: id must be a nonempty string")
-        trigger = stage.get("trigger", "stage_completed")
-        if not isinstance(trigger, str) or not trigger.strip():
-            _invalid(source, f"{label}: trigger must be a nonempty string")
-        if trigger == "scheduled":
-            raise KnowledgeError(
-                "subscription.trigger_unsupported",
-                f"{source}: {label}: trigger 'scheduled' is unsupported until a real scheduler exists",
-                exit_code=2,
-            )
-        if trigger not in _ALLOWED_TRIGGERS:
-            _invalid(source, f"{label}: unsupported trigger {trigger!r}")
-        pair = (stage_id, trigger)
         if stage_id in seen_stage_ids:
             _invalid(source, f"{label}: duplicate stage id {stage_id!r}")
-        if pair in seen_stage_pairs:
-            _invalid(source, f"{label}: duplicate stage (id, trigger) {pair!r}")
         seen_stage_ids.add(stage_id)
-        seen_stage_pairs.add(pair)
-
-        artifacts = stage.get("artifacts")
-        if not isinstance(artifacts, list) or not artifacts:
-            _invalid(source, f"{label}.artifacts: must be a nonempty list")
         artifact_names: set[str] = set()
-        for j, artifact in enumerate(artifacts):
+        for j, artifact in enumerate(stage["artifacts"]):
             alabel = f"{label}.artifacts[{j}]"
-            if not isinstance(artifact, dict):
-                _invalid(source, f"{alabel}: must be a mapping")
-            aextra = set(artifact) - _ALLOWED_ARTIFACT_FIELDS
-            if aextra:
-                _invalid(source, f"{alabel}: unsupported fields {', '.join(sorted(aextra))}")
             aname = artifact.get("name")
             if not isinstance(aname, str) or not aname.strip():
                 _invalid(source, f"{alabel}: name must be a nonempty string")
@@ -268,50 +234,45 @@ def validate_subscription(spec: dict, source: str = "<subscription>") -> dict:
                 _invalid(source, f"{alabel}: duplicate artifact name {aname!r}")
             artifact_names.add(aname)
             _validate_artifact_path(artifact.get("path"), source, f"{alabel}.path")
-            fmt = artifact.get("format", "json")
-            if fmt not in _ALLOWED_FORMATS:
-                _invalid(source, f"{alabel}: unsupported format {fmt!r}")
-            if "required" in artifact and not isinstance(artifact["required"], bool):
-                _invalid(source, f"{alabel}: required must be a boolean")
-
         extract = stage.get("extract")
         if extract is not None:
-            if not isinstance(extract, dict):
-                _invalid(source, f"{label}.extract: must be a mapping")
-            eextra = set(extract) - {"profile", "mapping"}
-            if eextra:
-                _invalid(source, f"{label}.extract: unsupported fields {', '.join(sorted(eextra))}")
-            profile = extract.get("profile", "general")
-            if profile not in _ALLOWED_PROFILES:
-                _invalid(source, f"{label}.extract.profile: unsupported profile {profile!r}")
             mapping = extract.get("mapping")
             if mapping is not None:
-                if not isinstance(mapping, dict):
-                    _invalid(source, f"{label}.extract.mapping: must be a mapping")
+                new_mapping = {}
                 for key, value in mapping.items():
                     if not isinstance(key, str) or not _PATH_KEY_RE.fullmatch(key):
                         _invalid(source, f"{label}.extract.mapping: invalid alias {key!r}")
-                    if key in ("comparison_group", "knowledge_key_fields"):
-                        _validate_mapping_value(
-                            value, source, f"{label}.extract.mapping.{key}", allow_list_of_lists=True
-                        )
-                    else:
-                        _validate_mapping_value(
-                            value, source, f"{label}.extract.mapping.{key}", allow_list_of_lists=False
-                        )
-
+                    special = key in ("comparison_group", "knowledge_key_fields")
+                    new_mapping[key] = _normalize_mapping_value(
+                        value,
+                        source,
+                        f"{label}.extract.mapping.{key}",
+                        artifact_names=artifact_names,
+                        allow_list_of_lists=special,
+                    )
+                extract = dict(extract)
+                extract["mapping"] = new_mapping
+                stage["extract"] = extract
         contribute = stage.get("contribute")
         if contribute is not None:
-            if not isinstance(contribute, list):
-                _invalid(source, f"{label}.contribute: must be a list")
             seen_kinds: set[str] = set()
             for kind in contribute:
-                if not isinstance(kind, str) or kind not in CONTRIBUTION_KINDS:
-                    _invalid(source, f"{label}.contribute: unsupported kind {kind!r}")
                 if kind in seen_kinds:
                     _invalid(source, f"{label}.contribute: duplicate kind {kind!r}")
                 seen_kinds.add(kind)
-    return spec
+        normalized_stages.append(stage)
+    normalized["stages"] = normalized_stages
+    return normalized
+
+
+def _safe_flow_id(flow_id: str) -> str:
+    if not isinstance(flow_id, str) or not flow_id or any(x in flow_id for x in ("/", "\\", "..")):
+        raise KnowledgeError(
+            "subscription.invalid",
+            f"unsafe flow_id: {flow_id!r}",
+            exit_code=2,
+        )
+    return flow_id
 
 
 def load_subscription(
@@ -321,17 +282,37 @@ def load_subscription(
     subscription_path: Path | str | None = None,
 ) -> dict:
     """Load a subscription YAML by explicit path or from governance/subscriptions/."""
+    flow_id = _safe_flow_id(flow_id)
     if subscription_path:
         p = Path(subscription_path).expanduser().resolve()
-        return validate_subscription(load_yaml_file(p), str(p))
-
+        data = load_yaml_file(p)
+        if isinstance(data, dict) and data.get("flow_id") != flow_id:
+            raise KnowledgeError(
+                "subscription.invalid",
+                f"{p}: flow_id {data.get('flow_id')!r} does not match requested {flow_id!r}",
+                exit_code=2,
+            )
+        return validate_subscription(data, str(p))
     root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
-    sub_dir = root / "governance" / "subscriptions"
+    sub_dir = (root / "governance" / "subscriptions").resolve()
     direct = sub_dir / f"{flow_id}.yaml"
+    resolved = direct.resolve()
+    if not resolved.is_relative_to(sub_dir):
+        raise KnowledgeError("subscription.invalid", f"flow_id escapes subscriptions directory: {flow_id!r}", exit_code=2)
     if direct.is_file():
-        return validate_subscription(load_yaml_file(direct), str(direct))
+        data = load_yaml_file(direct)
+        if not isinstance(data, dict) or data.get("flow_id") != flow_id:
+            raise KnowledgeError(
+                "subscription.invalid",
+                f"{direct}: flow_id does not match requested {flow_id!r}",
+                exit_code=2,
+            )
+        return validate_subscription(data, str(direct))
     if sub_dir.is_dir():
         for p in sorted(sub_dir.glob("*.yaml")):
+            rp = p.resolve()
+            if not rp.is_relative_to(sub_dir):
+                continue
             data = load_yaml_file(p)
             if isinstance(data, dict) and data.get("flow_id") == flow_id:
                 return validate_subscription(data, str(p))
@@ -344,17 +325,25 @@ def load_subscription(
 
 def list_subscriptions(knowledge_root: Path | str | None = None) -> list[dict]:
     root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
-    sub_dir = root / "governance" / "subscriptions"
+    sub_dir = (root / "governance" / "subscriptions").resolve()
     if not sub_dir.is_dir():
         return []
-    return [validate_subscription(load_yaml_file(p), str(p)) for p in sorted(sub_dir.glob("*.yaml"))]
+    out = []
+    for p in sorted(sub_dir.glob("*.yaml")):
+        if not p.resolve().is_relative_to(sub_dir):
+            continue
+        out.append(validate_subscription(load_yaml_file(p), str(p)))
+    return out
 
 
 def _log_emit_error(knowledge_home: Path, record: dict) -> None:
-    log_dir = knowledge_home / "logs"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    with (log_dir / "emit_errors.jsonl").open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+    try:
+        log_dir = knowledge_home / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with (log_dir / "emit_errors.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+    except OSError:
+        return
 
 
 def _normalize_explicit_artifacts(artifacts) -> list[dict] | None:
@@ -389,9 +378,7 @@ def _match_explicit_artifact(declared: dict, explicit: list[dict]) -> dict | Non
         item_path = item.get("path")
         if not isinstance(item_path, str) or not item_path:
             continue
-        if item_path == path or fnmatch.fnmatch(item_path, path) or fnmatch.fnmatch(
-            Path(item_path).name, Path(path).name
-        ):
+        if item_path == path or fnmatch.fnmatch(item_path, path):
             return item
     return None
 
@@ -408,7 +395,7 @@ def _collect_explicit_artifact(
     fmt = item.get("format") or declared_fmt
     if fmt not in _ALLOWED_FORMATS:
         raise KnowledgeError("collect.invalid_format", f"artifact '{name}' has unsupported format {fmt!r}", exit_code=2)
-    if "format" in item and item["format"] != declared_fmt:
+    if item.get("format") is not None and item["format"] != declared_fmt:
         raise KnowledgeError(
             "collect.invalid_format",
             f"artifact '{name}' format {fmt!r} differs from subscription format {declared_fmt!r}",
@@ -416,9 +403,7 @@ def _collect_explicit_artifact(
         )
     if item.get("path") is not None:
         rel_path = item["path"]
-        _validate_artifact_path(
-            rel_path, source, f"artifact {name!r} path", allow_glob=False
-        )
+        _validate_artifact_path(rel_path, source, f"artifact {name!r} path", allow_glob=False)
     else:
         rel_path = declared["path"]
     if "bytes" in item and item["bytes"] is not None:
@@ -445,7 +430,10 @@ def _collect_explicit_artifact(
                 f"explicit artifact '{name}' path must be concrete: {rel_path}",
                 exit_code=3,
             )
-        target = (base_dir / str(rel_path)).resolve()
+        target_path = base_dir / str(rel_path)
+        if target_path.is_symlink():
+            raise KnowledgeError("collect.artifact_symlink", f"artifact '{name}' path is a symlink: {rel_path}", exit_code=3)
+        target = target_path.resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise KnowledgeError(
                 "collect.artifact_missing",
@@ -499,6 +487,43 @@ def _missing_comparison_part(value) -> bool:
     return False
 
 
+def _collect_glob_artifact(base_dir: Path, art: dict) -> tuple[Path, bytes, str]:
+    name = art["name"]
+    pattern = str(Path(glob.escape(str(base_dir))) / art["path"])
+    matches: list[Path] = []
+    for match in glob.glob(pattern):
+        candidate = Path(match)
+        if candidate.is_symlink():
+            raise KnowledgeError(
+                "collect.artifact_symlink",
+                f"artifact '{name}' matched symlink: {candidate}",
+                exit_code=3,
+            )
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(base_dir):
+            raise KnowledgeError(
+                "collect.artifact_escape",
+                f"artifact '{name}' escapes workdir: {candidate}",
+                exit_code=3,
+            )
+        if resolved.is_file():
+            matches.append(candidate)
+    matches.sort(key=lambda p: _natural_sort_key(p, base_dir))
+    if not matches:
+        if art.get("required", True):
+            raise KnowledgeError(
+                "collect.artifact_missing",
+                f"required artifact '{name}' not found at {art['path']}",
+                exit_code=3,
+            )
+        return None, None, ""
+    chosen = matches[-1]
+    if chosen.is_symlink() or not chosen.resolve().is_relative_to(base_dir):
+        raise KnowledgeError("collect.artifact_escape", f"artifact '{name}' path is unsafe: {chosen}", exit_code=3)
+    raw = chosen.read_bytes()
+    return chosen, raw, chosen.relative_to(base_dir).as_posix()
+
+
 def emit_stage(
     flow_id: str,
     stage_id: str,
@@ -534,8 +559,8 @@ def emit_stage(
                     "reason": "flow_unsubscribed",
                 }
             raise
-        stage = next((s for s in spec["stages"] if s.get("id") == stage_id), None)
-        if stage is None:
+        by_id = [s for s in spec["stages"] if s.get("id") == stage_id]
+        if not by_id:
             return {
                 "status": "skipped_unsubscribed",
                 "flow_id": flow_id,
@@ -543,8 +568,14 @@ def emit_stage(
                 "trigger": trigger,
                 "reason": "stage_unsubscribed",
             }
-        stage_trigger = str(stage.get("trigger") or "stage_completed")
-        if trigger is not None and str(trigger) != stage_trigger:
+        if trigger is None:
+            matching_stages = by_id
+        else:
+            matching_stages = [
+                s for s in by_id
+                if str(s.get("trigger") or "stage_completed") == str(trigger)
+            ]
+        if not matching_stages:
             return {
                 "status": "skipped_unsubscribed",
                 "flow_id": flow_id,
@@ -552,6 +583,14 @@ def emit_stage(
                 "trigger": trigger,
                 "reason": "trigger_unsubscribed",
             }
+        if len(matching_stages) != 1:
+            raise KnowledgeError(
+                "subscription.ambiguous_stage",
+                f"multiple stages match flow_id={flow_id!r} stage_id={stage_id!r}",
+                exit_code=2,
+            )
+        stage = matching_stages[0]
+        stage_trigger = str(stage.get("trigger") or "stage_completed")
 
         source_label = str(subscription_path or f"governance/subscriptions/{flow_id}.yaml")
         explicit = _normalize_explicit_artifacts(artifacts)
@@ -571,9 +610,7 @@ def emit_stage(
                             exit_code=3,
                         )
                     continue
-                value, ref = _collect_explicit_artifact(
-                    art, matched, base_dir=base_dir, source=source_label
-                )
+                value, ref = _collect_explicit_artifact(art, matched, base_dir=base_dir, source=source_label)
                 artifacts_data[name] = value
                 evidence_refs.append(ref)
                 continue
@@ -583,34 +620,24 @@ def emit_stage(
                     f"workdir is required to collect artifact '{name}'",
                     exit_code=3,
                 )
-            pattern = str(base_dir / art["path"])
-            matches = sorted(
-                (Path(m) for m in glob.glob(pattern) if Path(m).is_file()),
-                key=_natural_sort_key,
-            )
-            if not matches:
-                if art.get("required", True):
-                    raise KnowledgeError(
-                        "collect.artifact_missing",
-                        f"required artifact '{name}' not found at {art['path']}",
-                        exit_code=3,
-                    )
+            chosen, raw, rel_label = _collect_glob_artifact(base_dir, art)
+            if chosen is None:
                 continue
-            chosen = matches[-1]
-            raw = chosen.read_bytes()
             sha = hashlib.sha256(raw).hexdigest()
             artifacts_data[name] = _parse_artifact_bytes(raw, fmt)
-            rel_label = str(chosen.relative_to(base_dir)) if chosen.is_relative_to(base_dir) else chosen.name
             evidence_refs.append({"name": name, "rel_path": rel_label, "sha256": sha, "format": fmt})
 
-        extract_root = dict(artifacts_data)
-        extract_root["context"] = context if isinstance(context, dict) else {}
-        extract_root["metadata"] = extra_metadata if isinstance(extra_metadata, dict) else {}
+        clean_artifacts, art_redacted = _sanitize_payload(artifacts_data)
+        clean_context, context_redacted = _sanitize_payload(context or {})
+        clean_extra, extra_redacted = _sanitize_payload(extra_metadata or {})
+        redacted_count = art_redacted + context_redacted + extra_redacted
+        extract_root = dict(clean_artifacts) if isinstance(clean_artifacts, dict) else {}
+        extract_root["context"] = clean_context
+        extract_root["metadata"] = clean_extra
 
         extract = stage.get("extract") or {}
         mapping = extract.get("mapping") or {}
         profile = str(extract.get("profile") or "general")
-
         mapped: dict = {}
         for key, expr in mapping.items():
             if key in ("comparison_group", "knowledge_key_fields"):
@@ -621,6 +648,8 @@ def emit_stage(
                     mapped[key] = val
 
         cmp_exprs = mapping.get("comparison_group") or []
+        if isinstance(cmp_exprs, str):
+            cmp_exprs = [cmp_exprs]
         cmp_values: list[str] = []
         cmp_missing = False
         for expr in cmp_exprs:
@@ -629,22 +658,16 @@ def emit_stage(
                 cmp_missing = True
                 break
             cmp_values.append(_field_text(val))
-        key_parts = [
-            _field_text(_extract_path(extract_root, expr))
-            for expr in (mapping.get("knowledge_key_fields") or [])
-        ]
+        key_exprs = mapping.get("knowledge_key_fields") or []
+        if isinstance(key_exprs, str):
+            key_exprs = [key_exprs]
+        key_parts = [_field_text(_extract_path(extract_root, expr)) for expr in key_exprs]
 
         artifact_digest = _sha256_obj(evidence_refs)
         instance_identity = _instance_identity(instance, extra_metadata)
+        instance_json = canonical_json(instance_identity)
         event_id = "evt-" + _sha256_obj(
-            [
-                SOURCE_NAMESPACE,
-                flow_id,
-                str(run_id),
-                stage_id,
-                instance_identity,
-                artifact_digest,
-            ]
+            [SOURCE_NAMESPACE, flow_id, str(run_id), stage_id, instance_identity, artifact_digest]
         )[:16]
         if cmp_exprs and not cmp_missing:
             comparison_id = "cmp-" + _sha256_obj([spec["domain"], *cmp_values])[:12]
@@ -655,36 +678,8 @@ def emit_stage(
             for part in ([spec["domain"], *key_parts] if key_parts else [spec["domain"], flow_id])
         )
 
-        clean_mapped, redacted_count = _sanitize_payload(mapped)
-        clean_extra, extra_redacted = _sanitize_payload(extra_metadata or {})
-        clean_context, context_redacted = _sanitize_payload(context or {})
-        raw_failure = clean_mapped.get("failure_class")
+        raw_failure = mapped.get("failure_class")
         failure_class = str(raw_failure).strip().lower() if raw_failure not in (None, "") else ""
-
-        event = {
-            "schema_version": EVENT_SCHEMA_VERSION,
-            "source_namespace": SOURCE_NAMESPACE,
-            "event_id": event_id,
-            "flow_id": flow_id,
-            "run_id": str(run_id),
-            "stage_id": stage_id,
-            "trigger": stage_trigger,
-            "instance": instance_identity,
-            "domain": str(spec["domain"]),
-            "technology": str(spec.get("technology") or "unknown"),
-            "profile": profile,
-            "comparison_id": comparison_id,
-            "knowledge_key": knowledge_key,
-            "contribute": list(stage.get("contribute") or ["observation"]),
-            "failure_class": failure_class or None,
-            "data": clean_mapped,
-            "metadata": clean_extra,
-            "context": clean_context,
-            "evidence_refs": evidence_refs,
-            "redacted_count": redacted_count + extra_redacted + context_redacted,
-            "emitted_at": utcnow(),
-        }
-
         if failure_class == "env_anomaly":
             return {
                 "status": "skipped_env_anomaly",
@@ -694,17 +689,63 @@ def emit_stage(
                 "evidence_refs": evidence_refs,
             }
 
+        stage_contribute = (
+            list(stage["contribute"]) if stage.get("contribute") is not None else ["observation"]
+        )
         home = resolve_knowledge_home(knowledge_home)
         now = utcnow()
         con = connect_online_db(home)
         try:
+            con.execute("BEGIN IMMEDIATE")
+            prior_rows = con.execute(
+                """
+                SELECT event_id, artifact_digest FROM event_queue
+                WHERE flow_id = ? AND run_id = ? AND stage_id = ?
+                  AND instance_json = ? AND event_id <> ?
+                ORDER BY id DESC
+                """,
+                (flow_id, str(run_id), stage_id, instance_json, event_id),
+            ).fetchall()
+            supersedes_event_id = next(
+                (
+                    row["event_id"]
+                    for row in prior_rows
+                    if (row["artifact_digest"] or "") != artifact_digest
+                ),
+                None,
+            )
+            event = {
+                "schema_version": EVENT_SCHEMA_VERSION,
+                "source_namespace": SOURCE_NAMESPACE,
+                "event_id": event_id,
+                "flow_id": flow_id,
+                "run_id": str(run_id),
+                "stage_id": stage_id,
+                "trigger": stage_trigger,
+                "instance": instance_identity,
+                "domain": str(spec["domain"]),
+                "technology": str(spec.get("technology") or "unknown"),
+                "profile": profile,
+                "comparison_id": comparison_id,
+                "knowledge_key": knowledge_key,
+                "contribute": stage_contribute,
+                "failure_class": failure_class or None,
+                "data": mapped,
+                "metadata": clean_extra,
+                "context": clean_context,
+                "evidence_refs": evidence_refs,
+                "redacted_count": redacted_count,
+                "supersedes_event_id": supersedes_event_id,
+                "emitted_at": now,
+            }
             cur = con.execute(
                 """
                 INSERT OR IGNORE INTO event_queue (
                     task_kind, event_id, flow_id, run_id, stage_id,
                     comparison_id, knowledge_key, profile, status,
-                    payload_json, evidence_json, created_at, updated_at
-                ) VALUES ('distill', ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)
+                    payload_json, evidence_json, instance_json, artifact_digest,
+                    supersedes_event_id, created_at, updated_at
+                ) VALUES ('distill', ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     event_id,
@@ -716,12 +757,39 @@ def emit_stage(
                     profile,
                     json.dumps(event, ensure_ascii=False, sort_keys=True),
                     json.dumps(evidence_refs, ensure_ascii=False, sort_keys=True),
+                    instance_json,
+                    artifact_digest,
+                    supersedes_event_id,
                     now,
                     now,
                 ),
             )
+            if cur.rowcount == 1 and supersedes_event_id:
+                active_rows = con.execute(
+                    "SELECT entry_id, source_event_ids FROM online_entries WHERE status = 'active' AND source_event_ids LIKE ?",
+                    (f"%{supersedes_event_id}%",),
+                ).fetchall()
+                for entry in active_rows:
+                    try:
+                        entry_events = json.loads(entry["source_event_ids"] or "[]")
+                    except (TypeError, ValueError):
+                        continue
+                    if supersedes_event_id in set(entry_events):
+                        con.execute(
+                            """
+                            UPDATE online_entries
+                            SET status = 'pending_review', review_status = 'needs_review',
+                                invalidated_reason = 'same_instance_content_changed',
+                                revision = COALESCE(revision, 1) + 1, updated_at = ?
+                            WHERE entry_id = ?
+                            """,
+                            (now, entry["entry_id"]),
+                        )
             con.commit()
             status = "enqueued" if cur.rowcount == 1 else "duplicate"
+        except Exception:
+            con.rollback()
+            raise
         finally:
             con.close()
 
@@ -732,6 +800,7 @@ def emit_stage(
             "knowledge_key": knowledge_key,
             "instance": instance_identity,
             "evidence_refs": evidence_refs,
+            "supersedes_event_id": supersedes_event_id,
         }
     except Exception as exc:
         err_msg, _ = sanitize_text(str(exc))
@@ -742,7 +811,10 @@ def emit_stage(
             "run_id": str(run_id),
             "error": err_msg,
         }
-        _log_emit_error(home or resolve_knowledge_home(knowledge_home), record)
+        try:
+            _log_emit_error(home or resolve_knowledge_home(knowledge_home), record)
+        except OSError:
+            pass
         if not best_effort:
             raise
         return {"status": "error", "error": err_msg, "flow_id": flow_id, "stage_id": stage_id}
@@ -758,6 +830,7 @@ def enqueue_curation(
     run_id: str = "offline-curation",
     knowledge_home: Path | str | None = None,
     connection: sqlite3.Connection | None = None,
+    event_id: str | None = None,
 ) -> dict:
     """Enqueue an offline/online curation task (stale, error, refutation) for Agent processing."""
     home = None if connection is not None else resolve_knowledge_home(knowledge_home)
@@ -771,7 +844,11 @@ def enqueue_curation(
         "evidence_refs": list(evidence_refs or []),
         "created_at": utcnow(),
     }
-    event_id = "cur-" + _sha256_obj([signal_type, body["target_ids"], body["summary"], clean_payload])[:16]
+    if event_id is None:
+        event_id = "cur-" + _sha256_obj([signal_type, body["target_ids"], body["summary"], clean_payload])[:16]
+    else:
+        event_id = str(event_id)
+    body["event_id"] = event_id
     now = utcnow()
     own = connection is None
     con = connection or connect_online_db(home)
@@ -814,53 +891,96 @@ def claim_batch(
     event_id: str | None = None,
     limit: int = 10,
     lease_seconds: int = 600,
+    max_attempts: int | None = None,
     knowledge_home: Path | str | None = None,
 ) -> list[dict]:
-    """Atomically claim queued (or lease-expired) tasks; each claim mints a new lease_token."""
+    """Atomically claim runnable tasks; exhausted expired leases and corrupt rows are failed."""
     now_dt = _dt.datetime.now(_dt.timezone.utc)
     now = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     lease_until = (now_dt + _dt.timedelta(seconds=lease_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    attempt_limit_sql = "?" if max_attempts is not None else "COALESCE(max_attempts, 3)"
+    attempt_limit_params = [max(1, int(max_attempts))] if max_attempts is not None else []
     con = connect_online_db(knowledge_home)
     try:
         con.execute("BEGIN IMMEDIATE")
-        clauses = ["(status = 'queued' OR (status = 'processing' AND lease_until < ?))"]
-        params: list = [now]
+        filter_clauses = []
+        filter_params: list = []
         if task_kind and task_kind != "all":
-            clauses.append("task_kind = ?")
-            params.append(task_kind)
+            filter_clauses.append("task_kind = ?")
+            filter_params.append(task_kind)
         if run_id:
-            clauses.append("run_id = ?")
-            params.append(run_id)
+            filter_clauses.append("run_id = ?")
+            filter_params.append(run_id)
         if event_id:
-            clauses.append("event_id = ?")
-            params.append(event_id)
+            filter_clauses.append("event_id = ?")
+            filter_params.append(event_id)
+        extra = (" AND " + " AND ".join(filter_clauses)) if filter_clauses else ""
+        con.execute(
+            f"""
+            UPDATE event_queue
+            SET status = 'failed', error_message = 'max_attempts_exhausted',
+                lease_until = NULL, lease_token = NULL, updated_at = ?
+            WHERE status = 'processing' AND lease_until < ?
+              AND attempts >= {attempt_limit_sql} {extra}
+            """,
+            [now, now, *attempt_limit_params, *filter_params],
+        )
+        clauses = [
+            f"(status = 'queued' OR (status = 'processing' AND lease_until < ? "
+            f"AND attempts < {attempt_limit_sql}))"
+        ]
+        params_base: list = [now, *attempt_limit_params, *filter_params]
+        where_sql = " AND ".join(clauses)
+        if filter_clauses:
+            where_sql += " AND " + " AND ".join(filter_clauses)
         sql = f"""
             SELECT * FROM event_queue
-            WHERE {' AND '.join(clauses)}
+            WHERE {where_sql}
             ORDER BY id ASC
             LIMIT ?
         """
-        params.append(max(1, int(limit)))
-        rows = con.execute(sql, params).fetchall()
+        target = max(1, int(limit))
         claimed: list[dict] = []
-        for row in rows:
-            token = "lease-" + uuid.uuid4().hex
-            con.execute(
-                """
-                UPDATE event_queue
-                SET status = 'processing', attempts = attempts + 1,
-                    lease_until = ?, lease_token = ?, updated_at = ?
-                WHERE id = ?
-                """,
-                (lease_until, token, now, row["id"]),
-            )
-            item = dict(row)
-            item["payload"] = json.loads(item.pop("payload_json"))
-            item["evidence_refs"] = json.loads(item.pop("evidence_json"))
-            item["status"] = "processing"
-            item["attempts"] = int(row["attempts"]) + 1
-            item["lease_token"] = token
-            claimed.append(item)
+        while len(claimed) < target:
+            rows = con.execute(sql, [*params_base, target - len(claimed)]).fetchall()
+            if not rows:
+                break
+            for row in rows:
+                if len(claimed) >= target:
+                    break
+                try:
+                    payload = json.loads(row["payload_json"])
+                    evidence_refs = json.loads(row["evidence_json"])
+                    if not isinstance(payload, dict) or not isinstance(evidence_refs, list):
+                        raise ValueError("payload/evidence must be object/list")
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    con.execute(
+                        """
+                        UPDATE event_queue
+                        SET status = 'failed', error_message = 'corrupt_json_payload',
+                            lease_until = NULL, lease_token = NULL, updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (now, row["id"]),
+                    )
+                    continue
+                token = "lease-" + uuid.uuid4().hex
+                con.execute(
+                    """
+                    UPDATE event_queue
+                    SET status = 'processing', attempts = attempts + 1,
+                        lease_until = ?, lease_token = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (lease_until, token, now, row["id"]),
+                )
+                item = dict(row)
+                item["payload"] = payload
+                item["evidence_refs"] = evidence_refs
+                item["status"] = "processing"
+                item["attempts"] = int(row["attempts"]) + 1
+                item["lease_token"] = token
+                claimed.append(item)
         con.commit()
         return claimed
     except Exception:
@@ -932,18 +1052,21 @@ def retry_task(event_id: str, *, knowledge_home: Path | str | None = None) -> di
     """Explicitly requeue a finally-failed event by id, resetting its attempt budget."""
     con = connect_online_db(knowledge_home)
     try:
+        con.execute("BEGIN IMMEDIATE")
         row = con.execute(
             "SELECT status FROM event_queue WHERE event_id = ?", (event_id,)
         ).fetchone()
         if row is None:
+            con.rollback()
             return {"status": "not_found", "event_id": event_id}
         if row["status"] != "failed":
+            con.rollback()
             return {
                 "status": "not_retryable",
                 "event_id": event_id,
                 "current_status": row["status"],
             }
-        con.execute(
+        cur = con.execute(
             """
             UPDATE event_queue
             SET status = 'queued', error_message = NULL, result_json = NULL,
@@ -953,6 +1076,13 @@ def retry_task(event_id: str, *, knowledge_home: Path | str | None = None) -> di
             (utcnow(), event_id),
         )
         con.commit()
+        if cur.rowcount != 1:
+            latest = con.execute("SELECT status FROM event_queue WHERE event_id = ?", (event_id,)).fetchone()
+            return {
+                "status": "not_retryable",
+                "event_id": event_id,
+                "current_status": latest["status"] if latest else None,
+            }
         return {"status": "requeued", "event_id": event_id}
     except Exception:
         con.rollback()
@@ -981,31 +1111,51 @@ def task_state(
             return None
         item = dict(row)
         result_raw = item.pop("result_json", None)
-        item["result"] = json.loads(result_raw) if result_raw else None
-        item["payload"] = json.loads(item.pop("payload_json") or "{}")
-        item["evidence_refs"] = json.loads(item.pop("evidence_json") or "[]")
+        try:
+            item["result"] = json.loads(result_raw) if result_raw else None
+        except (TypeError, ValueError):
+            item["result"] = None
+        try:
+            item["payload"] = json.loads(item.pop("payload_json") or "{}")
+        except (TypeError, ValueError):
+            item["payload"] = {}
+        try:
+            item["evidence_refs"] = json.loads(item.pop("evidence_json") or "[]")
+        except (TypeError, ValueError):
+            item["evidence_refs"] = []
         return item
     finally:
         con.close()
 
 
 def queue_status(*, run_id: str | None = None, knowledge_home: Path | str | None = None) -> dict:
-    con = connect_online_db(knowledge_home)
+    con = open_online_db_readonly(knowledge_home)
+    if con is None:
+        return {"queue": {}, "online_entries": {}, "curation_audits": 0}
     try:
         where = "WHERE run_id = ?" if run_id else ""
         params = (run_id,) if run_id else ()
-        rows = con.execute(
-            f"SELECT task_kind, status, COUNT(*) AS cnt FROM event_queue {where} GROUP BY task_kind, status",
-            params,
-        ).fetchall()
+        try:
+            rows = con.execute(
+                f"SELECT task_kind, status, COUNT(*) AS cnt FROM event_queue {where} GROUP BY task_kind, status",
+                params,
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = []
         counts: dict[str, dict[str, int]] = {}
         for row in rows:
             counts.setdefault(row["task_kind"], {})[row["status"]] = int(row["cnt"])
-        online_rows = con.execute(
-            "SELECT status, COUNT(*) AS cnt FROM online_entries GROUP BY status"
-        ).fetchall()
+        try:
+            online_rows = con.execute(
+                "SELECT status, COUNT(*) AS cnt FROM online_entries GROUP BY status"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            online_rows = []
         online_counts = {r["status"]: int(r["cnt"]) for r in online_rows}
-        audit_count = con.execute("SELECT COUNT(*) FROM curation_audit").fetchone()[0]
+        try:
+            audit_count = con.execute("SELECT COUNT(*) FROM curation_audit").fetchone()[0]
+        except sqlite3.OperationalError:
+            audit_count = 0
         return {
             "queue": counts,
             "online_entries": online_counts,

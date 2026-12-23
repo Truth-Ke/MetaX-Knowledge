@@ -32,6 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     em.add_argument("--run-id", required=True)
     em.add_argument("--trigger", default=None)
     em.add_argument("--subscription", default=None)
+    em.add_argument("--instance-json", default=None, help="JSON object with instance identity fields")
+    em.add_argument("--context-json", default=None, help="JSON object with extraction context")
     em.add_argument("--strict", action="store_true", help="Fail with non-zero exit on error")
     em.add_argument("--json", action="store_true")
 
@@ -56,6 +58,22 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "emit":
+            instance = None
+            if args.instance_json is not None:
+                try:
+                    instance = json.loads(args.instance_json)
+                except json.JSONDecodeError as exc:
+                    raise KnowledgeError("collect.invalid_json", f"invalid --instance-json: {exc}", exit_code=2) from exc
+                if not isinstance(instance, dict):
+                    raise KnowledgeError("collect.invalid_json", "--instance-json must be a JSON object", exit_code=2)
+            context = None
+            if args.context_json is not None:
+                try:
+                    context = json.loads(args.context_json)
+                except json.JSONDecodeError as exc:
+                    raise KnowledgeError("collect.invalid_json", f"invalid --context-json: {exc}", exit_code=2) from exc
+                if not isinstance(context, dict):
+                    raise KnowledgeError("collect.invalid_json", "--context-json must be a JSON object", exit_code=2)
             res = emit_stage(
                 args.flow,
                 args.stage,
@@ -65,6 +83,8 @@ def main(argv=None) -> int:
                 knowledge_root=args.knowledge_root,
                 knowledge_home=args.knowledge_home,
                 subscription_path=args.subscription,
+                instance=instance,
+                context=context,
                 best_effort=not args.strict,
             )
             print(json.dumps(res, ensure_ascii=False, indent=None if args.json else 2))

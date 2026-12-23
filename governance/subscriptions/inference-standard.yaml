@@ -40,6 +40,11 @@ stages:
           - "result.stop_reason"
         workload_id: "result.workload_id"
         workload_fingerprint: "result.workload_fingerprint"
+        chip:
+          - "result.target.chip"
+          - "result.target.platform"
+          - "result.device.target"
+          - "context.environment.platform"
         final_stack: "result.final_stack"
         final_stack_sha256: "result.final_stack_sha256"
         speedup_vs_baseline: "result.speedup_vs_baseline"
@@ -47,11 +52,12 @@ stages:
         failure_class: "result.failure_class"
         comparison_group:
           - ["result.workload_id", "result.workload"]
-          - ["context.environment.platform", "result.target.platform", "result.device.target"]
+          - ["result.workload_fingerprint"]
+          - ["context.environment.platform", "result.target.chip", "result.target.platform", "result.device.target"]
           - ["context.environment.framework", "result.target.framework"]
         knowledge_key_fields:
           - ["result.workload_id", "result.workload"]
-          - ["context.environment.platform", "result.target.platform", "result.device.target"]
+          - ["context.environment.platform", "result.target.chip", "result.target.platform", "result.device.target"]
           - ["context.environment.framework", "result.target.framework"]
     contribute:
       - "optimization"

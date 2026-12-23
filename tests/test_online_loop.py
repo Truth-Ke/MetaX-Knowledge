@@ -295,7 +295,7 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
                         "source_event_ids": [],
                     },
                     {
-                        "contribution_kind": "observation",
+                        "contribution_kind": "hardware_fact",
                         "title": "disallowed kind",
                         "observed_fact": "Trial passed.",
                         "hypothesis": "",
@@ -805,7 +805,11 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
         self.assertEqual(uni["online"][0]["scope_match"], "exact")
 
         enq = enqueue_from_version_scan(
-            {"direct_hits": [{"card_id": "inference/vllm/guides/example"}], "potential_impacts": []},
+            {
+                "direct_hits": [{"card_id": "inference/vllm/guides/example"}],
+                "potential_impacts": [],
+                "changed_files": [{"path": "src/environ.py"}],
+            },
             knowledge_home=self.home,
         )
         self.assertEqual(enq["status"], "enqueued")
@@ -1753,7 +1757,7 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
                 "comparison": 1.5,
                 "accepted": True,
             },
-            "evidence_refs": [],
+            "evidence_refs": [{"name": "outbox", "rel_path": "round-1.json", "sha256": "a" * 64}],
         }
         record, reason = validate_candidate(
             {
@@ -1767,6 +1771,18 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
         self.assertIsNone(reason)
         self.assertIsNotNone(record)
         self.assertTrue(record["metrics"]["verification"]["passed"])
+        no_ev_akh = {**akh_event, "evidence_refs": []}
+        rec_no_ev, reason_no_ev = validate_candidate(
+            {
+                "contribution_kind": "optimization",
+                "title": "accepted akh without evidence",
+                "observed_fact": "Missing evidence refs must be blocked.",
+                "source_event_ids": ["evt-akh"],
+            },
+            {"evt-akh": no_ev_akh},
+        )
+        self.assertIsNone(rec_no_ev)
+        self.assertIn("requires_evidence", reason_no_ev or "")
 
     def test_edge_branches_lease_recovery_sanitizer_versioning_and_real_card_lint(self) -> None:
         from metax_knowledge.index import build_index
@@ -1840,7 +1856,7 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
                     {
                         "entries": [
                             {
-                                "contribution_kind": "failure",
+                                "contribution_kind": "observation",
                                 "title": "Deep metric test",
                                 "observed_fact": "p99_ms=18.4 verified on c500.",
                                 "hypothesis": "Keep config.",
@@ -1933,6 +1949,901 @@ class TestOnlineLoopAndCuration(unittest.TestCase):
         finally:
             con.close()
         self.assertEqual(indexed_cards, [(target_card, "deprecated")])
+
+
+    def test_wave1_event_security_single_string_falsy_sanitize_and_paths(self) -> None:
+        import os
+
+        spec = {
+            "schema_version": "metax.subscription.v1",
+            "flow_id": "wave1-sec",
+            "domain": "inference",
+            "technology": "vllm",
+            "stages": [
+                {
+                    "id": "done",
+                    "artifacts": [{"name": "obs", "path": "obs.json", "format": "json", "required": True}],
+                    "extract": {
+                        "profile": "general",
+                        "mapping": {
+                            "summary": ["obs.empty", "obs.real"],
+                            "empty_val": "obs.empty",
+                            "flag": "obs.flag",
+                            "count": "obs.count",
+                            "workload": "obs.workload",
+                            "comparison_group": "obs.workload",
+                            "knowledge_key_fields": "obs.workload",
+                        },
+                    },
+                    "contribute": [],
+                }
+            ],
+        }
+        normalized = validate_subscription(dict(spec))
+        mapping = normalized["stages"][0]["extract"]["mapping"]
+        self.assertEqual(mapping["comparison_group"], ["obs.workload"])
+        self.assertEqual(mapping["knowledge_key_fields"], ["obs.workload"])
+        bad_root = json.loads(json.dumps(spec))
+        bad_root["stages"][0]["extract"]["mapping"]["summary"] = "bogus.path"
+        with self.assertRaises(KnowledgeError):
+            validate_subscription(bad_root)
+
+        sub_path = self.tmp / "wave1-sec.yaml"
+        sub_path.write_text(json.dumps(spec), encoding="utf-8")
+        work = self.tmp / "sec-work"
+        work.mkdir()
+        (work / "obs.json").write_text(
+            json.dumps({"empty": "", "real": "fallback-ok", "flag": False, "count": 0, "workload": "alpha"}),
+            encoding="utf-8",
+        )
+        em = emit_stage(
+            "wave1-sec",
+            "done",
+            work,
+            run_id="r1",
+            subscription_path=sub_path,
+            knowledge_home=self.home,
+            context={"environment": {"platform": "c500"}},
+        )
+        self.assertEqual(em["status"], "enqueued")
+        self.assertFalse(em["comparison_id"].startswith("cmp-isolated-"))
+        self.assertEqual(em["knowledge_key"], "inference:alpha")
+        state = task_state(em["event_id"], knowledge_home=self.home)
+        self.assertEqual(state["payload"]["data"]["summary"], "fallback-ok")
+        self.assertIs(state["payload"]["data"]["flag"], False)
+        self.assertEqual(state["payload"]["data"]["count"], 0)
+        self.assertEqual(state["payload"]["contribute"], [])
+
+        # Sensitive value must be sanitized before comparison_id/knowledge_key are built.
+        secret_path = "/" + "home" + "/alice/secret-workload"
+        (work / "obs.json").write_text(
+            json.dumps({"empty": "", "real": "ok", "flag": False, "count": 0, "workload": secret_path}),
+            encoding="utf-8",
+        )
+        em2 = emit_stage(
+            "wave1-sec",
+            "done",
+            work,
+            run_id="r2",
+            subscription_path=sub_path,
+            knowledge_home=self.home,
+            context={"environment": {"platform": "c500"}},
+        )
+        home_prefix = "/" + "home/"
+        self.assertNotIn(home_prefix, em2["comparison_id"])
+        self.assertNotIn(home_prefix, em2["knowledge_key"])
+        self.assertNotIn("alice", em2["knowledge_key"])
+        state2 = task_state(em2["event_id"], knowledge_home=self.home)
+        self.assertNotIn("alice", json.dumps(state2["payload"], ensure_ascii=False))
+
+        # Explicit artifact path mismatch must not fall back to bare filename.
+        other = work / "other"
+        other.mkdir()
+        (other / "obs.json").write_text(json.dumps({"workload": "wrong"}), encoding="utf-8")
+        with self.assertRaises(KnowledgeError):
+            emit_stage(
+                "wave1-sec",
+                "done",
+                work,
+                run_id="explicit-path",
+                subscription_path=sub_path,
+                knowledge_home=self.home,
+                artifacts=[{"path": "other/obs.json", "format": "json", "content": {"workload": "wrong"}}],
+                best_effort=False,
+            )
+
+        # Glob-discovered symlink escape is rejected.
+        sym_work = self.tmp / "sym-work"
+        sym_work.mkdir()
+        outside = self.tmp / "outside-secret.json"
+        outside.write_text(json.dumps({"workload": "secret"}), encoding="utf-8")
+        os.symlink(outside, sym_work / "obs.json")
+        sym_res = emit_stage(
+            "wave1-sec",
+            "done",
+            sym_work,
+            run_id="sym",
+            subscription_path=sub_path,
+            knowledge_home=self.home,
+            best_effort=True,
+        )
+        self.assertEqual(sym_res["status"], "error")
+        self.assertIn("symlink", sym_res["error"])
+
+        # flow_id traversal and subscription symlink escape are rejected.
+        with self.assertRaises(KnowledgeError):
+            from metax_knowledge.events import load_subscription
+
+            load_subscription("../escape", knowledge_root=REPO_ROOT)
+        fake_root = self.tmp / "fake-kb-sub"
+        sub_dir = fake_root / "governance" / "subscriptions"
+        sub_dir.mkdir(parents=True)
+        outside_sub = self.tmp / "outside-sub.yaml"
+        outside_sub.write_text(json.dumps({**spec, "flow_id": "escape"}), encoding="utf-8")
+        os.symlink(outside_sub, sub_dir / "escape.yaml")
+        with self.assertRaises(KnowledgeError):
+            load_subscription("escape", knowledge_root=fake_root)
+
+        missing = self.tmp / "queue-status-missing"
+        self.assertEqual(queue_status(knowledge_home=missing)["curation_audits"], 0)
+        self.assertFalse(missing.exists())
+
+    def test_wave1_queue_corrupt_json_and_exhausted_lease(self) -> None:
+        home = self.tmp / "q-reliable"
+        con = connect_online_db(home)
+        now = "2026-01-01T00:00:00Z"
+        try:
+            for event_id, status, attempts, max_attempts, payload, lease in [
+                ("evt-corrupt", "queued", 0, 3, "not-json", None),
+                ("evt-expired", "processing", 2, 2, "{}", "2020-01-01T00:00:00Z"),
+                ("evt-healthy", "queued", 0, 3, '{"ok": true}', None),
+            ]:
+                con.execute(
+                    """
+                    INSERT INTO event_queue (
+                        task_kind, event_id, flow_id, run_id, stage_id,
+                        comparison_id, knowledge_key, profile, status,
+                        payload_json, evidence_json, attempts, lease_until,
+                        max_attempts, created_at, updated_at
+                    ) VALUES ('curate', ?, 'curation', 'r', 'sig', 'cmp', 'key', 'general', ?, ?, '[]', ?, ?, ?, ?, ?)
+                    """,
+                    (event_id, status, payload, attempts, lease, max_attempts, now, now),
+                )
+            con.commit()
+        finally:
+            con.close()
+        claimed = claim_batch(limit=1, knowledge_home=home)
+        self.assertEqual([c["event_id"] for c in claimed], ["evt-healthy"])
+        con = connect_online_db(home)
+        try:
+            rows = {
+                r["event_id"]: dict(r)
+                for r in con.execute("SELECT event_id, status, error_message FROM event_queue").fetchall()
+            }
+        finally:
+            con.close()
+        self.assertEqual(rows["evt-corrupt"]["status"], "failed")
+        self.assertEqual(rows["evt-corrupt"]["error_message"], "corrupt_json_payload")
+        self.assertEqual(rows["evt-expired"]["status"], "failed")
+        self.assertEqual(rows["evt-expired"]["error_message"], "max_attempts_exhausted")
+
+    def test_wave1_same_instance_change_supersedes_and_pending_review(self) -> None:
+        spec = {
+            "schema_version": "metax.subscription.v1",
+            "flow_id": "wave1-instance",
+            "domain": "kernel",
+            "technology": "maca",
+            "stages": [
+                {
+                    "id": "done",
+                    "artifacts": [{"name": "out", "path": "out.json", "format": "json", "required": True}],
+                    "extract": {"profile": "general", "mapping": {"metrics": "out.metrics"}},
+                    "contribute": ["observation"],
+                }
+            ],
+        }
+        sub_path = self.tmp / "wave1-instance.yaml"
+        sub_path.write_text(json.dumps(spec), encoding="utf-8")
+        work = self.tmp / "inst-work"
+        work.mkdir()
+        (work / "out.json").write_text(json.dumps({"metrics": {"v": 1}}), encoding="utf-8")
+        e1 = emit_stage(
+            "wave1-instance", "done", work, run_id="run",
+            subscription_path=sub_path, knowledge_home=self.home,
+            instance={"trial_id": "trial-1"},
+        )
+        entry = upsert_entry(
+            knowledge_key=e1["knowledge_key"],
+            comparison_id=e1["comparison_id"],
+            domain="kernel",
+            technology="maca",
+            contribution_kind="observation",
+            title="Instance observation",
+            observed_fact="v=1",
+            evidence_refs=[{"name": "out", "rel_path": "out.json", "sha256": "a" * 64}],
+            source_event_ids=[e1["event_id"]],
+            knowledge_home=self.home,
+        )
+        (work / "out.json").write_text(json.dumps({"metrics": {"v": 2}}), encoding="utf-8")
+        e2 = emit_stage(
+            "wave1-instance", "done", work, run_id="run",
+            subscription_path=sub_path, knowledge_home=self.home,
+            instance={"trial_id": "trial-1"},
+        )
+        self.assertEqual(e2["supersedes_event_id"], e1["event_id"])
+        state2 = task_state(e2["event_id"], knowledge_home=self.home)
+        self.assertEqual(state2["supersedes_event_id"], e1["event_id"])
+        self.assertEqual(state2["instance_json"], '{"trial_id":"trial-1"}')
+        self.assertTrue(state2["artifact_digest"])
+        updated = get_entry(entry["entry_id"], knowledge_home=self.home)
+        self.assertEqual(updated["status"], "pending_review")
+        self.assertEqual(updated["review_status"], "needs_review")
+        # A different trial identity is not a revision of trial-1.
+        (work / "out.json").write_text(json.dumps({"metrics": {"v": 3}}), encoding="utf-8")
+        e3 = emit_stage(
+            "wave1-instance", "done", work, run_id="run",
+            subscription_path=sub_path, knowledge_home=self.home,
+            instance={"trial_id": "trial-2"},
+        )
+        self.assertIsNone(e3["supersedes_event_id"])
+        # approve only works for pending_review, never resurrects withdrawn/rejected.
+        approved = curate_online_entry(
+            entry["entry_id"], "approve", actor="human:t", rationale="ok",
+            knowledge_home=self.home,
+        )
+        self.assertEqual(approved["entry"]["status"], "active")
+        with self.assertRaises(KnowledgeError):
+            curate_online_entry(
+                entry["entry_id"], "approve", actor="human:t", rationale="again",
+                knowledge_home=self.home,
+            )
+
+    def test_wave1_upsert_resurrection_strip_version_reuse_and_idempotent(self) -> None:
+        def create(key: str, event_id: str, title: str = "Entry") -> dict:
+            return upsert_entry(
+                knowledge_key=f"inference:{key}:c500",
+                comparison_id=f"cmp-{key}",
+                domain="inference",
+                technology="vllm",
+                contribution_kind="failure",
+                title=title,
+                observed_fact="fact",
+                platform="c500",
+                framework="vllm",
+                evidence_refs=[{"name": "e", "rel_path": "e.json", "sha256": "b" * 64}],
+                source_event_ids=[event_id],
+                knowledge_home=self.home,
+            )
+
+        base = create("mixed", "evt-old-bad")
+        curate_online_entry(
+            base["entry_id"], "reject", actor="human:t", rationale="bad",
+            knowledge_home=self.home,
+        )
+        fresh = upsert_entry(
+            knowledge_key="inference:mixed:c500",
+            comparison_id="cmp-mixed-new",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="failure",
+            title="Fresh mixed",
+            observed_fact="new fact",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e2", "rel_path": "e2.json", "sha256": "c" * 64}],
+            source_event_ids=["evt-old-bad", "evt-new-good"],
+            knowledge_home=self.home,
+        )
+        self.assertEqual(fresh["status"], "active")
+        self.assertEqual(fresh["source_event_ids"], ["evt-new-good"])
+        self.assertEqual(fresh["stripped_source_event_ids"], ["evt-old-bad"])
+        self.assertEqual(get_entry(base["entry_id"], knowledge_home=self.home)["status"], "rejected")
+
+        # Cross-entry: an archived event on another logical base must not block this entry.
+        other = create("other-base", "evt-cross-shared")
+        curate_online_entry(
+            other["entry_id"], "reject", actor="human:t", rationale="bad other",
+            knowledge_home=self.home,
+        )
+        cross = upsert_entry(
+            knowledge_key="inference:cross-target:c500",
+            comparison_id="cmp-cross",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="failure",
+            title="Cross target",
+            observed_fact="fact",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e", "rel_path": "e.json", "sha256": "b" * 64}],
+            source_event_ids=["evt-cross-shared"],
+            knowledge_home=self.home,
+        )
+        self.assertEqual(cross["status"], "active")
+
+        # Reuse existing active version row rather than minting -v3/-v4 duplicates.
+        ver_base = create("version", "evt-v1")
+        curate_online_entry(
+            ver_base["entry_id"], "supersede", actor="human:t", rationale="new",
+            knowledge_home=self.home,
+        )
+        v2 = upsert_entry(
+            knowledge_key="inference:version:c500",
+            comparison_id="cmp-v2",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="failure",
+            title="v2",
+            observed_fact="v2 fact",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e", "rel_path": "e.json", "sha256": "b" * 64}],
+            source_event_ids=["evt-v2"],
+            knowledge_home=self.home,
+        )
+        self.assertEqual(v2["entry_id"], f"{ver_base['entry_id']}-v2")
+        v2_again = upsert_entry(
+            knowledge_key="inference:version:c500",
+            comparison_id="cmp-v3",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="failure",
+            title="v2 updated",
+            observed_fact="v3 fact",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e3", "rel_path": "e3.json", "sha256": "d" * 64}],
+            source_event_ids=["evt-v3"],
+            knowledge_home=self.home,
+        )
+        self.assertEqual(v2_again["entry_id"], v2["entry_id"])
+        active_versions = [
+            e for e in list_entries(status="active", knowledge_key="inference:version:c500", knowledge_home=self.home)
+        ]
+        self.assertEqual([e["entry_id"] for e in active_versions], [v2["entry_id"]])
+
+        # Idempotent re-upsert with identical events/core fields does not bump revision.
+        idem = create("idem", "evt-idem", "Same title")
+        same_args = dict(
+            knowledge_key="inference:idem:c500",
+            comparison_id="cmp-idem",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="failure",
+            title="Same title",
+            observed_fact="fact",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e", "rel_path": "e.json", "sha256": "b" * 64}],
+            source_event_ids=["evt-idem"],
+            knowledge_home=self.home,
+        )
+        again = upsert_entry(**same_args)
+        self.assertEqual(again["revision"], idem["revision"])
+        changed = upsert_entry(**{**same_args, "title": "Changed title"})
+        self.assertEqual(changed["revision"], idem["revision"] + 1)
+
+    def test_wave1_online_strict_scope_case_budget_and_cli_access(self) -> None:
+        opt = upsert_entry(
+            knowledge_key="Inference:StrictCase",
+            comparison_id="cmp-opt",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="optimization",
+            title="strict marker opt",
+            observed_fact="strict marker observation.",
+            framework=None,
+            knowledge_home=self.home,
+        )
+        obs = upsert_entry(
+            knowledge_key="inference:strictcase",
+            comparison_id="cmp-obs",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="observation",
+            title="strict marker obs",
+            observed_fact="strict marker observation.",
+            framework=None,
+            knowledge_home=self.home,
+        )
+        hits = search_online("strict marker", platform="c500", knowledge_home=self.home)
+        self.assertEqual([h["entry_id"] for h in hits], [obs["entry_id"]])
+        self.assertEqual(search_online(None, knowledge_key="INFERENCE:STRICTCASE", knowledge_home=self.home)[0]["entry_id"] in {opt["entry_id"], obs["entry_id"]}, True)
+        # Explicit framework filters are strict for NULL framework rows.
+        self.assertEqual(search_online("strict marker", framework="vllm", knowledge_home=self.home), [])
+        # Oversized item 0 must not hide a smaller item behind it.
+        selected_off, selected_on, budget = _apply_result_budget(
+            [
+                {"layer": "offline", "id": "huge", "pad": "x" * 1000},
+                {"layer": "offline", "id": "small", "pad": "y"},
+            ],
+            [],
+            limit=1,
+            max_total_chars=120,
+        )
+        self.assertEqual([i["id"] for i in selected_off], ["small"])
+        self.assertEqual(selected_on, [])
+        self.assertTrue(budget["truncated"])
+
+        import contextlib
+        import io
+        import knowledge_query
+
+        buf = io.StringIO()
+        with mock.patch.object(knowledge_query, "resolve_knowledge_root", side_effect=AssertionError("root resolved")):
+            with contextlib.redirect_stdout(buf):
+                rc = knowledge_query.main(
+                    [
+                        "unified",
+                        "strict marker",
+                        "--no-offline",
+                        "--knowledge-home",
+                        str(self.home),
+                        "--json",
+                    ]
+                )
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(payload["data"]["budget"]["max_total_chars"], 12000)
+        self.assertEqual(payload["data"]["counts"]["online"], 2)
+
+        # --no-online must not open Online DB at all (including exclusions).
+        buf2 = io.StringIO()
+        with mock.patch("metax_knowledge.online.open_online_db_readonly", side_effect=AssertionError("online opened")):
+            with contextlib.redirect_stdout(buf2):
+                rc2 = knowledge_query.main(
+                    [
+                        "unified",
+                        "anything",
+                        "--no-online",
+                        "--knowledge-home",
+                        str(self.home),
+                        "--json",
+                    ]
+                )
+        self.assertEqual(rc2, 0)
+        out2 = json.loads(buf2.getvalue())["data"]
+        self.assertEqual(out2["online"], [])
+
+    def test_wave1_evidence_all_kinds_metrics_and_60_cases(self) -> None:
+        from metax_knowledge.evidence import derive_verification, validate_candidate
+
+        def base_event(eid: str, contributes, data, comparison_id="cmp-good"):
+            return {
+                "event_id": eid,
+                "flow_id": "wave1",
+                "stage_id": "done",
+                "domain": "inference",
+                "technology": "vllm",
+                "comparison_id": comparison_id,
+                "knowledge_key": "inference:wave1:c500",
+                "contribute": contributes,
+                "data": data,
+                "evidence_refs": [{"name": "ev", "rel_path": "ev.json", "sha256": "a" * 64}],
+            }
+
+        def candidate(kind: str, ids, fact="Verified claim."):
+            return {"contribution_kind": kind, "title": "t", "observed_fact": fact, "source_event_ids": ids}
+
+        passed_data = {"verification": {"verdict": "pass", "exact": True}, "comparison": 1.5, "metrics": {}, "baseline": {}}
+        isolated = base_event("evt-iso", ["optimization"], passed_data, comparison_id="cmp-isolated-abc")
+        rec, reason = validate_candidate(candidate("optimization", ["evt-iso"]), {"evt-iso": isolated})
+        self.assertIsNone(rec)
+        self.assertIn("isolated", reason)
+
+        good = base_event("evt-good", ["optimization"], passed_data, comparison_id="cmp-1")
+        bad_iso = base_event("evt-second-bad", ["optimization"], passed_data, comparison_id="cmp-isolated-2")
+        rec, reason = validate_candidate(
+            candidate("optimization", ["evt-good", "evt-second-bad"]),
+            {"evt-good": good, "evt-second-bad": bad_iso},
+        )
+        self.assertIsNone(rec)
+        self.assertIn("isolated", reason)
+
+        # failure/hypothesis_refuted require actual failure evidence.
+        passing_event = base_event("evt-pass-f", ["failure", "hypothesis_refuted"], passed_data)
+        for kind in ("failure", "hypothesis_refuted"):
+            rec, reason = validate_candidate(candidate(kind, ["evt-pass-f"]), {"evt-pass-f": passing_event})
+            self.assertIsNone(rec)
+            self.assertIn("requires_failure_evidence", reason)
+        failing_event = base_event(
+            "evt-fail",
+            ["failure", "hypothesis_refuted"],
+            {"verification": {"verdict": "reject", "exact": False}, "comparison": 0.5, "metrics": {}},
+        )
+        for kind in ("failure", "hypothesis_refuted"):
+            rec, reason = validate_candidate(candidate(kind, ["evt-fail"]), {"evt-fail": failing_event})
+            self.assertIsNotNone(rec, reason)
+
+        # hardware_fact/constraint verdict allowlist and observation gates.
+        for kind in ("hardware_fact", "constraint"):
+            for bad_verdict in (None, "incomplete", "cancelled", "skipped", "stop", "escalate", "error", "timeout"):
+                data = {"verification": {"verdict": bad_verdict} if bad_verdict is not None else {}, "metrics": {}}
+                ev = base_event(f"evt-{kind}-{bad_verdict}", [kind], data)
+                rec, reason = validate_candidate(candidate(kind, [ev["event_id"]]), {ev["event_id"]: ev})
+                self.assertIsNone(rec, f"{kind} should reject {bad_verdict}")
+                self.assertTrue(reason.startswith("evidence_gate:"))
+            ok_ev = base_event(
+                f"evt-{kind}-ok",
+                [kind],
+                {"verification": {"verdict": "verified", "exact": True}, "metrics": {}},
+            )
+            rec, reason = validate_candidate(candidate(kind, [ok_ev["event_id"]]), {ok_ev["event_id"]: ok_ev})
+            self.assertIsNotNone(rec, reason)
+        for kind in ("observation", "api_behavior", "env_behavior"):
+            for state in ("cancelled", "skipped"):
+                ev = base_event(
+                    f"evt-{kind}-{state}", [kind],
+                    {"verification": {"verdict": state}, "metrics": {}},
+                )
+                rec, reason = validate_candidate(candidate(kind, [ev["event_id"]]), {ev["event_id"]: ev})
+                self.assertIsNone(rec)
+            empty_ev = base_event(f"evt-{kind}-empty", [kind], {"verification": {"verdict": "pass"}, "metrics": {}})
+            empty_ev["evidence_refs"] = []
+            rec, reason = validate_candidate(candidate(kind, [empty_ev["event_id"]]), {empty_ev["event_id"]: empty_ev})
+            self.assertIsNone(rec)
+            ok_obs = base_event(f"evt-{kind}-ok", [kind], {"verification": {"verdict": "pass"}, "metrics": {}})
+            rec, reason = validate_candidate(candidate(kind, [ok_obs["event_id"]]), {ok_obs["event_id"]: ok_obs})
+            self.assertIsNotNone(rec, reason)
+
+        # Lower-is-better metric speedup direction and cross-metric division rejection.
+        lat_reg = base_event(
+            "evt-lat-reg", ["optimization"],
+            {"verification": {"verdict": "pass", "exact": True}, "metrics": {"latency_ms": 200.0}, "baseline": {"latency_ms": 100.0}},
+        )
+        rec, reason = validate_candidate(candidate("optimization", ["evt-lat-reg"]), {"evt-lat-reg": lat_reg})
+        self.assertIsNone(rec)
+        self.assertIn("no_verified_gain", reason)
+        lat_ok = base_event(
+            "evt-lat-ok", ["optimization"],
+            {"verification": {"verdict": "pass", "exact": True}, "metrics": {"latency_ms": 50.0}, "baseline": {"latency_ms": 100.0}},
+        )
+        rec, reason = validate_candidate(candidate("optimization", ["evt-lat-ok"]), {"evt-lat-ok": lat_ok})
+        self.assertIsNotNone(rec, reason)
+        self.assertEqual(rec["metrics"]["verification"]["speedup"], 2.0)
+        cross = base_event(
+            "evt-cross-metric", ["optimization"],
+            {"verification": {"verdict": "pass", "exact": True}, "metrics": {"elapsed": 0.9}, "baseline": {"throughput": 100.0}, "comparison": 1.5},
+        )
+        rec, reason = validate_candidate(candidate("optimization", ["evt-cross-metric"]), {"evt-cross-metric": cross})
+        self.assertIsNone(rec)
+        self.assertIn("comparison_metric_mismatch", reason)
+
+        # 60-case AKH failing case #55 must preserve every case and stay exact=False.
+        cases = [{"id": f"case-{i}", "correct": i != 54} for i in range(60)]
+        akh = base_event(
+            "evt-akh60", ["optimization"],
+            {"verification": {"approved": True, "issues": []}, "metrics": {"cases": cases}, "comparison": 1.5, "accepted": True},
+        )
+        facts = derive_verification(akh)
+        self.assertEqual(facts["exact"], False)
+        rec, reason = validate_candidate(candidate("optimization", ["evt-akh60"]), {"evt-akh60": akh})
+        self.assertIsNone(rec)
+        self.assertIn("optimization_requires_verified_comparison", reason)
+
+        # End-to-end emit must not truncate the cases list before evidence gating.
+        spec = {
+            "schema_version": "metax.subscription.v1",
+            "flow_id": "wave1-akh",
+            "domain": "kernel",
+            "technology": "maca",
+            "stages": [
+                {
+                    "id": "done",
+                    "artifacts": [{"name": "out", "path": "out.json", "format": "json", "required": True}],
+                    "extract": {
+                        "profile": "general",
+                        "mapping": {
+                            "metrics": "out.metrics",
+                            "verification": "out.verification",
+                            "comparison": "out.comparison",
+                            "accepted": "out.accepted",
+                            "comparison_group": "out.operator",
+                            "knowledge_key_fields": "out.operator",
+                        },
+                    },
+                    "contribute": ["optimization"],
+                }
+            ],
+        }
+        sub_path = self.tmp / "wave1-akh.yaml"
+        sub_path.write_text(json.dumps(spec), encoding="utf-8")
+        work = self.tmp / "akh-work"
+        work.mkdir()
+        (work / "out.json").write_text(
+            json.dumps({"metrics": {"cases": cases}, "verification": {"approved": True}, "comparison": 1.5, "accepted": True, "operator": "gemm"}),
+            encoding="utf-8",
+        )
+        em = emit_stage(
+            "wave1-akh", "done", work, run_id="akh",
+            subscription_path=sub_path, knowledge_home=self.home,
+        )
+        event = task_state(em["event_id"], knowledge_home=self.home)["payload"]
+        self.assertEqual(len(event["data"]["metrics"]["cases"]), 60)
+        rec, reason = validate_candidate(
+            candidate("optimization", [em["event_id"]]),
+            {em["event_id"]: event},
+        )
+        self.assertIsNone(rec)
+        self.assertIn("correctness_failed", reason)
+
+    def test_wave1_worker_supersede_enqueue_isolation_json_and_daemon(self) -> None:
+        # LLM supersede_online must enqueue a curate task, not mutate the entry directly.
+        entry = upsert_entry(
+            knowledge_key="inference:super:c500",
+            comparison_id="cmp-super",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="failure",
+            title="supersede target",
+            observed_fact="fact",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e", "rel_path": "e.json", "sha256": "a" * 64}],
+            source_event_ids=["evt-super"],
+            knowledge_home=self.home,
+        )
+        work = self.tmp / "super-work"
+        work.mkdir()
+        (work / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=1, candidate_exact=False)), encoding="utf-8"
+        )
+        em = self._emit_recipe(work, run_id="super-run", round_no=1)
+
+        def super_agent(_kind, _prompt):
+            return {
+                "entries": [],
+                "supersede_online": [
+                    {"entry_id": entry["entry_id"], "reason": "newer observation"}
+                ],
+            }
+
+        res = knowledge_worker.process_once(
+            knowledge_root=REPO_ROOT, knowledge_home=self.home, mode="distill",
+            agent_runner=super_agent,
+        )
+        self.assertEqual(res["distilled"], 0)
+        self.assertEqual(get_entry(entry["entry_id"], knowledge_home=self.home)["status"], "active")
+        con = connect_online_db(self.home)
+        try:
+            rows = con.execute(
+                "SELECT event_id, status, payload_json FROM event_queue WHERE task_kind = 'curate'"
+            ).fetchall()
+        finally:
+            con.close()
+        self.assertTrue(any("supersede_online" in row["payload_json"] for row in rows))
+        self.assertEqual(task_state(em["event_id"], knowledge_home=self.home)["status"], "done")
+
+        # One failing record must not roll back healthy siblings in the same comparison group.
+        work2 = self.tmp / "isolate-work"
+        work2.mkdir()
+        (work2 / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=2, candidate_exact=False)), encoding="utf-8"
+        )
+        self._emit_recipe(work2, run_id="isolate-run", round_no=2)
+
+        def two_agent(_kind, prompt):
+            event = json.loads(prompt.split("New contribution events:", 1)[1])[0]
+            return {
+                "entries": [
+                    {
+                        "contribution_kind": "failure",
+                        "title": "bad sibling",
+                        "observed_fact": "bad sibling fact",
+                        "source_event_ids": [event["event_id"]],
+                    },
+                    {
+                        "contribution_kind": "failure",
+                        "title": "good sibling",
+                        "observed_fact": "good sibling fact",
+                        "source_event_ids": [event["event_id"]],
+                    },
+                ]
+            }
+
+        original_upsert = knowledge_worker.upsert_entry
+
+        def flaky_upsert(**kwargs):
+            if kwargs.get("title") == "bad sibling":
+                raise RuntimeError("bad sibling db error")
+            return original_upsert(**kwargs)
+
+        with mock.patch.object(knowledge_worker, "upsert_entry", side_effect=flaky_upsert):
+            isolated = knowledge_worker.process_once(
+                knowledge_root=REPO_ROOT, knowledge_home=self.home, mode="distill",
+                agent_runner=two_agent,
+            )
+        self.assertEqual(isolated["distilled"], 1)
+        self.assertTrue(any("upsert_error" in r["reason"] for r in isolated["rejections"]))
+        self.assertTrue(any(e["title"] == "good sibling" for e in list_entries(knowledge_home=self.home)))
+
+        # Multiple fenced blocks: pick the payload block rather than unrelated/invalid earlier fence.
+        raw = (
+            "notes\n```json\nnot-json\n```\n"
+            "```json\n{\"sample\": 1}\n```\n"
+            "```json\n{\"entries\": [{\"title\": \"ok\"}]}\n```\n"
+        )
+        parsed = knowledge_worker.extract_json_payload(raw)
+        self.assertIn("entries", parsed)
+
+        # Daemon loop catches transient exceptions and logs to stderr.
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with mock.patch.object(knowledge_worker, "process_once", side_effect=[RuntimeError("boom"), KeyboardInterrupt()]), \
+                mock.patch.object(knowledge_worker.time, "sleep", return_value=None):
+            with contextlib.redirect_stderr(err):
+                with self.assertRaises(KeyboardInterrupt):
+                    knowledge_worker.main(["--daemon", "--knowledge-home", str(self.home)])
+        self.assertIn("boom", err.getvalue())
+
+    def test_ponytail_review_regressions_scope_evidence_counterexamples_and_reemit(self) -> None:
+        from metax_knowledge.evidence import derive_verification, validate_candidate
+        from metax_knowledge.scope import canonical_scope_value, normalize_scope
+
+        # 1. Nested environment/scope dicts are flattened, never dropped to global {}.
+        self.assertEqual(
+            normalize_scope({"environment": {"platform": "C500", "branch": "Release/v0.5.22"}}),
+            {"platform": "c500", "branch": "v0522"},
+        )
+        self.assertEqual(canonical_scope_value("branch", "Release/v0.5.22"), "v0522")
+
+        # 2. Evidence gate: p99_ms regression, batch_size fallback, NaN/Inf, 3% regression tolerance,
+        # and conflicting exact/cases signals must all fail optimization verification.
+        v_p99 = derive_verification(
+            {
+                "data": {
+                    "verification": {"verdict": "pass", "exact": True},
+                    "baseline": {"p99_ms": 100.0},
+                    "metrics": {"p99_ms": 200.0},
+                }
+            }
+        )
+        self.assertFalse(v_p99["passed"])
+        self.assertIn("no_verified_gain", v_p99["reasons"])
+
+        v_batch = derive_verification(
+            {
+                "data": {
+                    "verification": {"verdict": "pass", "exact": True},
+                    "baseline": {"batch_size": 16, "p50_ms": 100.0},
+                    "metrics": {"batch_size": 32, "p50_ms": 120.0},
+                }
+            }
+        )
+        self.assertFalse(v_batch["passed"])
+
+        v_reg = derive_verification(
+            {
+                "data": {
+                    "verification": {"verdict": "pass", "exact": True},
+                    "baseline": {"throughput": 100.0},
+                    "metrics": {"throughput": 97.0},
+                    "comparison": {"speedup": 1.02},
+                }
+            }
+        )
+        self.assertFalse(v_reg["passed"])
+        self.assertIn("no_verified_gain", v_reg["reasons"])
+
+        v_nan = derive_verification(
+            {
+                "data": {
+                    "verification": {"verdict": "pass", "exact": True},
+                    "baseline": {"throughput": float("nan")},
+                    "metrics": {"throughput": 120.0},
+                    "comparison": float("inf"),
+                }
+            }
+        )
+        self.assertFalse(v_nan["passed"])
+
+        v_conflict = derive_verification(
+            {
+                "data": {
+                    "verification": {"verdict": "pass", "exact": False},
+                    "metrics": {
+                        "exact": True,
+                        "cases": [{"id": "c1", "correct": False}],
+                        "throughput": 150.0,
+                    },
+                    "baseline": {"throughput": 100.0},
+                }
+            }
+        )
+        self.assertFalse(v_conflict["exact"])
+        self.assertFalse(v_conflict["passed"])
+
+        # 3. Curated counterexamples survive incremental upsert_entry (and validate_candidate passes None).
+        ev = {
+            "event_id": "evt-ce-1",
+            "flow_id": "recipe-tuning",
+            "stage_id": "round_report",
+            "domain": "inference",
+            "technology": "vllm",
+            "comparison_id": "cmp-ce",
+            "knowledge_key": "inference:ce:c500",
+            "contribute": ["observation"],
+            "data": {"environment": {"platform": "c500", "framework": "vllm"}, "metrics": {"tps": 120.0}},
+            "evidence_refs": [{"name": "iter", "rel_path": "iter_output.json", "sha256": "b" * 64}],
+        }
+        rec, reason = validate_candidate(
+            {
+                "contribution_kind": "observation",
+                "title": "ce test",
+                "observed_fact": "Observed tps=120.",
+                "source_event_ids": ["evt-ce-1"],
+            },
+            {"evt-ce-1": ev},
+        )
+        self.assertIsNone(reason)
+        self.assertIsNone(rec["counterexamples"])
+        created = upsert_entry(
+            **{k: rec[k] for k in (
+                "knowledge_key", "comparison_id", "domain", "technology", "contribution_kind",
+                "title", "observed_fact", "hypothesis", "platform", "sdk", "framework", "branch",
+                "strategy", "metrics", "conditions", "evidence_refs", "source_event_ids",
+            )},
+            counterexamples=["fails when max_num_seqs > 128"],
+            knowledge_home=self.home,
+        )
+        updated = upsert_entry(
+            **{k: rec[k] for k in (
+                "knowledge_key", "comparison_id", "domain", "technology", "contribution_kind",
+                "title", "observed_fact", "hypothesis", "platform", "sdk", "framework", "branch",
+                "strategy", "metrics", "conditions", "counterexamples", "evidence_refs", "source_event_ids",
+            )},
+            knowledge_home=self.home,
+        )
+        self.assertEqual(updated["entry_id"], created["entry_id"])
+        self.assertEqual(updated["counterexamples"], ["fails when max_num_seqs > 128"])
+
+        # 4. Duplicate re-emit after human approve must NOT re-invalidate the approved entry.
+        workdir = self.tmp / "reemit_round"
+        workdir.mkdir()
+        (workdir / "iter_output.json").write_text(
+            json.dumps(_round_fixture(round_no=1, candidate_exact=True)), encoding="utf-8"
+        )
+        e1 = self._emit_recipe(workdir, run_id="reemit-run", round_no=1)
+        derived = upsert_entry(
+            knowledge_key="inference:reemit:c500",
+            comparison_id="cmp-reemit",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="observation",
+            title="reemit entry",
+            observed_fact="fact from e1 + other",
+            platform="c500",
+            framework="vllm",
+            source_event_ids=[e1["event_id"], "evt-other"],
+            knowledge_home=self.home,
+        )
+        f2 = _round_fixture(round_no=1, candidate_exact=True)
+        f2["nodes"]["evaluate"]["value"]["throughput"] = 155.0
+        (workdir / "iter_output.json").write_text(json.dumps(f2), encoding="utf-8")
+        e2 = self._emit_recipe(workdir, run_id="reemit-run", round_no=1)
+        self.assertEqual(e2["supersedes_event_id"], e1["event_id"])
+        self.assertEqual(get_entry(derived["entry_id"], knowledge_home=self.home)["status"], "pending_review")
+        curate_online_entry(
+            derived["entry_id"], "approve", actor="human", rationale="verified", knowledge_home=self.home
+        )
+        self.assertEqual(get_entry(derived["entry_id"], knowledge_home=self.home)["status"], "active")
+        # Duplicate re-emit of e2 must stay duplicate and leave approved entry active.
+        e2_dup = self._emit_recipe(workdir, run_id="reemit-run", round_no=1)
+        self.assertEqual(e2_dup["status"], "duplicate")
+        self.assertEqual(get_entry(derived["entry_id"], knowledge_home=self.home)["status"], "active")
+
+        # 5. NaN in JSON artifact is rejected cleanly with KnowledgeError.
+        nan_dir = self.tmp / "nan_round"
+        nan_dir.mkdir()
+        (nan_dir / "iter_output.json").write_text('{"x": NaN}', encoding="utf-8")
+        with self.assertRaises(KnowledgeError) as cm:
+            emit_stage(
+                "recipe-tuning", "round_report", nan_dir, run_id="nan-1",
+                knowledge_root=REPO_ROOT, knowledge_home=self.home, best_effort=False,
+            )
+        self.assertEqual(cm.exception.code, "collect.invalid_json")
 
 
 if __name__ == "__main__":

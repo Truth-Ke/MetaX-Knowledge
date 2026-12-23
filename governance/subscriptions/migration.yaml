@@ -43,7 +43,6 @@ stages:
           - "result.selected_source.kb_id"
         knowledge_key_fields:
           - "result.selected_source.kb_id"
-          - "result.status"
     contribute:
       - "failure"
       - "observation"

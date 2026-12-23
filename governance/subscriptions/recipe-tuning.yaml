@@ -12,19 +12,15 @@ stages:
         path: "iter_output.json"
         format: "json"
         required: true
-      - name: "gate"
-        path: "gate/result.json"
-        format: "json"
-        required: false
     extract:
       profile: "model"
       mapping:
         environment:
           - "context.environment"
           - "metadata.environment"
+          - "iter.nodes.freeze.value.environment"
           - "context"
           - "metadata"
-          - "iter.nodes.freeze.value.environment"
         configuration:
           - "iter.nodes.evaluate.value.settings"
         metrics:
@@ -40,13 +36,14 @@ stages:
           - "iter.output.report.decision.failure_class"
         comparison_group:
           - ["iter.nodes.freeze.value.workload", "iter.output.report.context.workload", "context.workload"]
-          - ["context.environment.platform", "context.platform", "metadata.environment.platform", "metadata.platform"]
+          - ["context.environment.platform", "context.platform", "metadata.environment.platform", "metadata.platform", "iter.nodes.freeze.value.environment.platform"]
         knowledge_key_fields:
           - ["iter.nodes.freeze.value.workload", "iter.output.report.context.workload", "context.workload"]
-          - ["context.environment.platform", "context.platform", "metadata.environment.platform", "metadata.platform"]
+          - ["context.environment.platform", "context.platform", "metadata.environment.platform", "metadata.platform", "iter.nodes.freeze.value.environment.platform"]
     contribute:
       - "optimization"
       - "failure"
+      - "observation"
       - "constraint"
       - "hypothesis_refuted"
   - id: "node_result"
@@ -76,10 +73,10 @@ stages:
         summary: "result.summary"
         comparison_group:
           - ["result.workload", "result.value.workload"]
-          - ["result.platform", "result.value.platform", "result.environment.platform", "context.environment.platform"]
+          - ["result.platform", "result.value.platform", "result.environment.platform", "result.context.environment.platform", "context.environment.platform"]
         knowledge_key_fields:
           - ["result.workload", "result.value.workload"]
-          - ["result.platform", "result.value.platform", "result.environment.platform"]
+          - ["result.platform", "result.value.platform", "result.environment.platform", "result.context.environment.platform", "context.environment.platform"]
     contribute:
       - "optimization"
       - "failure"

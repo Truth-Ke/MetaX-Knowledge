@@ -80,19 +80,19 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         if not any(r["domain"] == out["domain"] and r["technology"] == out["technology"] and out["profile"] in r["profiles"] for r in repo.gov["routes"]):
             raise KnowledgeError("arg.illegal_route_filter", "domain/technology/profile combination is not registered", hint="检查 registries/routes.yaml", exit_code=2)
     if raw.get("platform") is not None:
-        val = str(raw["platform"])
+        val = str(raw["platform"]).strip().lower()
         if val not in values.get("platforms", []):
             raise KnowledgeError("arg.unknown_platform", f"unknown platform: {val}", hint=f"已登记平台：{', '.join(values.get('platforms', []))}", exit_code=2)
         out["platform"] = val
     if raw.get("branch") is not None:
         out["branch"] = normalize_branch(str(raw["branch"]), repo.gov)
     if raw.get("framework") is not None:
-        val = str(raw["framework"])
+        val = str(raw["framework"]).strip().lower()
         if val not in [f for f in values.get("frameworks", []) if f != "none"]:
             raise KnowledgeError("arg.unknown_framework", f"unknown framework: {val}", hint="已登记框架：sglang、vllm", exit_code=2)
         out["framework"] = val
     if raw.get("sdk") is not None:
-        val = str(raw["sdk"])
+        val = str(raw["sdk"]).strip().lower()
         if val not in values.get("sdks", []):
             raise KnowledgeError("arg.unknown_sdk", f"unknown sdk: {val}", hint=f"已登记 SDK：{', '.join(values.get('sdks', []))}", exit_code=2)
         out["sdk"] = val
@@ -327,9 +327,12 @@ def _text_score(bundle: dict, query: str, plan: QueryPlan | None = None):
 
 def cmd_search(root: Path, raw_filters: dict, *, limit: int = 20) -> dict:
     con, meta, repo = open_valid_index(root)
-    filters = normalize_filters(raw_filters, repo)
-    cards_rows = _rows(con, "SELECT * FROM cards")
-    return _search_core(repo, cards_rows, lambda row: _card_bundle(con, row), filters, limit=limit)
+    try:
+        filters = normalize_filters(raw_filters, repo)
+        cards_rows = _rows(con, "SELECT * FROM cards")
+        return _search_core(repo, cards_rows, lambda row: _card_bundle(con, row), filters, limit=limit)
+    finally:
+        con.close()
 
 
 def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_texts=None):
@@ -491,7 +494,7 @@ def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_te
     for h in hits:
         h.pop("_score", None)
     total = len(hits)
-    hits = hits[:limit]
+    hits = hits[: max(0, int(limit))]
     usage_hit_ids = sorted(h["id"] for h in hits if h.get("operator_usage_only"))
     visible_local_only_ids = sorted(h["id"] for h in hits if h.get("local_only"))
     if visible_local_only_ids:
@@ -570,148 +573,163 @@ def _read_card(row, bundle: dict) -> dict:
 
 def cmd_read(root: Path, ref: str, status: str | None = None, expect_sha256: str | None = None) -> dict:
     con, meta, repo = open_valid_index(root)
-    status_filter = normalize_status(status or "stable")
-    cid = _resolve_visible(con, repo, ref, status_filter)
-    row = _rows(con, "SELECT * FROM cards WHERE id=?", (cid,))[0]
-    _check_expect_sha(row, expect_sha256)
-    return _read_card(row, _card_bundle(con, row))
+    try:
+        status_filter = normalize_status(status or "stable")
+        cid = _resolve_visible(con, repo, ref, status_filter)
+        row = _rows(con, "SELECT * FROM cards WHERE id=?", (cid,))[0]
+        _check_expect_sha(row, expect_sha256)
+        return _read_card(row, _card_bundle(con, row))
+    finally:
+        con.close()
 
 
 def cmd_sources(root: Path, ref: str, status: str | None = None) -> dict:
     con, meta, repo = open_valid_index(root)
-    status_filter = normalize_status(status or "stable")
-    cid = _resolve_visible(con, repo, ref, status_filter)
-    card_row = _rows(con, "SELECT * FROM cards WHERE id=?", (cid,))[0]
-    card_fm = _j(card_row["fm_json"]) or {}
-    local_only = card_fm.get("local_only") is True
-    warnings = [f"{LOCAL_ONLY_WARNING}: {cid}"] if local_only else []
-    rows = _rows(con, "SELECT * FROM source_refs WHERE card_id=? ORDER BY source_key", (cid,))
-    out = []
-    for r in rows:
-        source = repo.sources.get(r["source_id"], {}).get("data", {})
-        local_exists = None
-        resource = r["resource"] or ""
-        if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", resource):
-            local_exists = (repo.root / resource).exists()
-        snap_data = repo.snapshots.get(r["snapshot"], {}).get("data", {}) if r["snapshot"] else {}
-        remote_checked = r["verification_status"] == "verified_remote"
-        out.append({
-            "key": r["source_key"],
-            "snapshot": r["snapshot"],
-            "observation": r["observation"],
-            "resource": r["resource"],
-            "locator": r["locator"],
-            "source_id": r["source_id"],
-            "canonical_uri": source.get("canonical_uri"),
-            "owner": source.get("owner"),
-            "access": r["access"],
-            "license": r["license"],
-            "revision": r["revision"],
-            "verification": r["verification_status"],
-            "accessible": bool(r["verification_status"] in ("verified", "partial", "verified_remote")),
-            "remote_checked": remote_checked,
-            "local_status": snap_data.get("local_status"),
-            "verification_method": (snap_data.get("remote_check") or {}).get("method") if remote_checked else None,
-            "local_resource_exists": local_exists,
-            "online_checked": False,
-        })
-    return {
-        "id": cid,
-        "status": card_row["status"],
-        "local_only": local_only,
-        "distribution_scope": "local_only" if local_only else "normal",
-        "sources": out,
-        "warnings": warnings,
-    }
+    try:
+        status_filter = normalize_status(status or "stable")
+        cid = _resolve_visible(con, repo, ref, status_filter)
+        card_row = _rows(con, "SELECT * FROM cards WHERE id=?", (cid,))[0]
+        card_fm = _j(card_row["fm_json"]) or {}
+        local_only = card_fm.get("local_only") is True
+        warnings = [f"{LOCAL_ONLY_WARNING}: {cid}"] if local_only else []
+        rows = _rows(con, "SELECT * FROM source_refs WHERE card_id=? ORDER BY source_key", (cid,))
+        out = []
+        for r in rows:
+            source = repo.sources.get(r["source_id"], {}).get("data", {})
+            local_exists = None
+            resource = r["resource"] or ""
+            if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", resource):
+                local_exists = (repo.root / resource).exists()
+            snap_data = repo.snapshots.get(r["snapshot"], {}).get("data", {}) if r["snapshot"] else {}
+            remote_checked = r["verification_status"] == "verified_remote"
+            out.append({
+                "key": r["source_key"],
+                "snapshot": r["snapshot"],
+                "observation": r["observation"],
+                "resource": r["resource"],
+                "locator": r["locator"],
+                "source_id": r["source_id"],
+                "canonical_uri": source.get("canonical_uri"),
+                "owner": source.get("owner"),
+                "access": r["access"],
+                "license": r["license"],
+                "revision": r["revision"],
+                "verification": r["verification_status"],
+                "accessible": bool(r["verification_status"] in ("verified", "partial", "verified_remote")),
+                "remote_checked": remote_checked,
+                "local_status": snap_data.get("local_status"),
+                "verification_method": (snap_data.get("remote_check") or {}).get("method") if remote_checked else None,
+                "local_resource_exists": local_exists,
+                "online_checked": False,
+            })
+        return {
+            "id": cid,
+            "status": card_row["status"],
+            "local_only": local_only,
+            "distribution_scope": "local_only" if local_only else "normal",
+            "sources": out,
+            "warnings": warnings,
+        }
+    finally:
+        con.close()
 
 
 def cmd_related(root: Path, ref: str, status: str | None = None, hops: int = 1) -> dict:
     con, meta, repo = open_valid_index(root)
-    status_filter = normalize_status(status or "stable")
-    start = _resolve_visible(con, repo, ref, status_filter)
-    hops = max(1, min(int(hops), 3))
-    visible = {r["id"] for r in _rows(con, "SELECT * FROM cards") if _visible(r, status_filter)}
-    frontier = {start}
-    seen = {start}
-    edges_out = []
-    for _ in range(hops):
-        nxt = set()
-        for nid in sorted(frontier):
-            out_rows = _rows(con, "SELECT * FROM links WHERE from_id=? AND to_id IS NOT NULL", (nid,))
-            for l in out_rows:
-                if l["to_id"] in visible:
-                    edges_out.append({"from": nid, "to": l["to_id"], "direction": "outgoing", "anchor": l["anchor"], "target": l["to_id"]})
-                    if l["to_id"] not in seen:
-                        seen.add(l["to_id"]); nxt.add(l["to_id"])
-            in_rows = _rows(con, "SELECT * FROM links WHERE to_id=?", (nid,))
-            for l in in_rows:
-                if l["from_id"] in visible:
-                    edges_out.append({"from": l["from_id"], "to": nid, "direction": "incoming", "anchor": l["anchor"], "target": l["from_id"]})
-                    if l["from_id"] not in seen:
-                        seen.add(l["from_id"]); nxt.add(l["from_id"])
-        frontier = nxt
-        if not frontier:
-            break
-    uniq = {(e["from"], e["to"], e["direction"], e["anchor"]): e for e in edges_out}
-    edges = [uniq[k] for k in sorted(uniq)]
-    return {"id": start, "hops": hops, "related": edges}
+    try:
+        status_filter = normalize_status(status or "stable")
+        start = _resolve_visible(con, repo, ref, status_filter)
+        hops = max(1, min(int(hops), 3))
+        visible = {r["id"] for r in _rows(con, "SELECT * FROM cards") if _visible(r, status_filter)}
+        frontier = {start}
+        seen = {start}
+        edges_out = []
+        for _ in range(hops):
+            nxt = set()
+            for nid in sorted(frontier):
+                out_rows = _rows(con, "SELECT * FROM links WHERE from_id=? AND to_id IS NOT NULL", (nid,))
+                for l in out_rows:
+                    if l["to_id"] in visible:
+                        edges_out.append({"from": nid, "to": l["to_id"], "direction": "outgoing", "anchor": l["anchor"], "target": l["to_id"]})
+                        if l["to_id"] not in seen:
+                            seen.add(l["to_id"]); nxt.add(l["to_id"])
+                in_rows = _rows(con, "SELECT * FROM links WHERE to_id=?", (nid,))
+                for l in in_rows:
+                    if l["from_id"] in visible:
+                        edges_out.append({"from": l["from_id"], "to": nid, "direction": "incoming", "anchor": l["anchor"], "target": l["from_id"]})
+                        if l["from_id"] not in seen:
+                            seen.add(l["from_id"]); nxt.add(l["from_id"])
+            frontier = nxt
+            if not frontier:
+                break
+        uniq = {(e["from"], e["to"], e["direction"], e["anchor"]): e for e in edges_out}
+        edges = [uniq[k] for k in sorted(uniq)]
+        return {"id": start, "hops": hops, "related": edges}
+    finally:
+        con.close()
 
 
 def cmd_matrix(root: Path, raw_filters: dict) -> dict:
     con, meta, repo = open_valid_index(root)
-    filters = normalize_filters(raw_filters, repo, allow_empty=True)
-    status_filter = filters["status"]
-    query_plan = None
-    if "query" in filters:
-        all_rows = _rows(con, "SELECT search_text FROM cards")
-        query_plan = QueryPlan(filters["query"], [r["search_text"].lower() for r in all_rows])
-    rows = []
-    for row in _rows(con, "SELECT * FROM cards WHERE type='Capability' ORDER BY id"):
-        if not _visible(row, status_filter):
-            continue
-        if "domain" in filters and row["domain"] != filters["domain"]:
-            continue
-        if "technology" in filters and row["technology"] != filters["technology"]:
-            continue
-        if "profile" in filters and row["profile"] != filters["profile"]:
-            continue
+    try:
+        filters = normalize_filters(raw_filters, repo, allow_empty=True)
+        status_filter = filters["status"]
+        query_plan = None
         if "query" in filters:
-            score, _ = _text_score(_card_bundle(con, row), filters["query"], query_plan)
-            if score <= 0:
+            all_rows = _rows(con, "SELECT search_text FROM cards")
+            query_plan = QueryPlan(filters["query"], [r["search_text"].lower() for r in all_rows])
+        rows = []
+        for row in _rows(con, "SELECT * FROM cards WHERE type='Capability' ORDER BY id"):
+            if not _visible(row, status_filter):
                 continue
-        bundle = _card_bundle(con, row)
-        scope_filters = {k: filters[k] for k in ("platform", "branch", "framework", "sdk", "commit") if k in filters}
-        scopes = []
-        for cl in bundle["claims"]:
-            sc = _j(cl["scope_json"]) or {}
-            if scope_filters and not _scope_match(sc, scope_filters, repo):
+            if "domain" in filters and row["domain"] != filters["domain"]:
                 continue
-            scopes.append(sc)
-        if scope_filters and not scopes:
-            continue
-        fm = bundle["fm"]
-        evidence = [
-            {"key": r["source_key"], "snapshot": r["snapshot"], "observation": r["observation"], "verification": r["verification_status"]}
-            for r in bundle["source_refs"]
-        ]
-        rows.append({
-            "id": row["id"],
-            "support_status": fm.get("support_status"),
-            "scope": scopes,
-            "public_api": fm.get("public_api") or [],
-            "constraints": fm.get("constraints") or [],
-            "evidence": evidence,
-            "gaps": fm.get("gaps") or [],
-            "workflow_stage": row["workflow_stage"],
-        })
-    return {"rows": rows, "total": len(rows), "status_view": status_filter}
+            if "technology" in filters and row["technology"] != filters["technology"]:
+                continue
+            if "profile" in filters and row["profile"] != filters["profile"]:
+                continue
+            if "query" in filters:
+                score, _ = _text_score(_card_bundle(con, row), filters["query"], query_plan)
+                if score <= 0:
+                    continue
+            bundle = _card_bundle(con, row)
+            scope_filters = {k: filters[k] for k in ("platform", "branch", "framework", "sdk", "commit") if k in filters}
+            scopes = []
+            for cl in bundle["claims"]:
+                sc = _j(cl["scope_json"]) or {}
+                if scope_filters and not _scope_match(sc, scope_filters, repo):
+                    continue
+                scopes.append(sc)
+            if scope_filters and not scopes:
+                continue
+            fm = bundle["fm"]
+            evidence = [
+                {"key": r["source_key"], "snapshot": r["snapshot"], "observation": r["observation"], "verification": r["verification_status"]}
+                for r in bundle["source_refs"]
+            ]
+            rows.append({
+                "id": row["id"],
+                "support_status": fm.get("support_status"),
+                "scope": scopes,
+                "public_api": fm.get("public_api") or [],
+                "constraints": fm.get("constraints") or [],
+                "evidence": evidence,
+                "gaps": fm.get("gaps") or [],
+                "workflow_stage": row["workflow_stage"],
+            })
+        return {"rows": rows, "total": len(rows), "status_view": status_filter}
+    finally:
+        con.close()
 
 
 def cmd_discover(root: Path, raw_filters: dict) -> dict:
     con, meta, repo = open_valid_index(root)
-    filters = normalize_filters(raw_filters, repo, allow_empty=True)
-    rows = _rows(con, "SELECT * FROM cards ORDER BY id")
-    return _discover_core(repo, rows, lambda row: _card_bundle(con, row), filters)
+    try:
+        filters = normalize_filters(raw_filters, repo, allow_empty=True)
+        rows = _rows(con, "SELECT * FROM cards ORDER BY id")
+        return _discover_core(repo, rows, lambda row: _card_bundle(con, row), filters)
+    finally:
+        con.close()
 
 
 def _discover_core(repo, rows, bundle_getter, filters, query_texts=None):
@@ -861,9 +879,9 @@ class QueryBatch:
     def _bundle_for(self, row) -> dict:
         return self._bundles[row["id"]]
 
-    def search(self, raw_filters: dict, *, limit: int = 20) -> dict:
+    def search(self, raw_filters: dict, *, limit: int = 20, allow_empty: bool = False) -> dict:
         self._ensure_open()
-        filters = normalize_filters(raw_filters, self._repo)
+        filters = normalize_filters(raw_filters, self._repo, allow_empty=allow_empty)
         return _search_core(
             self._repo, self._rows, self._bundle_for, filters,
             limit=limit, query_texts=self._query_texts,

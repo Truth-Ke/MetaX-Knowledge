@@ -16,7 +16,7 @@ from metax_knowledge.index import status_info  # noqa: E402
 from metax_knowledge.loader import REPO_ROOT, KnowledgeError, resolve_knowledge_root  # noqa: E402
 
 
-def add_filter_args(p):
+def add_filter_args(p, *, offline_only: bool = True):
     p.add_argument("--query", dest="query_opt", default=None)
     p.add_argument("--domain")
     p.add_argument("--technology")
@@ -25,11 +25,12 @@ def add_filter_args(p):
     p.add_argument("--sdk")
     p.add_argument("--framework")
     p.add_argument("--branch")
-    p.add_argument("--commit")
-    p.add_argument("--operator")
-    p.add_argument("--contract", action="append", default=[])
-    p.add_argument("--strict", action="store_true")
-    p.add_argument("--status", default=None)
+    if offline_only:
+        p.add_argument("--commit")
+        p.add_argument("--operator")
+        p.add_argument("--contract", action="append", default=[])
+        p.add_argument("--strict", action="store_true")
+        p.add_argument("--status", default=None)
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--json", action="store_true")
 
@@ -73,11 +74,12 @@ def build_parser():
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("unified", parents=[common])
     p.add_argument("text", nargs="?")
-    add_filter_args(p)
+    add_filter_args(p, offline_only=False)
     p.add_argument("--knowledge-key", default=None)
     p.add_argument("--knowledge-home", default=None)
     p.add_argument("--allow-approximate", action="store_true")
-    p.add_argument("--max-total-chars", type=int, default=None)
+    from metax_knowledge.online import DEFAULT_MAX_TOTAL_CHARS
+    p.add_argument("--max-total-chars", type=int, default=DEFAULT_MAX_TOTAL_CHARS)
     p.add_argument("--no-offline", action="store_true")
     p.add_argument("--no-online", action="store_true")
     return parser
@@ -185,13 +187,26 @@ def emit(args, command, data, *, index_fingerprint=None, filters=None, warnings=
     return 0
 
 
+def _index_fingerprint(root):
+    con, meta, _ = Q.open_valid_index(root)
+    con.close()
+    return meta.get("fingerprint")
+
+
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     command = args.command
     filters = {}
     try:
-        root, root_source = resolve_knowledge_root(getattr(args, "knowledge_root", None))
+        if command == "unified":
+            root, root_source = (
+                (None, None)
+                if args.no_offline
+                else resolve_knowledge_root(getattr(args, "knowledge_root", None))
+            )
+        else:
+            root, root_source = resolve_knowledge_root(getattr(args, "knowledge_root", None))
         if command == "status":
             data = status_info(root)
             data["root_source"] = root_source
@@ -199,40 +214,48 @@ def main(argv=None):
             return emit(args, command, data, index_fingerprint=data.get("actual"))
         if command == "discover":
             filters = filters_from(args)
-            from metax_knowledge.query import normalize_filters, open_valid_index, cmd_discover
-            con, meta, repo = open_valid_index(root)
-            filters = normalize_filters(filters, repo, allow_empty=True)
-            data = cmd_discover(root, filters)
-            return emit(args, command, data, index_fingerprint=meta.get("fingerprint"), filters=filters)
+            batch = Q.QueryBatch(root)
+            try:
+                filters = Q.normalize_filters(filters, batch.repo, allow_empty=True)
+                data = batch.discover(filters)
+                fingerprint = batch.fingerprint
+            finally:
+                batch.close()
+            return emit(args, command, data, index_fingerprint=fingerprint, filters=filters)
         if command == "search":
             filters = filters_from(args)
             if not filters.get("platform"):
                 fallback = default_platform()
                 if fallback:
                     filters["platform"] = fallback.lower()
-            from metax_knowledge.query import cmd_search, normalize_filters, open_valid_index
-            con, meta, repo = open_valid_index(root)
-            filters = normalize_filters(filters, repo)
-            data = cmd_search(root, filters, limit=args.limit)
-            return emit(args, command, data, index_fingerprint=meta.get("fingerprint"), filters=filters)
+            batch = Q.QueryBatch(root)
+            try:
+                filters = Q.normalize_filters(filters, batch.repo)
+                data = batch.search(filters, limit=args.limit)
+                fingerprint = batch.fingerprint
+            finally:
+                batch.close()
+            return emit(args, command, data, index_fingerprint=fingerprint, filters=filters)
         if command == "read":
             data = Q.cmd_read(root, args.id, status=args.status, expect_sha256=args.expect_sha256)
             filters = {"id": args.id, "status": args.status or "stable"}
-            return emit(args, command, data, index_fingerprint=Q.open_valid_index(root)[1].get("fingerprint"), filters=filters)
+            return emit(args, command, data, index_fingerprint=_index_fingerprint(root), filters=filters)
         if command == "related":
             data = Q.cmd_related(root, args.id, status=args.status, hops=args.hops)
             filters = {"id": args.id, "status": args.status or "stable", "hops": args.hops}
-            return emit(args, command, data, index_fingerprint=Q.open_valid_index(root)[1].get("fingerprint"), filters=filters)
+            return emit(args, command, data, index_fingerprint=_index_fingerprint(root), filters=filters)
         if command == "sources":
             data = Q.cmd_sources(root, args.id, status=args.status)
             filters = {"id": args.id, "status": args.status or "stable"}
-            return emit(args, command, data, index_fingerprint=Q.open_valid_index(root)[1].get("fingerprint"), filters=filters)
+            return emit(args, command, data, index_fingerprint=_index_fingerprint(root), filters=filters)
         if command == "matrix":
             filters = filters_from(args)
-            from metax_knowledge.query import cmd_matrix, normalize_filters, open_valid_index
-            con, meta, repo = open_valid_index(root)
-            filters = normalize_filters(filters, repo, allow_empty=True)
-            data = cmd_matrix(root, filters)
+            con, meta, repo = Q.open_valid_index(root)
+            try:
+                filters = Q.normalize_filters(filters, repo, allow_empty=True)
+            finally:
+                con.close()
+            data = Q.cmd_matrix(root, filters)
             return emit(args, command, data, index_fingerprint=meta.get("fingerprint"), filters=filters)
         if command == "unified":
             from metax_knowledge.online import unified_search

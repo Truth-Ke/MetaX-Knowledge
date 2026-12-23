@@ -51,10 +51,6 @@ stages:
         knowledge_key_fields:
           - "outbox.operator"
           - "outbox.target"
-          - "outbox.scope.cases_sha256"
-          - "outbox.scope.evaluator_sha256"
-          - "outbox.scope.baseline_sha256"
-          - "outbox.scope.runtime_sha256"
     contribute:
       - "optimization"
       - "failure"

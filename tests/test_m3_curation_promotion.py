@@ -21,6 +21,7 @@ from metax_knowledge.curation import (  # noqa: E402
     enqueue_from_refutation,
     enqueue_from_version_scan,
     finalize_online_promotion,
+    get_proposal,
     list_audits,
     list_offline_exclusions,
     list_proposals,
@@ -468,7 +469,7 @@ class TestM3CurationPromotion(unittest.TestCase):
 
         rb = rollback_online_audit(first["audit"]["audit_id"], knowledge_home=self.home)
         self.assertEqual(rb["entry"]["observed_fact"], "Original observed fact.")
-        self.assertEqual(rb["entry"]["revision"], 1)
+        self.assertEqual(rb["entry"]["revision"], 3)
 
         second = curate_online_entry(
             eid,
@@ -478,7 +479,7 @@ class TestM3CurationPromotion(unittest.TestCase):
             updates={"observed_fact": "Second correction."},
             knowledge_home=self.home,
         )
-        self.assertEqual(second["entry"]["revision"], 2)
+        self.assertEqual(second["entry"]["revision"], 4)
         third = curate_online_entry(
             eid,
             "update",
@@ -487,7 +488,7 @@ class TestM3CurationPromotion(unittest.TestCase):
             updates={"observed_fact": "Third correction."},
             knowledge_home=self.home,
         )
-        self.assertEqual(third["entry"]["revision"], 3)
+        self.assertEqual(third["entry"]["revision"], 5)
         with self.assertRaises(KnowledgeError) as ctx:
             rollback_online_audit(second["audit"]["audit_id"], knowledge_home=self.home)
         self.assertEqual(ctx.exception.code, "curation.rollback_conflict")
@@ -702,6 +703,707 @@ class TestM3CurationPromotion(unittest.TestCase):
         self.assertEqual([h["id"] for h in uni_final["offline"]], [card_id])
         self.assertEqual(uni_final["online"], [])
         self.assertEqual(uni_final["counts"], {"offline": 1, "online": 0})
+
+
+    def test_wave1_issue_scan_dedup_skip_and_curate_cli(self) -> None:
+        import contextlib
+        import io
+
+        import knowledge_curate
+        from metax_knowledge.curation import (
+            apply_curation_proposal,
+            create_curation_proposal,
+            record_audit,
+        )
+        from metax_knowledge.events import connect_online_db, enqueue_curation
+
+        root, card_id = self._repo("wave1issue")
+        report = triage(
+            text="错误结论：wave1issue 的事实不准确，预期 expected A，实际 actual B",
+            card_id=card_id,
+            root=root,
+        )
+        report["out"] = "artifacts/report-a.json"
+        first = enqueue_from_issue(report, knowledge_home=self.home)
+        self.assertEqual(first["status"], "enqueued")
+        report2 = dict(report)
+        report2["created_at"] = "2026-12-23T00:00:09Z"
+        report2["out"] = "artifacts/report-b.json"
+        second = enqueue_from_issue(report2, knowledge_home=self.home)
+        self.assertEqual(second["status"], "duplicate")
+        self.assertEqual(first["event_id"], second["event_id"])
+
+        # Canonicalize materials.card_id to resolved related_cards[0]["id"].
+        custom = {
+            "issue_id": "issue-wave1-custom",
+            "signature": "sig-wave1-custom",
+            "classification": "knowledge_error",
+            "status": "draft-ready",
+            "materials": {"card_id": "wrong/card"},
+            "related_cards": [{"id": card_id}],
+            "missing": [],
+        }
+        resolved = enqueue_from_issue(custom, knowledge_home=self.home)
+        self.assertEqual(resolved["status"], "enqueued")
+        state = task_state(resolved["event_id"], knowledge_home=self.home)
+        self.assertEqual(state["payload"]["payload"]["target_card_id"], card_id)
+        self.assertEqual(state["payload"]["payload"]["materials"]["card_id"], card_id)
+
+        for classification in ("duplicate", "tool_defect", "governance_suggestion"):
+            rep = dict(custom)
+            rep["issue_id"] = f"issue-wave1-{classification}"
+            rep["signature"] = f"sig-wave1-{classification}"
+            rep["classification"] = classification
+            rep["duplicate_of"] = "issue-wave1-custom" if classification == "duplicate" else None
+            skipped = enqueue_from_issue(rep, knowledge_home=self.home)
+            self.assertTrue(skipped["status"].startswith("skipped"))
+            self.assertIsNone(skipped["event_id"])
+            if classification == "duplicate":
+                self.assertEqual(skipped["duplicate_of"], "issue-wave1-custom")
+
+        with self.assertRaises(KnowledgeError):
+            enqueue_from_version_scan({"potential_impacts": []}, knowledge_home=self.home)
+        con = connect_online_db(self.home)
+        try:
+            before = con.execute("SELECT COUNT(*) FROM event_queue").fetchone()[0]
+        finally:
+            con.close()
+        empty = enqueue_from_version_scan(
+            {"direct_hits": [], "potential_impacts": [], "changed_files": []},
+            knowledge_home=self.home,
+        )
+        self.assertEqual(empty["status"], "skipped_no_impact")
+        self.assertIsNone(empty["event_id"])
+        con = connect_online_db(self.home)
+        try:
+            after = con.execute("SELECT COUNT(*) FROM event_queue").fetchone()[0]
+        finally:
+            con.close()
+        self.assertEqual(before, after)
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = knowledge_curate.main(
+                [
+                    "confirm-offline-error",
+                    "--knowledge-root", str(root),
+                    "--knowledge-home", str(self.home),
+                    "--card", card_id,
+                    "--reason", "wave1 cli exclusion",
+                    "--scope", "platform=c500",
+                ]
+            )
+        self.assertEqual(rc, 0)
+        excls = list_offline_exclusions(knowledge_home=self.home)
+        self.assertEqual(len(excls), 1)
+        self.assertEqual(excls[0]["scope"]["platform"], "c500")
+        out2, err2 = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out2), contextlib.redirect_stderr(err2):
+            rc_bad = knowledge_curate.main(
+                [
+                    "confirm-offline-error",
+                    "--knowledge-root", str(root),
+                    "--knowledge-home", str(self.home),
+                    "--card", card_id,
+                    "--reason", "bad scope",
+                    "--scope", "not-a-scope",
+                ]
+            )
+        self.assertEqual(rc_bad, 2)
+        self.assertIn("scope_invalid", err2.getvalue())
+        self.assertEqual(len(list_offline_exclusions(knowledge_home=self.home)), 1)
+        out3, err3 = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out3), contextlib.redirect_stderr(err3):
+            rc_clear = knowledge_curate.main(
+                [
+                    "clear-offline-exclusion",
+                    "--knowledge-home", str(self.home),
+                ]
+            )
+        self.assertEqual(rc_clear, 2)
+        self.assertIn("exclusion_filter_required", err3.getvalue())
+        out4, err4 = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out4), contextlib.redirect_stderr(err4):
+            rc_clear_ok = knowledge_curate.main(
+                [
+                    "clear-offline-exclusion",
+                    "--knowledge-home", str(self.home),
+                    "--exclusion-id", excls[0]["exclusion_id"],
+                ]
+            )
+        self.assertEqual(rc_clear_ok, 0)
+        audits = list_audits(target_id=card_id, knowledge_home=self.home)
+        self.assertTrue(any(a["action"] == "clear_offline_exclusion" for a in audits))
+
+    def test_wave1_rollback_audit_unique_repeat_and_incomplete_snapshot(self) -> None:
+        from metax_knowledge.curation import record_audit
+
+        ids = [
+            record_audit(
+                "online", "rapid-target", "noop", "tester", "rapid",
+                before_snapshot={"revision": 1}, after_snapshot={"revision": 1},
+                knowledge_home=self.home,
+            )
+            for _ in range(20)
+        ]
+        self.assertEqual(len({item["audit_id"] for item in ids}), 20)
+        self.assertTrue(all(Path(item["archive_file"]).is_file() for item in ids))
+
+        entry = upsert_entry(
+            knowledge_key="inference:wave1-rb:c500",
+            comparison_id="cmp-rb",
+            domain="inference",
+            technology="vllm",
+            contribution_kind="constraint",
+            title="Rollback entry",
+            observed_fact="Original",
+            platform="c500",
+            framework="vllm",
+            evidence_refs=[{"name": "e", "rel_path": "e.json", "sha256": "a" * 64}],
+            source_event_ids=["evt-rb"],
+            knowledge_home=self.home,
+        )
+        eid = entry["entry_id"]
+        upd = curate_online_entry(
+            eid, "update", actor="human:t", rationale="update",
+            updates={"observed_fact": "Updated"},
+            knowledge_home=self.home,
+        )
+        aid = upd["audit"]["audit_id"]
+        rb = rollback_online_audit(aid, knowledge_home=self.home)
+        self.assertEqual(rb["entry"]["revision"], 3)
+        self.assertEqual(rb["audit"]["rolled_back_audit_id"], aid)
+        with self.assertRaises(KnowledgeError) as ctx:
+            rollback_online_audit(aid, knowledge_home=self.home)
+        self.assertEqual(ctx.exception.code, "curation.rollback_conflict")
+        rb_rows = [a for a in list_audits(target_id=eid, knowledge_home=self.home) if a["action"] == "rollback"]
+        self.assertEqual(rb_rows[0]["rolled_back_audit_id"], aid)
+
+        upd2 = curate_online_entry(
+            eid, "update", actor="human:t", rationale="update2",
+            updates={"observed_fact": "Updated again"},
+            knowledge_home=self.home,
+        )
+        archive = Path(upd2["audit"]["archive_file"])
+        archived = json.loads(archive.read_text(encoding="utf-8"))
+        archived["before_snapshot"].pop("title", None)
+        archive.write_text(json.dumps(archived, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(KnowledgeError) as ctx2:
+            rollback_online_audit(upd2["audit"]["audit_id"], knowledge_home=self.home)
+        self.assertEqual(ctx2.exception.code, "curation.rollback_incomplete_snapshot")
+        self.assertEqual(get_entry(eid, knowledge_home=self.home)["observed_fact"], "Updated again")
+
+    def test_wave1_branch_alias_exclusion_unknown_scope_and_clear_requires_filter(self) -> None:
+        root, card_id = self._repo("wave1branch")
+        confirmed = confirm_offline_error(
+            root,
+            card_id,
+            rationale="branch alias leak",
+            scope={"branch": "release/v0.5.22"},
+            knowledge_home=self.home,
+        )
+        self.assertEqual(confirmed["scope"]["branch"], "v0522")
+        for branch in ("v0522", "release/v0.5.22"):
+            uni = unified_search(
+                root,
+                query="wave1branch stable fact",
+                platform="c500",
+                branch=branch,
+                knowledge_home=self.home,
+            )
+            self.assertEqual(uni["offline"], [])
+            self.assertEqual(len(uni["excluded_offline"]), 1)
+        other_branch = unified_search(
+            root,
+            query="wave1branch stable fact",
+            platform="c500",
+            branch="cr1",
+            knowledge_home=self.home,
+        )
+        self.assertEqual(other_branch["excluded_offline"], [])
+
+        with self.assertRaises(KnowledgeError):
+            confirm_offline_error(
+                root,
+                card_id,
+                rationale="bad scope key",
+                scope={"claim_id": "c1"},
+                knowledge_home=self.home,
+            )
+        self.assertEqual(len(list_offline_exclusions(knowledge_home=self.home)), 1)
+
+        with self.assertRaises(KnowledgeError):
+            clear_offline_exclusion(knowledge_home=self.home)
+        with self.assertRaises(KnowledgeError):
+            clear_offline_exclusion(card_sha256=confirmed["card_sha256"], knowledge_home=self.home)
+        cleared = clear_offline_exclusion(
+            confirmed["exclusion_id"], rationale="clear", knowledge_home=self.home
+        )
+        self.assertEqual(cleared["cleared"], 1)
+        self.assertTrue(cleared["audit_id"])
+        audits = list_audits(target_id=card_id, knowledge_home=self.home)
+        self.assertTrue(any(a["action"] == "clear_offline_exclusion" for a in audits))
+        restored = unified_search(
+            root,
+            query="wave1branch stable fact",
+            platform="c500",
+            branch="v0522",
+            knowledge_home=self.home,
+        )
+        self.assertEqual([h["id"] for h in restored["offline"]], [card_id])
+
+    def test_wave1_apply_proposal_guards_dedup_lint_and_sync(self) -> None:
+        from unittest import mock
+
+        from metax_knowledge.curation import apply_curation_proposal, create_curation_proposal
+
+        root, card_id = self._repo("wave1prop")
+        card_rel = f"knowledge/{card_id}.md"
+        card_path = root / card_rel
+        original_text = card_path.read_text(encoding="utf-8")
+
+        prose = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="prose patch",
+            suggested_action="add_version",
+            suggested_patch="plain prose only",
+            knowledge_home=self.home,
+        )
+        with self.assertRaises(KnowledgeError):
+            apply_curation_proposal(prose["proposal_id"], knowledge_root=root, knowledge_home=self.home)
+        self.assertEqual(card_path.read_text(encoding="utf-8"), original_text)
+        self.assertEqual(get_proposal(prose["proposal_id"], knowledge_home=self.home)["status"], "pending")
+
+        dedup_one = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="dedup one",
+            suggested_action="add_version",
+            suggested_patch="patch one",
+            knowledge_home=self.home,
+        )
+        dedup_two = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="dedup two",
+            suggested_action="add_version",
+            suggested_patch="patch two",
+            knowledge_home=self.home,
+        )
+        self.assertEqual(dedup_one["proposal_id"], dedup_two["proposal_id"])
+        self.assertEqual(
+            len([
+                p for p in list_proposals(status="pending", knowledge_home=self.home)
+                if p["card_id"] == card_id and p["suggested_action"] == "add_version"
+            ]),
+            1,
+        )
+
+        fm = yaml.safe_load(original_text.split("---", 2)[1])
+        noop = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="noop",
+            suggested_action="revise",
+            suggested_patch={"title": fm["title"]},
+            knowledge_home=self.home,
+        )
+        with self.assertRaises(KnowledgeError):
+            apply_curation_proposal(noop["proposal_id"], knowledge_root=root, knowledge_home=self.home)
+        self.assertEqual(card_path.read_text(encoding="utf-8"), original_text)
+
+        for forbidden_patch in ({"status": "stable"}, {"verified": True}):
+            prop = create_curation_proposal(
+                card_id,
+                knowledge_root=root,
+                rationale="forbidden",
+                suggested_action="revise",
+                suggested_patch=forbidden_patch,
+                knowledge_home=self.home,
+            )
+            with self.assertRaises(KnowledgeError):
+                apply_curation_proposal(prop["proposal_id"], knowledge_root=root, knowledge_home=self.home)
+            self.assertEqual(card_path.read_text(encoding="utf-8"), original_text)
+
+        valid = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="valid update",
+            suggested_action="revise",
+            suggested_patch={"body": "## 说明\n\nwave1patched stable fact.\n"},
+            knowledge_home=self.home,
+        )
+        card_path.write_text(original_text + "\n", encoding="utf-8")
+        with self.assertRaises(KnowledgeError) as ctx:
+            apply_curation_proposal(valid["proposal_id"], knowledge_root=root, knowledge_home=self.home)
+        self.assertEqual(ctx.exception.code, "curation.card_version_mismatch")
+        card_path.write_text(original_text, encoding="utf-8")
+
+        with mock.patch(
+            "metax_knowledge.lint.lint_repo",
+            return_value=[{"path": card_rel, "code": "lint.fake", "message": "broken"}],
+        ):
+            with self.assertRaises(KnowledgeError) as ctx_lint:
+                apply_curation_proposal(valid["proposal_id"], knowledge_root=root, knowledge_home=self.home)
+        self.assertEqual(ctx_lint.exception.code, "curation.lint_failed")
+        self.assertEqual(card_path.read_text(encoding="utf-8"), original_text)
+
+        with mock.patch("metax_knowledge.ingest.sync_indexes", side_effect=RuntimeError("sync exploded")):
+            with self.assertRaises(RuntimeError):
+                apply_curation_proposal(valid["proposal_id"], knowledge_root=root, knowledge_home=self.home)
+        self.assertEqual(card_path.read_text(encoding="utf-8"), original_text)
+
+        applied = apply_curation_proposal(
+            valid["proposal_id"], knowledge_root=root, actor="human:t", knowledge_home=self.home
+        )
+        self.assertEqual(applied["status"], "applied")
+        self.assertIn("wave1patched", card_path.read_text(encoding="utf-8"))
+        self.assertEqual(get_proposal(valid["proposal_id"], knowledge_home=self.home)["status"], "applied")
+
+    def test_wave1_promotion_observation_verified_symlink_finalize_gates_and_dedup(self) -> None:
+        import os
+        from unittest import mock
+
+        from metax_knowledge.curation import confirm_offline_error
+        from metax_knowledge.loader import load_governance, validate_schema
+        from metax_knowledge.query import cmd_read
+        from metax_knowledge.online import connect_online_db
+
+        root, _existing = self._repo("wave1promo")
+        evidence_rel = "sources/evidence/wave1-promotion-evidence.md"
+        evidence_path = root / evidence_rel
+        evidence_path.parent.mkdir(parents=True, exist_ok=True)
+        evidence_text = "# wave1 evidence\n\nindependent payload\n"
+        evidence_path.write_text(evidence_text, encoding="utf-8")
+        entry = upsert_entry(
+            knowledge_key="inference:wave1-promoted:c500",
+            comparison_id="cmp-wave1-promote",
+            domain="inference",
+            technology="sglang",
+            contribution_kind="failure",
+            title="Wave1 promoted failure boundary",
+            observed_fact="wave1promomarker failure on c500.",
+            hypothesis="Retry with smaller batch.",
+            platform="c500",
+            framework="sglang",
+            sdk="3.10.2.6",
+            branch="v0522",
+            metrics={"failure_class": "oom"},
+            conditions={"failure_class": "oom"},
+            evidence_refs=[{"kind": "artifact", "path": evidence_rel}],
+            source_event_ids=["evt-wave1-promote"],
+            knowledge_home=self.home,
+        )
+        eid = entry["entry_id"]
+        card_id = "inference/sglang/guides/wave1-online-promoted-draft"
+
+        outside = self.tmp / "outside-evidence.md"
+        outside.write_text("outside", encoding="utf-8")
+        link = root / "sources" / "evidence" / "wave1-link.md"
+        os.symlink(outside, link)
+        with self.assertRaises(KnowledgeError):
+            promote_online_to_offline_draft(
+                root, eid, card_id=card_id, source_id="local-c500-observation",
+                evidence_path="sources/evidence/wave1-link.md", knowledge_home=self.home,
+            )
+        evidence_dir = root / "sources" / "evidence" / "wave1-dir"
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        with self.assertRaises(KnowledgeError):
+            promote_online_to_offline_draft(
+                root, eid, card_id=card_id, source_id="local-c500-observation",
+                evidence_path="sources/evidence/wave1-dir", knowledge_home=self.home,
+            )
+        self.assertFalse((root / "knowledge" / f"{card_id}.md").exists())
+
+        draft = promote_online_to_offline_draft(
+            root, eid, card_id=card_id, source_id="local-c500-observation",
+            evidence_path=evidence_rel, actor="human:t", knowledge_home=self.home,
+        )
+        self.assertIn("observation_id", draft)
+        obs_path = root / draft["observation_path"]
+        self.assertTrue(obs_path.is_file())
+        obs_doc = yaml.safe_load(obs_path.read_text(encoding="utf-8"))
+        gov = load_governance(root)
+        self.assertEqual(validate_schema(obs_doc, gov["schemas"]["observation"], draft["observation_path"]), [])
+        self.assertEqual(obs_doc["verification_status"], "verified")
+        self.assertEqual(obs_doc["original_material"]["resource"], evidence_rel)
+        self.assertEqual(
+            obs_doc["original_material"]["sha256"],
+            hashlib.sha256(evidence_text.encode("utf-8")).hexdigest(),
+        )
+        card_path = root / "knowledge" / f"{card_id}.md"
+        card_fm = yaml.safe_load(card_path.read_text(encoding="utf-8").split("---", 2)[1])
+        self.assertEqual(card_fm["sources"][0]["observation"], draft["observation_id"])
+        build_index(root)
+        read_draft = cmd_read(root, card_id, status="draft")
+        self.assertEqual(read_draft["matched_claims"], ["c1"])
+        self.assertEqual(read_draft["unmatched_claims"], [])
+        self.assertEqual(read_draft["claims"][0]["evidence_status"], "verified")
+        self.assertFalse(any("evidence_blocked" in w for w in read_draft["warnings"]))
+
+        # Make card stable and indexed before testing finalize gates.
+        fm, body = card_fm, card_path.read_text(encoding="utf-8").split("---", 2)[2]
+        fm["status"] = "stable"
+        card_path.write_text(H.card_text(fm, body), encoding="utf-8")
+        H.sync(root)
+        build_index(root)
+
+        with mock.patch(
+            "metax_knowledge.lint.lint_repo",
+            return_value=[{"path": f"knowledge/{card_id}.md", "code": "lint.bad", "message": "bad"}],
+        ):
+            with self.assertRaises(KnowledgeError) as ctx_lint:
+                finalize_online_promotion(root, eid, card_id, knowledge_home=self.home)
+        self.assertEqual(ctx_lint.exception.code, "promotion.lint_failed")
+        self.assertEqual(get_entry(eid, knowledge_home=self.home)["status"], "active")
+
+        excl = confirm_offline_error(
+            root, card_id, rationale="wave1 exclude", scope={"platform": "c500"},
+            knowledge_home=self.home,
+        )
+        with self.assertRaises(KnowledgeError) as ctx_ex:
+            finalize_online_promotion(root, eid, card_id, knowledge_home=self.home)
+        self.assertEqual(ctx_ex.exception.code, "promotion.card_excluded")
+        clear_offline_exclusion(excl["exclusion_id"], knowledge_home=self.home)
+
+        with mock.patch("metax_knowledge.query.cmd_search", return_value={"hits": []}):
+            with self.assertRaises(KnowledgeError) as ctx_search:
+                finalize_online_promotion(root, eid, card_id, knowledge_home=self.home)
+        self.assertEqual(ctx_search.exception.code, "promotion.card_not_searchable")
+        with mock.patch(
+            "metax_knowledge.online.unified_search",
+            return_value={"offline": [], "online": [], "counts": {"offline": 0, "online": 0}},
+        ):
+            with self.assertRaises(KnowledgeError) as ctx_search2:
+                finalize_online_promotion(root, eid, card_id, knowledge_home=self.home)
+        self.assertEqual(ctx_search2.exception.code, "promotion.card_not_searchable")
+        self.assertEqual(get_entry(eid, knowledge_home=self.home)["status"], "active")
+
+        finalized = finalize_online_promotion(
+            root, eid, card_id, actor="human:t", knowledge_home=self.home
+        )
+        self.assertEqual(finalized["entry"]["status"], "promoted")
+        self.assertEqual(finalized["promoted_card_id"], card_id)
+
+        # promoted_card_id dedup when both layers return the same logical card.
+        dedup_entry = upsert_entry(
+            knowledge_key="inference:wave1-dedup:c500",
+            comparison_id="cmp-wave1-dedup",
+            domain="inference",
+            technology="sglang",
+            contribution_kind="observation",
+            title="Wave1 promoted failure boundary",
+            observed_fact="Wave1 promoted failure boundary dedup observation.",
+            platform="c500",
+            framework="sglang",
+            knowledge_home=self.home,
+        )
+        con = connect_online_db(self.home)
+        try:
+            con.execute(
+                "UPDATE online_entries SET promoted_card_id = ? WHERE entry_id = ?",
+                (card_id, dedup_entry["entry_id"]),
+            )
+            con.commit()
+        finally:
+            con.close()
+        unified = unified_search(
+            root,
+            query="Wave1 promoted failure boundary",
+            platform="c500",
+            include_offline=True,
+            include_online=True,
+            knowledge_home=self.home,
+        )
+        self.assertIn(card_id, [h["id"] for h in unified["offline"]])
+        self.assertNotIn(dedup_entry["entry_id"], [e["entry_id"] for e in unified["online"]])
+
+    def test_wave1_worker_curate_isolation_attribution_and_rel_path_refs(self) -> None:
+        from unittest import mock
+
+        from metax_knowledge.events import enqueue_curation, task_state
+
+        root, _card_id = self._repo("wave1cur")
+        task_a = enqueue_curation(
+            "stale",
+            summary="task alpha",
+            target_ids=["missing/card/alpha"],
+            payload={"signal_type": "stale", "card_id": "missing/card/alpha"},
+            evidence_refs=[{"rel_path": "artifacts/task-alpha.json"}],
+            knowledge_home=self.home,
+        )
+        task_b = enqueue_curation(
+            "refutation",
+            summary="task beta",
+            target_ids=["missing/card/beta"],
+            payload={"signal_type": "refutation", "card_id": "missing/card/beta"},
+            evidence_refs=[{"rel_path": "artifacts/task-beta.json"}],
+            knowledge_home=self.home,
+        )
+
+        def agent(_kind, _prompt):
+            return {
+                "online_actions": [
+                    {"entry_id": "onl-missing-entry", "action": "supersede", "rationale": "missing"}
+                ],
+                "offline_proposals": [
+                    {
+                        "card_id": "missing/card/alpha",
+                        "rationale": "alpha proposal",
+                        "scope": {"platform": "c500"},
+                        "evidence": [],
+                        "suggested_action": "revise",
+                        "suggested_patch": "patch text",
+                    },
+                    {
+                        "card_id": "missing/card/beta",
+                        "rationale": "beta proposal",
+                        "scope": {"platform": "c500"},
+                        "evidence": [],
+                        "suggested_action": "revise",
+                        "suggested_patch": "patch text",
+                    },
+                ],
+            }
+
+        original_create = knowledge_worker.create_curation_proposal
+
+        def flaky_create(**kwargs):
+            if kwargs.get("target_card_id") == "missing/card/beta":
+                raise KnowledgeError("curation.proposal_bad", "beta rejected", exit_code=2)
+            return original_create(**kwargs)
+
+        with mock.patch.object(knowledge_worker, "create_curation_proposal", side_effect=flaky_create):
+            res = knowledge_worker.process_once(
+                knowledge_root=root,
+                knowledge_home=self.home,
+                mode="curate",
+                agent_runner=agent,
+                allow_offline_write=False,
+            )
+        self.assertEqual(len(res["proposal_ids"]), 1)
+        self.assertEqual(len(res["proposal_errors"]), 1)
+        self.assertEqual(res["proposal_errors"][0]["target"], "missing/card/beta")
+        self.assertEqual(len(res["curation_errors"]), 1)
+        proposal = get_proposal(res["proposal_ids"][0], knowledge_home=self.home)
+        self.assertEqual(proposal["card_id"], "missing/card/alpha")
+        self.assertEqual(proposal["source_signal_type"], "stale")
+        self.assertEqual(proposal["source_event_id"], task_a["event_id"])
+        self.assertIn("artifacts/task-alpha.json", proposal["evidence"])
+        self.assertEqual(task_state(task_a["event_id"], knowledge_home=self.home)["status"], "done")
+        self.assertEqual(task_state(task_b["event_id"], knowledge_home=self.home)["status"], "done")
+
+    def test_ponytail_review_curation_security_and_edge_fixes(self) -> None:
+        from metax_knowledge.curation import apply_curation_proposal, create_curation_proposal
+        from metax_knowledge.events import enqueue_curation
+
+        root, card_id = self._repo("ponytailmark")
+        card_path = root / "knowledge" / f"{card_id}.md"
+        orig_sha = hashlib.sha256(card_path.read_bytes()).hexdigest()
+
+        # 1. Nested environment scope in confirm_offline_error must stay platform-scoped, not global.
+        ex = confirm_offline_error(
+            root,
+            card_id,
+            rationale="nested scope error on c500",
+            scope={"environment": {"platform": "C500"}},
+            knowledge_home=self.home,
+        )
+        self.assertEqual(ex["scope"], {"platform": "c500"})
+        # Normalized path-form card_id works in list_offline_exclusions too.
+        listed = list_offline_exclusions(card_id=f"knowledge/{card_id}.md", knowledge_home=self.home)
+        self.assertEqual(len(listed), 1)
+
+        # 2. Path traversal in promote_online_to_offline_draft and create_curation_proposal is blocked.
+        ev_file = root / "logs" / "ev-check.txt"
+        ev_file.parent.mkdir(parents=True, exist_ok=True)
+        ev_file.write_text("verified evidence\n", encoding="utf-8")
+        entry = upsert_entry(
+            knowledge_key="inference:trav:c500",
+            comparison_id="cmp-trav",
+            domain="inference",
+            technology="sglang",
+            contribution_kind="observation",
+            title="trav test",
+            observed_fact="Observed fact.",
+            platform="c500",
+            framework="sglang",
+            branch="Release/v0.5.22",
+            knowledge_home=self.home,
+        )
+        with self.assertRaises(KnowledgeError):
+            promote_online_to_offline_draft(
+                root,
+                entry["entry_id"],
+                card_id="inference/sglang/guides/../../../../tmp/pwned-test",
+                source_id="metax-internal-test",
+                evidence_path="logs/ev-check.txt",
+                knowledge_home=self.home,
+            )
+        with self.assertRaises(KnowledgeError):
+            create_curation_proposal(
+                card_id,
+                proposal_id="../../evil-prop",
+                knowledge_root=root,
+                rationale="traversal",
+                knowledge_home=self.home,
+            )
+
+        # 3. Full-card frontmatter patch on an already-stable card succeeds when keeping status: stable.
+        before_text = card_path.read_text(encoding="utf-8")
+        patched_full = before_text.replace("ponytailmark stable fact", "ponytailmark revised stable fact")
+        prop = create_curation_proposal(
+            card_id,
+            knowledge_root=root,
+            rationale="fix wording on stable card",
+            suggested_action="revise",
+            suggested_patch=patched_full,
+            card_sha256=orig_sha,
+            knowledge_home=self.home,
+        )
+        applied = apply_curation_proposal(
+            prop["proposal_id"], knowledge_root=root, actor="human", knowledge_home=self.home
+        )
+        self.assertEqual(applied["status"], "applied")
+        self.assertIn("ponytailmark revised stable fact", card_path.read_text(encoding="utf-8"))
+
+        # 4. Incomparable scan with empty direct_hits/potential_impacts is enqueued, not skipped_no_impact.
+        incomp = enqueue_from_version_scan(
+            {
+                "comparable": False,
+                "status": "blocked",
+                "blocked_reason": "remote_only",
+                "direct_hits": [],
+                "potential_impacts": [],
+            },
+            knowledge_home=self.home,
+        )
+        self.assertEqual(incomp["status"], "enqueued")
+        self.assertTrue(incomp["needs_evidence"])
+
+        # 5. Worker agent cannot execute disallowed 'promote' or 'approve' online actions.
+        cur_task = enqueue_curation(
+            "stale", summary="check online", target_ids=[entry["entry_id"]], knowledge_home=self.home
+        )
+        self.assertEqual(cur_task["status"], "enqueued")
+        res = knowledge_worker.process_once(
+            knowledge_root=root,
+            knowledge_home=self.home,
+            mode="curate",
+            agent_runner=lambda _k, _p: {
+                "online_actions": [
+                    {"entry_id": entry["entry_id"], "action": "promote", "rationale": "bypass"},
+                    {"entry_id": entry["entry_id"], "action": "approve", "rationale": "bypass"},
+                ]
+            },
+        )
+        self.assertEqual(len(res["curation_errors"]), 2)
+        self.assertEqual(get_entry(entry["entry_id"], knowledge_home=self.home)["status"], "active")
+        with self.assertRaises(KnowledgeError):
+            curate_online_entry(
+                entry["entry_id"], "promote", actor="human", rationale="empty card", knowledge_home=self.home
+            )
 
 
 if __name__ == "__main__":

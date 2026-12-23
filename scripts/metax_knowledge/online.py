@@ -10,7 +10,8 @@ import sqlite3
 from pathlib import Path
 
 from .loader import KnowledgeError, canonical_json, resolve_knowledge_root
-from .query import cmd_search, normalize_filters, open_valid_index
+from .query import QueryBatch
+from .scope import SCOPE_FIELDS, canonical_scope_value, query_scope_match, scope_applies
 from .textmatch import QueryPlan, score_fields
 from .trace import utcnow
 
@@ -33,8 +34,6 @@ CONTRIBUTION_KINDS = (
     "env_behavior",
     "hypothesis_refuted",
 )
-SCOPE_FIELDS = ("platform", "sdk", "framework", "branch")
-GENERIC_SCOPE_VALUES = ("", "unknown", "any", "all", "none")
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS event_queue (
@@ -56,6 +55,9 @@ CREATE TABLE IF NOT EXISTS event_queue (
     max_attempts    INTEGER NOT NULL DEFAULT 3,
     error_message   TEXT,
     result_json     TEXT,
+    instance_json   TEXT NOT NULL DEFAULT '{}',
+    artifact_digest TEXT,
+    supersedes_event_id TEXT,
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL
 );
@@ -116,6 +118,7 @@ CREATE TABLE IF NOT EXISTS curation_audit (
     after_revision    INTEGER,
     archive_file      TEXT NOT NULL,
     git_branch        TEXT,
+    rolled_back_audit_id TEXT,
     created_at        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_target
@@ -167,10 +170,14 @@ CREATE INDEX IF NOT EXISTS idx_exclusion_lookup
 """
 
 # Additive migrations for databases created by earlier revisions.
+_SCHEMA_VERSION = 4
 _COLUMN_MIGRATIONS = (
     ("event_queue", "result_json", "TEXT"),
     ("event_queue", "lease_token", "TEXT"),
     ("event_queue", "max_attempts", "INTEGER NOT NULL DEFAULT 3"),
+    ("event_queue", "instance_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("event_queue", "artifact_digest", "TEXT"),
+    ("event_queue", "supersedes_event_id", "TEXT"),
     ("online_entries", "revision", "INTEGER NOT NULL DEFAULT 1"),
     ("online_entries", "strategy", "TEXT"),
     ("online_entries", "review_status", "TEXT NOT NULL DEFAULT 'verified'"),
@@ -178,6 +185,7 @@ _COLUMN_MIGRATIONS = (
     ("online_entries", "counterexamples_json", "TEXT NOT NULL DEFAULT '[]'"),
     ("curation_audit", "before_revision", "INTEGER"),
     ("curation_audit", "after_revision", "INTEGER"),
+    ("curation_audit", "rolled_back_audit_id", "TEXT"),
 )
 _LEGACY_REVIEW_COLUMNS = ("revision", "strategy", "conditions_json", "counterexamples_json", "review_status")
 
@@ -207,12 +215,23 @@ def _has_verifiable_evidence(row: dict) -> bool:
         events = json.loads(row.get("source_event_ids") or "[]")
     except (TypeError, ValueError):
         return False
-    return bool(
-        isinstance(evidence, list)
-        and any(isinstance(item, dict) and item for item in evidence)
-        and isinstance(events, list)
+    if not (
+        isinstance(events, list)
         and any(isinstance(item, str) and item.strip() for item in events)
-    )
+        and isinstance(evidence, list)
+    ):
+        return False
+
+    def solid(item) -> bool:
+        if not isinstance(item, dict):
+            return False
+        sha = item.get("sha256") or item.get("artifact_sha256")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-fA-F]{64}", sha):
+            return True
+        rel = item.get("rel_path")
+        return isinstance(rel, str) and bool(rel.strip()) and not rel.startswith("/")
+
+    return any(solid(item) for item in evidence)
 
 
 def _mark_legacy_entries(con: sqlite3.Connection) -> None:
@@ -241,25 +260,40 @@ def _mark_legacy_entries(con: sqlite3.Connection) -> None:
 
 
 def _ensure_schema(con: sqlite3.Connection) -> None:
-    con.executescript(_SCHEMA_SQL)
-    existing_cols = {
-        table: {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
-        for table in (
+    if con.execute("PRAGMA user_version").fetchone()[0] == _SCHEMA_VERSION:
+        return
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        if con.execute("PRAGMA user_version").fetchone()[0] == _SCHEMA_VERSION:
+            con.rollback()
+            return
+        for stmt in _SCHEMA_SQL.split(";"):
+            stmt = stmt.strip()
+            if stmt:
+                con.execute(stmt)
+        tables = (
             "event_queue",
             "online_entries",
             "curation_audit",
             "curation_proposals",
             "offline_exclusions",
         )
-    }
-    legacy_online = not set(_LEGACY_REVIEW_COLUMNS).issubset(existing_cols["online_entries"])
-    for table, column, ddl in _COLUMN_MIGRATIONS:
-        cols = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
-        if column not in cols:
-            con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
-    if legacy_online:
-        _mark_legacy_entries(con)
-    con.commit()
+        existing_cols = {
+            table: {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+            for table in tables
+        }
+        legacy_online = not set(_LEGACY_REVIEW_COLUMNS).issubset(existing_cols["online_entries"])
+        for table, column, ddl in _COLUMN_MIGRATIONS:
+            if column not in existing_cols[table]:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                existing_cols[table].add(column)
+        if legacy_online:
+            _mark_legacy_entries(con)
+        con.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
 
 
 def connect_online_db(knowledge_home: Path | str | None = None) -> sqlite3.Connection:
@@ -320,11 +354,9 @@ def make_entry_id(
         for field in SCOPE_FIELDS:
             val = scope.get(field)
             if val not in (None, ""):
-                scope_sig[field] = str(val).strip().lower()
-    elif isinstance(scope, (list, tuple)):
-        scope_sig["scope"] = "|".join(str(item).strip().lower() for item in scope)
-    elif scope not in (None, ""):
-        scope_sig["scope"] = str(scope).strip().lower()
+                canon = canonical_scope_value(field, val)
+                if canon:
+                    scope_sig[field] = canon
     for field, val in (
         ("platform", platform),
         ("sdk", sdk),
@@ -332,7 +364,9 @@ def make_entry_id(
         ("branch", branch),
     ):
         if val not in (None, ""):
-            scope_sig[field] = str(val).strip().lower()
+            canon = canonical_scope_value(field, val)
+            if canon:
+                scope_sig[field] = canon
     strategy_val = strategy if strategy is not None else direction
     raw = canonical_json(
         [
@@ -343,6 +377,36 @@ def make_entry_id(
         ]
     )
     return "onl-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _family_rows(con: sqlite3.Connection, eid: str) -> list[sqlite3.Row]:
+    rows = con.execute(
+        "SELECT * FROM online_entries WHERE entry_id = ? OR entry_id LIKE ? ESCAPE '\\' "
+        "ORDER BY updated_at DESC, entry_id DESC",
+        (eid, f"{_escape_like(eid)}-v%"),
+    ).fetchall()
+    return [
+        row for row in rows
+        if row["entry_id"] == eid or re.fullmatch(rf"{re.escape(eid)}-v\d+", row["entry_id"])
+    ]
+
+
+def _events_of(row) -> set[str]:
+    try:
+        raw = json.loads(row["source_event_ids"] or "[]") if hasattr(row, "__getitem__") else []
+    except (TypeError, ValueError, IndexError):
+        return set()
+    if not isinstance(raw, list):
+        return set()
+    return {str(item).strip() for item in raw if str(item).strip()}
+
+
+def _json_equal(left, right) -> bool:
+    return canonical_json(left) == canonical_json(right)
 
 
 def upsert_entry(
@@ -378,155 +442,185 @@ def upsert_entry(
     if not observed_fact or not str(observed_fact).strip():
         raise KnowledgeError("online.invalid_entry", "observed_fact is required", exit_code=2)
     kind = contribution_kind if contribution_kind in CONTRIBUTION_KINDS else "observation"
+    normalized_key = str(knowledge_key or "").strip().lower()
+    platform_c = canonical_scope_value("platform", platform) or None if platform not in (None, "") else None
+    sdk_c = canonical_scope_value("sdk", sdk) or None if sdk not in (None, "") else None
+    framework_c = canonical_scope_value("framework", framework) or None if framework not in (None, "") else None
+    branch_c = canonical_scope_value("branch", branch) or None if branch not in (None, "") else None
     eid = entry_id or make_entry_id(
-        knowledge_key,
+        normalized_key,
         kind,
         strategy=strategy,
         direction=direction,
-        platform=platform,
-        sdk=sdk,
-        framework=framework,
-        branch=branch,
+        platform=platform_c,
+        sdk=sdk_c,
+        framework=framework_c,
+        branch=branch_c,
     )
     now = utcnow()
     own = connection is None
     con = connection or connect_online_db(knowledge_home)
     try:
-        existing = con.execute(
-            "SELECT * FROM online_entries WHERE entry_id = ?", (eid,)
-        ).fetchone()
+        if own:
+            con.execute("BEGIN IMMEDIATE")
+        family = _family_rows(con, eid)
+        base_row = next((row for row in family if row["entry_id"] == eid), None)
         incoming_events = {
             str(item).strip() for item in (source_event_ids or []) if str(item).strip()
         }
-        archived_rows = con.execute(
-            """
-            SELECT * FROM online_entries
-            WHERE (entry_id = ? OR entry_id LIKE ?)
-              AND status IN ('rejected', 'withdrawn')
-            ORDER BY updated_at DESC, entry_id DESC
-            """,
-            (eid, f"{eid}-v%"),
-        ).fetchall()
+        archived_rows = [row for row in family if row["status"] in ("rejected", "withdrawn")]
+        archived_events: set[str] = set()
+        for row in archived_rows:
+            archived_events.update(_events_of(row))
+
+        stripped_events: set[str] = set()
+        effective_events = set(incoming_events)
         if archived_rows:
-            archived_events: set[str] = set()
-            for row in archived_rows:
-                try:
-                    archived_events.update(
-                        str(item)
-                        for item in json.loads(row["source_event_ids"] or "[]")
-                        if str(item).strip()
+            overlap = incoming_events & archived_events
+            if overlap:
+                stripped_events = set(overlap)
+                effective_events = incoming_events - archived_events
+                if not effective_events:
+                    blocked_row = next(
+                        (row for row in archived_rows if overlap & _events_of(row)),
+                        archived_rows[0],
                     )
-                except (TypeError, ValueError):
-                    continue
-            if not incoming_events or incoming_events.issubset(archived_events):
-                blocked_row = None
-                if incoming_events:
-                    for row in archived_rows:
-                        try:
-                            row_events = set(json.loads(row["source_event_ids"] or "[]"))
-                        except (TypeError, ValueError):
-                            row_events = set()
-                        if incoming_events & row_events:
-                            blocked_row = row
-                            break
-                blocked = _row_to_entry(blocked_row or archived_rows[0])
+                    blocked = _row_to_entry(blocked_row)
+                    blocked["resurrect_blocked"] = True
+                    blocked["blocked_source_event_ids"] = sorted(incoming_events)
+                    return blocked
+            elif not incoming_events and base_row is not None and base_row["status"] in (
+                "rejected",
+                "withdrawn",
+            ):
+                blocked = _row_to_entry(base_row)
                 blocked["resurrect_blocked"] = True
-                blocked["blocked_source_event_ids"] = sorted(incoming_events)
+                blocked["blocked_source_event_ids"] = []
                 return blocked
-        if incoming_events:
-            all_archived = con.execute(
-                "SELECT * FROM online_entries WHERE status IN ('rejected', 'withdrawn') ORDER BY updated_at DESC"
-            ).fetchall()
-            global_events: set[str] = set()
-            for row in all_archived:
-                try:
-                    global_events.update(
-                        str(item)
-                        for item in json.loads(row["source_event_ids"] or "[]")
-                        if str(item).strip()
-                    )
-                except (TypeError, ValueError):
-                    continue
-            if all_archived and incoming_events.issubset(global_events):
-                blocked_row = None
-                for row in all_archived:
-                    try:
-                        row_events = set(json.loads(row["source_event_ids"] or "[]"))
-                    except (TypeError, ValueError):
-                        row_events = set()
-                    if incoming_events & row_events:
-                        blocked_row = row
-                        break
-                blocked = _row_to_entry(blocked_row or all_archived[0])
-                blocked["resurrect_blocked"] = True
-                blocked["blocked_source_event_ids"] = sorted(incoming_events)
-                return blocked
-        # Preserve history when a previous entry with the same identity was archived:
-        # mint a versioned active entry_id instead of mutating an archived row invisibly.
-        if existing is not None and existing["status"] in (
-            "superseded",
-            "rejected",
-            "withdrawn",
-            "pending_review",
-            "promoted",
-        ):
-            ver = 2
-            while con.execute(
-                "SELECT 1 FROM online_entries WHERE entry_id = ?", (f"{eid}-v{ver}",)
-            ).fetchone() is not None:
-                ver += 1
-            eid = f"{eid}-v{ver}"
-            existing = None
-        if existing is not None:
-            merged_events = sorted(
-                set(json.loads(existing["source_event_ids"] or "[]"))
-                | set(source_event_ids or [])
-            )
-            merged_evidence = json.loads(existing["evidence_json"] or "[]")
-            seen_ev = {json.dumps(x, sort_keys=True) for x in merged_evidence}
+
+        active_versions = [
+            row for row in family
+            if row["entry_id"] != eid
+            and row["entry_id"].startswith(eid + "-v")
+            and row["status"] == "active"
+        ]
+        active_versions.sort(key=lambda row: (str(row["updated_at"] or ""), row["entry_id"]), reverse=True)
+        target_row = None
+        new_entry_id = eid
+        if base_row is not None:
+            if base_row["status"] == "active":
+                target_row = base_row
+            elif active_versions:
+                target_row = active_versions[0]
+                new_entry_id = target_row["entry_id"]
+            else:
+                used_ids = {row["entry_id"] for row in family}
+                ver = 2
+                while f"{eid}-v{ver}" in used_ids:
+                    ver += 1
+                new_entry_id = f"{eid}-v{ver}"
+        elif active_versions:
+            target_row = active_versions[0]
+            new_entry_id = target_row["entry_id"]
+
+        if target_row is not None:
+            existing_evidence = json.loads(target_row["evidence_json"] or "[]")
+            seen_ev = {canonical_json(x) for x in existing_evidence}
+            merged_evidence = list(existing_evidence)
             for ev in evidence_refs or []:
-                key = json.dumps(ev, sort_keys=True)
+                key = canonical_json(ev)
                 if key not in seen_ev:
                     merged_evidence.append(ev)
                     seen_ev.add(key)
-            existing_conditions = json.loads(existing["conditions_json"] or "{}") if "conditions_json" in existing.keys() else {}
-            existing_counter = json.loads(existing["counterexamples_json"] or "[]") if "counterexamples_json" in existing.keys() else []
+            existing_conditions = json.loads(target_row["conditions_json"] or "{}")
+            existing_counter = json.loads(target_row["counterexamples_json"] or "[]")
             merged_conditions = existing_conditions if conditions is None else {
                 **existing_conditions,
                 **conditions,
             }
-            merged_counter = existing_counter if counterexamples is None else list(counterexamples)
-            existing_strategy = existing["strategy"] if "strategy" in existing.keys() else None
-            strategy_value = strategy if strategy is not None else (direction if direction is not None else existing_strategy)
+            if counterexamples is None:
+                merged_counter = list(existing_counter)
+            else:
+                seen_ce = {canonical_json(x) for x in existing_counter}
+                merged_counter = list(existing_counter)
+                for ce in counterexamples:
+                    ce_key = canonical_json(ce)
+                    if ce_key not in seen_ce:
+                        merged_counter.append(ce)
+                        seen_ce.add(ce_key)
+            existing_metrics = json.loads(target_row["metrics_json"] or "{}")
+            merged_metrics = metrics if metrics is not None else existing_metrics
+            existing_strategy = target_row["strategy"]
+            strategy_value = strategy if strategy is not None else (
+                direction if direction is not None else existing_strategy
+            )
+            merged_events = sorted((_events_of(target_row) | effective_events) - archived_events)
+            prospective_scope = {
+                "platform": platform_c if platform is not None else target_row["platform"],
+                "sdk": sdk_c if sdk is not None else target_row["sdk"],
+                "framework": framework_c if framework is not None else target_row["framework"],
+                "branch": branch_c if branch is not None else target_row["branch"],
+            }
+            title_v = str(title).strip()
+            fact_v = str(observed_fact).strip()
+            hypothesis_v = str(hypothesis or target_row["hypothesis"] or "").strip()
+            existing_events_sorted = sorted(_events_of(target_row))
+            unchanged = (
+                target_row["status"] == "active"
+                and target_row["review_status"] == "verified"
+                and target_row["invalidated_reason"] is None
+                and target_row["knowledge_key"] == normalized_key
+                and target_row["comparison_id"] == comparison_id
+                and target_row["title"] == title_v
+                and target_row["observed_fact"] == fact_v
+                and target_row["hypothesis"] == hypothesis_v
+                and _json_equal(existing_metrics, merged_metrics)
+                and _json_equal(existing_conditions, merged_conditions)
+                and _json_equal(existing_counter, merged_counter)
+                and _json_equal(json.loads(target_row["evidence_json"] or "[]"), merged_evidence)
+                and existing_events_sorted == merged_events
+                and target_row["platform"] == prospective_scope["platform"]
+                and target_row["sdk"] == prospective_scope["sdk"]
+                and target_row["framework"] == prospective_scope["framework"]
+                and target_row["branch"] == prospective_scope["branch"]
+                and target_row["strategy"] == strategy_value
+            )
+            if unchanged:
+                if own:
+                    con.commit()
+                row = con.execute(
+                    "SELECT * FROM online_entries WHERE entry_id = ?", (new_entry_id,)
+                ).fetchone()
+                return _row_to_entry(row)
             con.execute(
                 """
                 UPDATE online_entries
-                SET comparison_id = ?, title = ?, observed_fact = ?, hypothesis = ?,
+                SET knowledge_key = ?, comparison_id = ?, title = ?, observed_fact = ?, hypothesis = ?,
                     metrics_json = ?, evidence_json = ?, source_event_ids = ?,
-                    platform = COALESCE(?, platform), sdk = COALESCE(?, sdk),
-                    framework = COALESCE(?, framework), branch = COALESCE(?, branch),
+                    platform = ?, sdk = ?, framework = ?, branch = ?,
                     strategy = ?, conditions_json = ?, counterexamples_json = ?,
                     status = 'active', review_status = 'verified', invalidated_reason = NULL,
                     revision = COALESCE(revision, 1) + 1, updated_at = ?
                 WHERE entry_id = ?
                 """,
                 (
+                    normalized_key,
                     comparison_id,
-                    str(title).strip(),
-                    str(observed_fact).strip(),
-                    str(hypothesis or existing["hypothesis"] or "").strip(),
-                    json.dumps(metrics if metrics is not None else json.loads(existing["metrics_json"] or "{}"), ensure_ascii=False, sort_keys=True),
+                    title_v,
+                    fact_v,
+                    hypothesis_v,
+                    json.dumps(merged_metrics, ensure_ascii=False, sort_keys=True),
                     json.dumps(merged_evidence, ensure_ascii=False, sort_keys=True),
                     json.dumps(merged_events, ensure_ascii=False),
-                    platform,
-                    sdk,
-                    framework,
-                    branch,
+                    prospective_scope["platform"],
+                    prospective_scope["sdk"],
+                    prospective_scope["framework"],
+                    prospective_scope["branch"],
                     strategy_value,
                     json.dumps(merged_conditions, ensure_ascii=False, sort_keys=True),
                     json.dumps(list(merged_counter), ensure_ascii=False, sort_keys=True),
                     now,
-                    eid,
+                    new_entry_id,
                 ),
             )
         else:
@@ -541,16 +635,16 @@ def upsert_entry(
                 ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    eid,
-                    knowledge_key,
+                    new_entry_id,
+                    normalized_key,
                     comparison_id,
                     domain or "inference",
                     technology or "unknown",
                     kind,
-                    platform,
-                    sdk,
-                    framework,
-                    branch,
+                    platform_c,
+                    sdk_c,
+                    framework_c,
+                    branch_c,
                     strategy if strategy is not None else direction,
                     str(title).strip(),
                     str(observed_fact).strip(),
@@ -559,7 +653,7 @@ def upsert_entry(
                     json.dumps(conditions or {}, ensure_ascii=False, sort_keys=True),
                     json.dumps(list(counterexamples or []), ensure_ascii=False, sort_keys=True),
                     json.dumps(evidence_refs or [], ensure_ascii=False, sort_keys=True),
-                    json.dumps(sorted(set(source_event_ids or [])), ensure_ascii=False),
+                    json.dumps(sorted(effective_events), ensure_ascii=False),
                     now,
                     now,
                     now,
@@ -567,8 +661,11 @@ def upsert_entry(
             )
         if own:
             con.commit()
-        row = con.execute("SELECT * FROM online_entries WHERE entry_id = ?", (eid,)).fetchone()
-        return _row_to_entry(row)
+        row = con.execute("SELECT * FROM online_entries WHERE entry_id = ?", (new_entry_id,)).fetchone()
+        result = _row_to_entry(row)
+        if stripped_events:
+            result["stripped_source_event_ids"] = sorted(stripped_events)
+        return result
     except Exception:
         if own:
             con.rollback()
@@ -594,25 +691,6 @@ def get_entry(entry_id: str, *, knowledge_home: Path | str | None = None) -> dic
         con.close()
 
 
-def _scope_sql(
-    field: str,
-    value: str | None,
-    *,
-    allow_approximate: bool,
-    clauses: list[str],
-    params: list,
-) -> None:
-    if not value or allow_approximate:
-        return
-    target = str(value).strip().lower()
-    placeholders = ", ".join("?" for _ in GENERIC_SCOPE_VALUES)
-    clauses.append(
-        f"(LOWER(COALESCE({field}, '')) = ? OR LOWER(COALESCE({field}, '')) IN ({placeholders}))"
-    )
-    params.append(target)
-    params.extend(GENERIC_SCOPE_VALUES)
-
-
 def _select_entries(
     con: sqlite3.Connection,
     *,
@@ -634,31 +712,52 @@ def _select_entries(
         params.append(status)
     if domain:
         clauses.append("LOWER(COALESCE(domain, '')) = ?")
-        params.append(domain.lower())
+        params.append(domain.strip().lower())
     if knowledge_key:
-        clauses.append("knowledge_key = ?")
-        params.append(knowledge_key)
+        clauses.append("LOWER(COALESCE(knowledge_key, '')) = ?")
+        params.append(str(knowledge_key).strip().lower())
     if technology:
         placeholders = ", ".join("?" for _ in ("", "unknown", "all"))
         clauses.append(
-            "LOWER(COALESCE(technology, '')) = ? OR LOWER(COALESCE(technology, '')) IN "
-            f"({placeholders})"
+            "(LOWER(COALESCE(technology, '')) = ? OR LOWER(COALESCE(technology, '')) IN "
+            f"({placeholders}))"
         )
-        params.append(technology.lower())
+        params.append(technology.strip().lower())
         params.extend(("", "unknown", "all"))
-    _scope_sql("platform", platform, allow_approximate=allow_approximate, clauses=clauses, params=params)
-    _scope_sql("sdk", sdk, allow_approximate=allow_approximate, clauses=clauses, params=params)
-    _scope_sql("framework", framework, allow_approximate=allow_approximate, clauses=clauses, params=params)
-    _scope_sql("branch", branch, allow_approximate=allow_approximate, clauses=clauses, params=params)
+    query_scope = {
+        "platform": platform,
+        "sdk": sdk,
+        "framework": framework,
+        "branch": branch,
+    }
+    has_scope_filter = any(value not in (None, "") for value in query_scope.values())
     where = ("WHERE " + " AND ".join(f"({c})" for c in clauses)) if clauses else ""
     sql = f"SELECT * FROM online_entries {where} ORDER BY updated_at DESC, entry_id DESC"
-    if limit is not None:
+    sql_params = list(params)
+    if limit is not None and not has_scope_filter:
         sql += " LIMIT ?"
-        params.append(max(1, int(limit)))
+        sql_params.append(max(1, int(limit)))
     try:
-        return con.execute(sql, params).fetchall()
+        rows = con.execute(sql, sql_params).fetchall()
     except sqlite3.OperationalError:
         return []
+    if has_scope_filter:
+        filtered = []
+        for row in rows:
+            item = dict(row)
+            source_scope = {field: item.get(field) for field in SCOPE_FIELDS}
+            matched, _, _, _, _ = query_scope_match(
+                source_scope,
+                query_scope,
+                contribution_kind=item.get("contribution_kind"),
+                allow_approximate=allow_approximate,
+            )
+            if matched:
+                filtered.append(row)
+        rows = filtered
+        if limit is not None:
+            rows = rows[: max(1, int(limit))]
+    return rows
 
 
 def list_entries(
@@ -712,7 +811,7 @@ def search_online(
     limit: int = 8,
     knowledge_home: Path | str | None = None,
 ) -> list[dict]:
-    """Search active Online Knowledge entries using SQL scope filtering + textmatch scoring."""
+    """Search active Online Knowledge entries using scope/kind filtering + textmatch scoring."""
     con = open_online_db_readonly(knowledge_home)
     if con is None:
         return []
@@ -723,10 +822,10 @@ def search_online(
             domain=domain,
             technology=technology,
             knowledge_key=knowledge_key,
-            platform=platform,
-            sdk=sdk,
-            framework=framework,
-            branch=branch,
+            platform=None,
+            sdk=None,
+            framework=None,
+            branch=None,
             allow_approximate=allow_approximate,
             limit=None,
         )
@@ -734,43 +833,24 @@ def search_online(
     finally:
         con.close()
 
+    query_scope = {
+        "platform": platform,
+        "sdk": sdk,
+        "framework": framework,
+        "branch": branch,
+    }
     plan = QueryPlan(query, texts=None) if (query and query.strip()) else None
     scored: list[tuple[float, str, str, dict]] = []
     for item in candidates:
-        exact_hits = 0
-        scope_checks = 0
-        missing: list[str] = []
-        difference: dict[str, dict] = {}
-        for field, target in (
-            ("platform", platform),
-            ("sdk", sdk),
-            ("framework", framework),
-            ("branch", branch),
-        ):
-            if not target:
-                continue
-            scope_checks += 1
-            source_val = item.get(field)
-            val = str(source_val or "").strip().lower()
-            target_l = str(target).strip().lower()
-            if val == target_l:
-                exact_hits += 1
-            elif val in GENERIC_SCOPE_VALUES:
-                missing.append(field)
-            else:
-                difference[field] = {"requested": str(target), "source": source_val}
-        if difference and not allow_approximate:
+        matched, scope_match, difference, missing, exact_hits = query_scope_match(
+            {field: item.get(field) for field in SCOPE_FIELDS},
+            query_scope,
+            contribution_kind=item.get("contribution_kind"),
+            allow_approximate=allow_approximate,
+        )
+        if not matched:
             continue
-        if scope_checks == 0:
-            scope_match = "unscoped"
-        elif difference:
-            scope_match = "cross_scope"
-        elif exact_hits == scope_checks:
-            scope_match = "exact"
-        elif exact_hits > 0:
-            scope_match = "partial"
-        else:
-            scope_match = "generic"
+        scope_checks = sum(1 for value in query_scope.values() if value not in (None, ""))
 
         text_score = 0.0
         if plan is not None:
@@ -855,108 +935,34 @@ def _apply_result_budget(
     selected_online: list[dict] = []
     used_chars = 0
     truncated = False
-    offline_index = online_index = 0
-    while len(selected_offline) + len(selected_online) < item_limit:
-        progressed = False
-        for source, index, target in (
-            (offline_hits, offline_index, selected_offline),
-            (online_hits, online_index, selected_online),
-        ):
-            if len(selected_offline) + len(selected_online) >= item_limit:
-                break
-            if index >= len(source):
-                continue
-            candidate = source[index]
-            if source is offline_hits:
-                offline_index += 1
-            else:
-                online_index += 1
-            cost = _item_char_cost(candidate)
-            if char_limit is not None and used_chars + cost > char_limit:
-                truncated = True
-                continue
-            target.append(candidate)
-            used_chars += cost
-            progressed = True
-        if not progressed:
-            if offline_index >= len(offline_hits) and online_index >= len(online_hits):
-                break
-            # Items remain but none fit the character budget.
-            truncate_left = any(
-                index < len(source)
-                for source, index in ((offline_hits, offline_index), (online_hits, online_index))
-            )
-            if truncate_left:
-                truncated = True
-                break
-    if (offline_index < len(offline_hits) or online_index < len(online_hits)):
-        truncated = True
+    merged: list[tuple[str, dict]] = []
+    off_i = on_i = 0
+    while off_i < len(offline_hits) or on_i < len(online_hits):
+        if off_i < len(offline_hits):
+            merged.append(("offline", offline_hits[off_i]))
+            off_i += 1
+        if on_i < len(online_hits):
+            merged.append(("online", online_hits[on_i]))
+            on_i += 1
+    for layer, candidate in merged:
+        if len(selected_offline) + len(selected_online) >= item_limit:
+            truncated = True
+            break
+        cost = _item_char_cost(candidate)
+        if char_limit is not None and used_chars + cost > char_limit:
+            truncated = True
+            continue
+        if layer == "offline":
+            selected_offline.append(candidate)
+        else:
+            selected_online.append(candidate)
+        used_chars += cost
     return selected_offline, selected_online, {
         "limit": item_limit,
         "max_total_chars": char_limit,
         "used_chars": used_chars,
         "truncated": truncated,
     }
-
-
-_EXCLUSION_SCOPE_KEYS = {
-    "platform": ("platform", "platforms", "chip", "chips"),
-    "sdk": ("sdk", "sdks"),
-    "framework": ("framework", "frameworks"),
-    "branch": ("branch", "branches"),
-    "workload": ("workload", "workloads", "workload_id", "workload_ids"),
-    "commit": ("commit", "commits"),
-}
-_GENERIC_EXCLUSION_VALUES = {"", "unknown", "any", "all", "*", "none"}
-
-
-def _normalise_exclusion_scope(scope) -> dict[str, set[str]]:
-    if isinstance(scope, str):
-        try:
-            scope = json.loads(scope)
-        except (TypeError, ValueError):
-            scope = {}
-    if not isinstance(scope, dict):
-        return {}
-    flat = dict(scope)
-    for nested_key in ("environment", "context", "scope"):
-        nested = flat.get(nested_key)
-        if isinstance(nested, dict):
-            for key, value in nested.items():
-                flat.setdefault(key, value)
-    out: dict[str, set[str]] = {}
-    for dim, keys in _EXCLUSION_SCOPE_KEYS.items():
-        values: list[str] = []
-        for key in keys:
-            raw = flat.get(key)
-            if raw in (None, ""):
-                continue
-            if isinstance(raw, (list, tuple, set)):
-                values.extend(str(v) for v in raw if v not in (None, ""))
-            else:
-                values.append(str(raw))
-        cleaned = {v.strip().lower() for v in values if v.strip()}
-        if cleaned:
-            out[dim] = cleaned
-    return out
-
-
-def _exclusion_applies(exclusion: dict, query_scope: dict) -> bool:
-    dims = _normalise_exclusion_scope(exclusion.get("scope") or {})
-    if not dims:
-        return True
-    for dim, allowed in dims.items():
-        if not allowed or allowed & {"any", "all", "*"}:
-            continue
-        requested = query_scope.get(dim)
-        if requested in (None, ""):
-            # Unscoped query: an active exclusion is still a confirmed error and must
-            # not leak while a scoped query can prove it belongs to a different scope.
-            continue
-        target = str(requested).strip().lower()
-        if target not in allowed:
-            return False
-    return True
 
 
 def _row_to_exclusion(row: sqlite3.Row | dict) -> dict:
@@ -990,8 +996,13 @@ def list_offline_exclusions(
             clauses.append("status = ?")
             params.append(status)
         if card_id:
+            cid = str(card_id).strip()
+            if cid.startswith("knowledge/"):
+                cid = cid[len("knowledge/") :]
+            if cid.endswith(".md"):
+                cid = cid[:-3]
             clauses.append("card_id = ?")
-            params.append(card_id)
+            params.append(cid.strip("/"))
         if card_sha256:
             clauses.append("card_sha256 = ?")
             params.append(card_sha256)
@@ -1000,22 +1011,6 @@ def list_offline_exclusions(
             rows = con.execute(
                 f"SELECT * FROM offline_exclusions {where} ORDER BY created_at DESC, exclusion_id DESC LIMIT ?",
                 [*params, max(1, int(limit))],
-            ).fetchall()
-        except sqlite3.OperationalError:
-            return []
-        return [_row_to_exclusion(row) for row in rows]
-    finally:
-        con.close()
-
-
-def _load_active_exclusions(knowledge_home: Path | str | None) -> list[dict]:
-    con = open_online_db_readonly(knowledge_home)
-    if con is None:
-        return []
-    try:
-        try:
-            rows = con.execute(
-                "SELECT * FROM offline_exclusions WHERE status = 'active' ORDER BY created_at DESC, exclusion_id DESC"
             ).fetchall()
         except sqlite3.OperationalError:
             return []
@@ -1044,7 +1039,7 @@ def _filter_offline_exclusions(
             and card_sha
             and ex.get("card_id") == card_id
             and ex.get("card_sha256") == card_sha
-            and _exclusion_applies(ex, query_scope)
+            and scope_applies(ex.get("scope") or {}, query_scope)
         ]
         if not matched:
             kept.append(hit)
@@ -1068,7 +1063,7 @@ def _filter_offline_exclusions(
 
 
 def _search_layers_once(
-    knowledge_root: Path | str | None,
+    offline_batch: QueryBatch | None,
     query: str | None,
     *,
     domain: str | None,
@@ -1083,33 +1078,35 @@ def _search_layers_once(
     include_offline: bool,
     include_online: bool,
     limit: int,
+    offline_limit: int | None,
     knowledge_home: Path | str | None,
     warnings: list[str],
-) -> tuple[list[dict], list[dict]]:
+) -> tuple[list[dict], list[dict], bool, bool]:
     offline_hits: list[dict] = []
     online_hits: list[dict] = []
-    if include_offline:
+    offline_available = False
+    online_available = False
+    if include_offline and offline_batch is not None:
         try:
-            root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
-            _, _, repo = open_valid_index(root)
             raw_filters = {
                 k: v
                 for k, v in {
                     "query": query,
-                    "domain": domain,
-                    "technology": technology,
-                    "profile": profile,
-                    "platform": platform,
-                    "sdk": sdk,
-                    "framework": framework,
+                    "domain": domain.lower() if domain else None,
+                    "technology": technology.lower() if technology else None,
+                    "profile": profile.lower() if profile else None,
+                    "platform": platform.lower() if platform else None,
+                    "sdk": sdk.lower() if sdk else None,
+                    "framework": framework.lower() if framework else None,
                     "branch": branch,
                     "status": "stable",
                 }.items()
                 if v
             }
             if raw_filters and (len(raw_filters) > 1 or query):
-                norm = normalize_filters(raw_filters, repo, allow_empty=True)
-                result = cmd_search(root, norm, limit=limit)
+                fetch_limit = offline_limit if offline_limit is not None else limit
+                result = offline_batch.search(raw_filters, limit=fetch_limit, allow_empty=True)
+                offline_available = True
                 for hit in result.get("hits", []):
                     item = dict(hit)
                     item["layer"] = "offline"
@@ -1119,7 +1116,7 @@ def _search_layers_once(
             warning = f"offline_unavailable:{exc.code}:{exc.message}"
             if warning not in warnings:
                 warnings.append(warning)
-        except OSError as exc:
+        except (OSError, sqlite3.Error) as exc:
             warning = f"offline_unavailable:{exc}"
             if warning not in warnings:
                 warnings.append(warning)
@@ -1129,26 +1126,28 @@ def _search_layers_once(
             warning = "online_unavailable:database_missing"
             if warning not in warnings:
                 warnings.append(warning)
-        try:
-            online_hits = search_online(
-                query=query,
-                domain=domain,
-                technology=technology,
-                platform=platform,
-                sdk=sdk,
-                framework=framework,
-                branch=branch,
-                knowledge_key=knowledge_key,
-                status="active",
-                allow_approximate=allow_approximate,
-                limit=limit,
-                knowledge_home=knowledge_home,
-            )
-        except (OSError, sqlite3.Error) as exc:
-            warning = f"online_unavailable:{exc}"
-            if warning not in warnings:
-                warnings.append(warning)
-    return offline_hits, online_hits
+        else:
+            try:
+                online_hits = search_online(
+                    query=query,
+                    domain=domain,
+                    technology=technology,
+                    platform=platform,
+                    sdk=sdk,
+                    framework=framework,
+                    branch=branch,
+                    knowledge_key=knowledge_key,
+                    status="active",
+                    allow_approximate=allow_approximate,
+                    limit=limit,
+                    knowledge_home=knowledge_home,
+                )
+                online_available = True
+            except (OSError, sqlite3.Error) as exc:
+                warning = f"online_unavailable:{exc}"
+                if warning not in warnings:
+                    warnings.append(warning)
+    return offline_hits, online_hits, offline_available, online_available
 
 
 def unified_search(
@@ -1169,80 +1168,138 @@ def unified_search(
     limit: int = 8,
     max_total_chars: int | None = DEFAULT_MAX_TOTAL_CHARS,
     knowledge_home: Path | str | None = None,
+    apply_exclusions: bool | None = None,
 ) -> dict:
     """Unified read-only retrieval across Offline (stable) and Online Knowledge."""
     warnings: list[str] = []
-    offline_hits, online_hits = _search_layers_once(
-        knowledge_root,
-        query,
-        domain=domain,
-        technology=technology,
-        profile=profile,
-        platform=platform,
-        sdk=sdk,
-        framework=framework,
-        branch=branch,
-        knowledge_key=knowledge_key,
-        allow_approximate=allow_approximate,
-        include_offline=include_offline,
-        include_online=include_online,
-        limit=limit,
-        knowledge_home=knowledge_home,
-        warnings=warnings,
-    )
-    fallback_queries: list[str] = []
-    if query and query.strip() and not offline_hits and not online_hits:
-        seen_ids: set[tuple[str, str]] = set()
-        for term in _fallback_terms(query):
-            term_offline, term_online = _search_layers_once(
-                knowledge_root,
-                term,
-                domain=domain,
-                technology=technology,
-                profile=profile,
-                platform=platform,
-                sdk=sdk,
-                framework=framework,
-                branch=branch,
-                knowledge_key=knowledge_key,
-                allow_approximate=allow_approximate,
-                include_offline=include_offline,
-                include_online=include_online,
-                limit=limit,
-                knowledge_home=knowledge_home,
-                warnings=warnings,
-            )
-            added = False
-            for source, target in (
-                (term_offline, offline_hits),
-                (term_online, online_hits),
-            ):
-                for item in source:
-                    key = (str(item.get("layer")), str(item.get("id") or item.get("entry_id")))
-                    if key in seen_ids:
-                        continue
-                    seen_ids.add(key)
-                    enriched = dict(item)
-                    enriched["fallback_query"] = term
-                    target.append(enriched)
-                    added = True
-            if added:
-                fallback_queries.append(term)
-            if len(offline_hits) + len(online_hits) >= max(1, int(limit)):
-                break
-
-    exclusions = _load_active_exclusions(knowledge_home) if include_offline else []
+    query_scope = {
+        "platform": platform,
+        "sdk": sdk,
+        "framework": framework,
+        "branch": branch,
+    }
+    apply_ex = include_online if apply_exclusions is None else bool(apply_exclusions)
+    exclusions: list[dict] = []
+    if include_offline and apply_ex:
+        try:
+            exclusions = list_offline_exclusions(status="active", limit=1000, knowledge_home=knowledge_home)
+        except sqlite3.Error as exc:
+            warning = f"online_exclusions_unavailable:{exc}"
+            if warning not in warnings:
+                warnings.append(warning)
     excluded_offline: list[dict] = []
-    if exclusions:
-        query_scope = {
-            "platform": platform,
-            "sdk": sdk,
-            "framework": framework,
-            "branch": branch,
-        }
-        offline_hits = _filter_offline_exclusions(
-            offline_hits, exclusions, query_scope, warnings, excluded_offline
+    offline_fetch_limit = max(0, int(limit)) + len(exclusions) if exclusions else limit
+
+    offline_batch: QueryBatch | None = None
+    if include_offline:
+        try:
+            root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
+            offline_batch = QueryBatch(root)
+        except KnowledgeError as exc:
+            warning = f"offline_unavailable:{exc.code}:{exc.message}"
+            if warning not in warnings:
+                warnings.append(warning)
+        except (OSError, sqlite3.Error) as exc:
+            warning = f"offline_unavailable:{exc}"
+            if warning not in warnings:
+                warnings.append(warning)
+
+    try:
+        offline_hits, online_hits, off_avail, on_avail = _search_layers_once(
+            offline_batch,
+            query,
+            domain=domain,
+            technology=technology,
+            profile=profile,
+            platform=platform,
+            sdk=sdk,
+            framework=framework,
+            branch=branch,
+            knowledge_key=knowledge_key,
+            allow_approximate=allow_approximate,
+            include_offline=include_offline,
+            include_online=include_online,
+            limit=limit,
+            offline_limit=offline_fetch_limit,
+            knowledge_home=knowledge_home,
+            warnings=warnings,
         )
+        if include_offline and exclusions:
+            offline_hits = _filter_offline_exclusions(
+                offline_hits, exclusions, query_scope, warnings, excluded_offline
+            )
+
+        fallback_queries: list[str] = []
+        if (
+            query
+            and query.strip()
+            and not offline_hits
+            and not online_hits
+            and (off_avail or on_avail)
+        ):
+            seen_ids: set[tuple[str, str]] = set()
+            for term in _fallback_terms(query):
+                term_offline, term_online, term_off_avail, term_on_avail = _search_layers_once(
+                    offline_batch,
+                    term,
+                    domain=domain,
+                    technology=technology,
+                    profile=profile,
+                    platform=platform,
+                    sdk=sdk,
+                    framework=framework,
+                    branch=branch,
+                    knowledge_key=knowledge_key,
+                    allow_approximate=allow_approximate,
+                    include_offline=include_offline,
+                    include_online=include_online,
+                    limit=limit,
+                    offline_limit=offline_fetch_limit,
+                    knowledge_home=knowledge_home,
+                    warnings=warnings,
+                )
+                if include_offline and exclusions:
+                    term_offline = _filter_offline_exclusions(
+                        term_offline, exclusions, query_scope, warnings, excluded_offline
+                    )
+                added = False
+                for source, target in (
+                    (term_offline, offline_hits),
+                    (term_online, online_hits),
+                ):
+                    for item in source:
+                        key = (str(item.get("layer")), str(item.get("id") or item.get("entry_id")))
+                        if key in seen_ids:
+                            continue
+                        seen_ids.add(key)
+                        enriched = dict(item)
+                        enriched["fallback_query"] = term
+                        target.append(enriched)
+                        added = True
+                if added:
+                    fallback_queries.append(term)
+                if len(offline_hits) + len(online_hits) >= max(1, int(limit)):
+                    break
+                if not term_off_avail and not term_on_avail:
+                    break
+    finally:
+        if offline_batch is not None:
+            offline_batch.close()
+
+    if include_offline and include_online and offline_hits and online_hits:
+        offline_ids = {
+            str(hit.get("id") or hit.get("card_id"))
+            for hit in offline_hits
+            if hit.get("id") or hit.get("card_id")
+        }
+        online_hits = [
+            hit for hit in online_hits
+            if not (
+                hit.get("promoted_card_id")
+                and str(hit.get("promoted_card_id")) in offline_ids
+            )
+        ]
+
     offline_hits, online_hits, budget = _apply_result_budget(
         offline_hits,
         online_hits,

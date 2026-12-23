@@ -27,8 +27,9 @@ from metax_knowledge.curation import (  # noqa: E402
     promote_online_to_offline_draft,
     rollback_online_audit,
 )
-from metax_knowledge.loader import KnowledgeError  # noqa: E402
+from metax_knowledge.loader import KnowledgeError, resolve_knowledge_root  # noqa: E402
 from metax_knowledge.online import list_entries  # noqa: E402
+from metax_knowledge.scope import parse_scope_arg  # noqa: E402
 
 
 def _add_common(sub: argparse.ArgumentParser) -> None:
@@ -50,8 +51,28 @@ def _load_json_value(raw: str | None, default=None):
         return default
     try:
         return json.loads(raw)
-    except json.JSONDecodeError:
-        return raw
+    except json.JSONDecodeError as exc:
+        raise KnowledgeError("curation.invalid_json", f"invalid JSON value {raw!r}: {exc}", exit_code=2) from exc
+
+
+def _parse_scope_value(raw: str | None, *, flag: str = "--scope"):
+    if raw is None:
+        return None
+    if not raw.strip():
+        raise KnowledgeError("curation.scope_invalid", f"{flag} must not be empty", exit_code=2)
+    return parse_scope_arg(raw, strict=True, error_code="curation.scope_invalid")
+
+
+def _parse_json_object(raw: str | None, *, flag: str):
+    if raw is None:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise KnowledgeError("curation.invalid_json", f"{flag} must be valid JSON: {exc}", exit_code=2) from exc
+    if not isinstance(parsed, dict):
+        raise KnowledgeError("curation.invalid_json", f"{flag} must be a JSON object", exit_code=2)
+    return parsed
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -136,6 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     clr.add_argument("--exclusion-id", default=None)
     clr.add_argument("--card", "--card-id", dest="card", default=None)
     clr.add_argument("--card-sha256", default=None)
+    clr.add_argument("--all", dest="clear_all", action="store_true", help="Explicitly clear all active exclusions")
     clr.add_argument("--reason", "--rationale", dest="reason", default="exclusion cleared")
     clr.add_argument("--actor", default="human")
     _add_common(clr)
@@ -189,11 +211,30 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+_OFFLINE_ROOT_COMMANDS = frozenset(
+    {
+        "deprecate",
+        "apply-proposal",
+        "apply",
+        "confirm-offline-error",
+        "promote-draft",
+        "finalize-promotion",
+    }
+)
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
-    root = _root(args)
     home = _home(args)
     try:
+        root = _root(args)
+        if root is None and args.command in _OFFLINE_ROOT_COMMANDS:
+            root, _ = resolve_knowledge_root(None)
+        elif root is None and args.command == "refute" and args.card:
+            try:
+                root, _ = resolve_knowledge_root(None)
+            except KnowledgeError:
+                root = None
         if args.command == "from-scan":
             report = json.loads(Path(args.input).read_text(encoding="utf-8"))
             res = enqueue_from_version_scan(report, knowledge_home=home)
@@ -201,11 +242,29 @@ def main(argv=None) -> int:
             report = json.loads(Path(args.input).read_text(encoding="utf-8"))
             res = enqueue_from_issue(report, knowledge_home=home)
         elif args.command == "refute":
-            scope = _load_json_value(args.scope_json, None)
-            comparison = _load_json_value(args.comparison_scope, args.comparison_scope)
-            refuted = _load_json_value(args.refuted_scope, args.refuted_scope)
-            observed = _load_json_value(args.observed_scope, args.observed_scope)
-            evidence_refs = [_load_json_value(item, item) for item in (args.evidence_ref or [])] or None
+            scope = _parse_scope_value(args.scope_json, flag="--scope-json") if args.scope_json is not None else None
+            comparison = (
+                _parse_scope_value(args.comparison_scope, flag="--comparison-scope")
+                if args.comparison_scope is not None
+                else None
+            )
+            refuted = (
+                _parse_scope_value(args.refuted_scope, flag="--refuted-scope")
+                if args.refuted_scope is not None
+                else None
+            )
+            observed = (
+                _parse_scope_value(args.observed_scope, flag="--observed-scope")
+                if args.observed_scope is not None
+                else None
+            )
+            evidence_refs = []
+            for item in args.evidence_ref or []:
+                text = item.strip()
+                if text.startswith("{") or text.startswith("["):
+                    evidence_refs.append(_load_json_value(item, item))
+                else:
+                    evidence_refs.append({"kind": "evidence", "path": text})
             res = enqueue_from_refutation(
                 args.event_id,
                 args.card,
@@ -215,16 +274,16 @@ def main(argv=None) -> int:
                 entry_revision=args.entry_revision,
                 verification_artifact=args.verification_artifact,
                 comparison_scope=comparison,
-                refuted_scope=refuted if isinstance(refuted, dict) else None,
-                observed_scope=observed if isinstance(observed, dict) else None,
-                scope=scope if isinstance(scope, dict) else None,
-                evidence_refs=evidence_refs,
+                refuted_scope=refuted,
+                observed_scope=observed,
+                scope=scope,
+                evidence_refs=evidence_refs or None,
                 knowledge_root=root,
                 knowledge_home=home,
             )
         elif args.command == "deprecate":
             res = deprecate_offline_card(
-                root or ".",
+                root,
                 args.card,
                 reason=args.reason,
                 replaced_by=args.replaced_by,
@@ -278,9 +337,9 @@ def main(argv=None) -> int:
                 knowledge_home=home,
             )
         elif args.command == "confirm-offline-error":
-            scope_value = _load_json_value(args.scope, args.scope)
+            scope_value = _parse_scope_value(args.scope, flag="--scope") if args.scope is not None else None
             res = confirm_offline_error(
-                root or ".",
+                root,
                 args.card,
                 rationale=args.reason,
                 scope=scope_value,
@@ -293,6 +352,7 @@ def main(argv=None) -> int:
                 args.exclusion_id,
                 card_id=args.card,
                 card_sha256=args.card_sha256,
+                all=args.clear_all,
                 rationale=args.reason,
                 actor=args.actor,
                 knowledge_home=home,
@@ -319,9 +379,7 @@ def main(argv=None) -> int:
                 knowledge_home=home,
             )
         elif args.command == "revise":
-            updates = _load_json_value(args.updates, {}) if args.updates else {}
-            if not isinstance(updates, dict):
-                raise KnowledgeError("curation.updates", "--updates must be a JSON object", exit_code=2)
+            updates = _parse_json_object(args.updates, flag="--updates") if args.updates else {}
             for key, value in (
                 ("title", args.title),
                 ("observed_fact", args.observed_fact),
@@ -339,7 +397,7 @@ def main(argv=None) -> int:
             )
         elif args.command == "promote-draft":
             res = promote_online_to_offline_draft(
-                root or ".",
+                root,
                 args.entry_id,
                 card_id=args.card_id,
                 source_id=args.source_id,
@@ -350,7 +408,7 @@ def main(argv=None) -> int:
             )
         elif args.command == "finalize-promotion":
             res = finalize_online_promotion(
-                root or ".",
+                root,
                 args.entry_id,
                 args.card_id,
                 actor=args.actor,
@@ -364,6 +422,9 @@ def main(argv=None) -> int:
     except KnowledgeError as exc:
         print(json.dumps({"error": exc.as_dict()}, ensure_ascii=False), file=sys.stderr)
         return exc.exit_code
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        print(json.dumps({"error": {"code": "curation.input_error", "message": str(exc)}}, ensure_ascii=False), file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

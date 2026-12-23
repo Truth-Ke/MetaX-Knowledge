@@ -33,8 +33,46 @@ from metax_knowledge.online import (  # noqa: E402
     list_entries,
     upsert_entry,
 )
+from metax_knowledge.trace import sanitize_text  # noqa: E402
 
-_JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
+_FENCED_BLOCK_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
+_PAYLOAD_HINT_KEYS = {
+    "entries",
+    "online_actions",
+    "offline_proposals",
+    "offline_deprecations",
+    "supersede_online",
+    "refute_offline",
+}
+
+
+def _prefer_payload_dict(candidates: list[dict]) -> dict | None:
+    for candidate in candidates:
+        if _PAYLOAD_HINT_KEYS & set(candidate.keys()):
+            return candidate
+    return candidates[0] if candidates else None
+
+
+def _scan_json_objects(text: str, *, stop_on_hint: bool = False) -> list[dict]:
+    decoder = json.JSONDecoder()
+    found: list[dict] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        brace = text.find("{", index)
+        if brace < 0:
+            break
+        try:
+            obj, end = decoder.raw_decode(text, brace)
+        except json.JSONDecodeError:
+            index = brace + 1
+            continue
+        if isinstance(obj, dict):
+            found.append(obj)
+            if stop_on_hint and (_PAYLOAD_HINT_KEYS & set(obj.keys())):
+                break
+        index = max(brace + 1, end)
+    return found
 
 
 def extract_json_payload(text: str) -> dict:
@@ -48,13 +86,25 @@ def extract_json_payload(text: str) -> dict:
             return parsed
     except json.JSONDecodeError:
         pass
-    m = _JSON_BLOCK_RE.search(raw)
-    if m:
-        return json.loads(m.group(1))
-    start = raw.find("{")
-    end = raw.rfind("}")
-    if start != -1 and end > start:
-        return json.loads(raw[start : end + 1])
+    fenced: list[dict] = []
+    for block in _FENCED_BLOCK_RE.findall(raw):
+        candidate = block.strip()
+        if not candidate:
+            continue
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                fenced.append(parsed)
+                continue
+        except json.JSONDecodeError:
+            pass
+        fenced.extend(_scan_json_objects(candidate, stop_on_hint=True))
+    chosen = _prefer_payload_dict(fenced)
+    if chosen is not None:
+        return chosen
+    chosen = _prefer_payload_dict(_scan_json_objects(raw, stop_on_hint=True))
+    if chosen is not None:
+        return chosen
     raise ValueError("no valid JSON object found in agent output")
 
 
@@ -193,11 +243,13 @@ def _collect_task_card_ids(tasks: list[dict]) -> list[str]:
 
 def _build_offline_context(root: Path, tasks: list[dict]) -> dict:
     """Read real cards, claims, pinned evidence and diffs before invoking the curation agent."""
+    card_ids = [cid for cid in _collect_task_card_ids(tasks) if not cid.startswith("onl-")]
+    if not card_ids:
+        return {"cards": [], "signals": []}
     try:
         repo = load_repo(root)
     except (KnowledgeError, OSError) as exc:
         return {"cards": [], "signals": [], "error": str(exc)}
-    card_ids = _collect_task_card_ids(tasks)
     cards: list[dict] = []
     for cid in card_ids[:30]:
         card = repo.cards_by_id.get(cid)
@@ -300,13 +352,25 @@ def build_curate_prompt(
     )
 
 
+def _verify_leases(con, items: list[dict]) -> None:
+    for item in items:
+        eid = item["event_id"]
+        token = item.get("lease_token")
+        if not isinstance(token, str) or not token.strip():
+            raise RuntimeError(f"lease lost for {eid} before commit")
+        row = con.execute(
+            "SELECT status, lease_token FROM event_queue WHERE event_id = ?", (eid,)
+        ).fetchone()
+        if row is None or row["status"] != "processing" or row["lease_token"] != token:
+            raise RuntimeError(f"lease lost for {eid} before commit")
+
+
 def _distill_group(
     cmp_id: str,
     group: list[dict],
     *,
     runner: Callable[[str, str], dict],
     knowledge_home: Path | str | None,
-    agent: str,
 ) -> dict:
     event_ids = [g["event_id"] for g in group]
     existing = list_entries(
@@ -338,82 +402,151 @@ def _distill_group(
         records.append(record)
 
     entry_ids: list[str] = []
-    audit_ids: list[str] = []
+    queued_curation_ids: list[str] = []
+    group_evidence_refs: list = []
+    seen_ev_keys: set[str] = set()
+    for item in group:
+        for ref in item.get("evidence_refs") or []:
+            key = json.dumps(ref, ensure_ascii=False, sort_keys=True)
+            if key not in seen_ev_keys:
+                seen_ev_keys.add(key)
+                group_evidence_refs.append(ref)
     con = connect_online_db(knowledge_home)
     try:
         con.execute("BEGIN IMMEDIATE")
+        _verify_leases(con, group)
         title_to_eid: dict[str, str] = {}
+        upsert_errors: list[Exception] = []
         for record in records:
-            saved = upsert_entry(
-                knowledge_key=record["knowledge_key"],
-                comparison_id=record["comparison_id"] or cmp_id,
-                domain=record["domain"],
-                technology=record["technology"],
-                contribution_kind=record["contribution_kind"],
-                title=record["title"],
-                observed_fact=record["observed_fact"],
-                hypothesis=record["hypothesis"],
-                platform=record["platform"],
-                sdk=record["sdk"],
-                framework=record["framework"],
-                branch=record["branch"],
-                strategy=record["strategy"],
-                metrics=record["metrics"],
-                conditions=record["conditions"],
-                counterexamples=record["counterexamples"],
-                evidence_refs=record["evidence_refs"],
-                source_event_ids=record["source_event_ids"],
-                knowledge_home=knowledge_home,
-                connection=con,
-            )
-            if saved.get("resurrect_blocked") or saved.get("status") in ("rejected", "withdrawn"):
+            con.execute("SAVEPOINT distill_record")
+            try:
+                saved = upsert_entry(
+                    knowledge_key=record["knowledge_key"],
+                    comparison_id=record["comparison_id"] or cmp_id,
+                    domain=record["domain"],
+                    technology=record["technology"],
+                    contribution_kind=record["contribution_kind"],
+                    title=record["title"],
+                    observed_fact=record["observed_fact"],
+                    hypothesis=record["hypothesis"],
+                    platform=record["platform"],
+                    sdk=record["sdk"],
+                    framework=record["framework"],
+                    branch=record["branch"],
+                    strategy=record["strategy"],
+                    metrics=record["metrics"],
+                    conditions=record["conditions"],
+                    counterexamples=record["counterexamples"],
+                    evidence_refs=record["evidence_refs"],
+                    source_event_ids=record["source_event_ids"],
+                    knowledge_home=knowledge_home,
+                    connection=con,
+                )
+                if saved.get("resurrect_blocked") or saved.get("status") in ("rejected", "withdrawn"):
+                    rejections.append(
+                        {
+                            "title": record["title"],
+                            "contribution_kind": record["contribution_kind"],
+                            "source_event_ids": record["source_event_ids"],
+                            "reason": "resurrect_blocked: rejected/withdrawn entry cannot be revived by old source_event_ids",
+                        }
+                    )
+                elif saved.get("status") != "active":
+                    rejections.append(
+                        {
+                            "title": record["title"],
+                            "contribution_kind": record["contribution_kind"],
+                            "source_event_ids": record["source_event_ids"],
+                            "reason": f"entry_not_active:{saved.get('status')}",
+                        }
+                    )
+                else:
+                    entry_ids.append(saved["entry_id"])
+                    title_to_eid[saved["title"]] = saved["entry_id"]
+                con.execute("RELEASE SAVEPOINT distill_record")
+            except Exception as exc:
+                con.execute("ROLLBACK TO SAVEPOINT distill_record")
+                con.execute("RELEASE SAVEPOINT distill_record")
+                upsert_errors.append(exc)
                 rejections.append(
                     {
-                        "title": record["title"],
-                        "contribution_kind": record["contribution_kind"],
-                        "source_event_ids": record["source_event_ids"],
-                        "reason": "resurrect_blocked: rejected/withdrawn entry cannot be revived by old source_event_ids",
+                        "title": record.get("title"),
+                        "contribution_kind": record.get("contribution_kind"),
+                        "source_event_ids": record.get("source_event_ids"),
+                        "reason": f"upsert_error:{sanitize_text(str(exc))[0]}",
                     }
                 )
-                continue
-            if saved.get("status") != "active":
-                rejections.append(
-                    {
-                        "title": record["title"],
-                        "contribution_kind": record["contribution_kind"],
-                        "source_event_ids": record["source_event_ids"],
-                        "reason": f"entry_not_active:{saved.get('status')}",
-                    }
-                )
-                continue
-            entry_ids.append(saved["entry_id"])
-            title_to_eid[saved["title"]] = saved["entry_id"]
+        if upsert_errors and not entry_ids:
+            raise upsert_errors[-1]
 
+        # LLM-requested supersede actions are never applied directly here: enqueue a
+        # durable curate task so they pass through the same validated curation pipeline.
         for sup in out.get("supersede_online") or []:
             if not isinstance(sup, dict) or not sup.get("entry_id"):
                 continue
-            res = curate_online_entry(
-                sup["entry_id"],
-                "supersede",
-                actor=f"agent:{agent}",
-                rationale=sup.get("reason") or "superseded by newer verified observation",
-                trigger_event_ids=event_ids,
-                superseded_by=title_to_eid.get(sup.get("replaced_by_title", ""), sup.get("superseded_by")),
-                knowledge_home=knowledge_home,
-                connection=con,
-            )
-            audit_ids.append(res["audit"]["audit_id"])
+            con.execute("SAVEPOINT distill_supersede")
+            try:
+                enq = enqueue_curation(
+                    "supersede_online",
+                    summary=sup.get("reason") or "superseded by newer verified observation",
+                    target_ids=[str(sup["entry_id"])],
+                    payload={
+                        "entry_id": str(sup["entry_id"]),
+                        "action": "supersede",
+                        "rationale": sup.get("reason") or "superseded by newer verified observation",
+                        "superseded_by": title_to_eid.get(
+                            sup.get("replaced_by_title", ""), sup.get("superseded_by")
+                        ),
+                        "replaced_by_title": sup.get("replaced_by_title"),
+                        "source_event_ids": event_ids,
+                    },
+                    evidence_refs=group_evidence_refs,
+                    run_id=group[0].get("run_id") or "offline-curation",
+                    connection=con,
+                )
+                if enq.get("event_id"):
+                    queued_curation_ids.append(enq["event_id"])
+                con.execute("RELEASE SAVEPOINT distill_supersede")
+            except Exception as exc:
+                con.execute("ROLLBACK TO SAVEPOINT distill_supersede")
+                con.execute("RELEASE SAVEPOINT distill_supersede")
+                rejections.append(
+                    {
+                        "title": None,
+                        "contribution_kind": "supersede_online",
+                        "source_event_ids": event_ids,
+                        "reason": f"supersede_enqueue_error:{sanitize_text(str(exc))[0]}",
+                    }
+                )
 
         for ref in out.get("refute_offline") or []:
             if not isinstance(ref, dict) or not ref.get("card_id"):
                 continue
-            enqueue_curation(
-                "refutation",
-                summary=ref.get("summary") or "online observation refuted offline card",
-                target_ids=[ref["card_id"]],
-                payload={"refuting_event_id": ref.get("event_id") or event_ids[0]},
-                connection=con,
-            )
+            con.execute("SAVEPOINT distill_refute")
+            try:
+                enq = enqueue_curation(
+                    "refutation",
+                    summary=ref.get("summary") or "online observation refuted offline card",
+                    target_ids=[ref["card_id"]],
+                    payload={"refuting_event_id": ref.get("event_id") or event_ids[0]},
+                    evidence_refs=group_evidence_refs,
+                    run_id=group[0].get("run_id") or "offline-curation",
+                    connection=con,
+                )
+                if enq.get("event_id"):
+                    queued_curation_ids.append(enq["event_id"])
+                con.execute("RELEASE SAVEPOINT distill_refute")
+            except Exception as exc:
+                con.execute("ROLLBACK TO SAVEPOINT distill_refute")
+                con.execute("RELEASE SAVEPOINT distill_refute")
+                rejections.append(
+                    {
+                        "title": None,
+                        "contribution_kind": "refute_offline",
+                        "source_event_ids": event_ids,
+                        "reason": f"refute_enqueue_error:{sanitize_text(str(exc))[0]}",
+                    }
+                )
 
         if entry_ids:
             outcome = "published"
@@ -426,7 +559,7 @@ def _distill_group(
             "outcome": outcome,
             "published_entry_ids": entry_ids,
             "rejected_candidates": rejections,
-            "superseded_audit_ids": audit_ids,
+            "queued_curation_ids": queued_curation_ids,
         }
         for item in group:
             eid = item["event_id"]
@@ -445,7 +578,40 @@ def _distill_group(
         raise
     finally:
         con.close()
-    return {"entry_ids": entry_ids, "audit_ids": audit_ids, "rejections": rejections}
+    return {
+        "entry_ids": entry_ids,
+        "rejections": rejections,
+        "queued_curation_ids": queued_curation_ids,
+    }
+
+
+def _task_for_card(card_id: str, curate_items: list[dict]) -> dict | None:
+    matches: list[dict] = []
+    for item in curate_items:
+        body = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+        ids = _collect_task_card_ids([body])
+        if str(card_id) in ids:
+            matches.append(item)
+    if matches:
+        return matches[0]
+    if len(curate_items) == 1:
+        return curate_items[0]
+    return None
+
+
+def _task_attribution(item: dict | None) -> tuple[list[str], str | None, str | None]:
+    if item is None:
+        return [], None, None
+    body = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+    event_id = item.get("event_id")
+    signal_type = body.get("signal_type") or item.get("stage_id")
+    return ([event_id] if event_id else []), signal_type, event_id
+
+
+def _error_record(target: str, exc: Exception) -> dict:
+    if isinstance(exc, KnowledgeError):
+        return {"target": target, "code": exc.code, "error": exc.message}
+    return {"target": target, "code": "worker.error", "error": sanitize_text(str(exc))[0]}
 
 
 def _curate_batch(
@@ -467,26 +633,53 @@ def _curate_batch(
     deferred_deprecations: list[dict] = []
     proposals: list[dict] = []
     proposal_ids: list[str] = []
-    first_task = task_payloads[0] if task_payloads and isinstance(task_payloads[0], dict) else {}
-    source_signal_type = first_task.get("signal_type") or curate_items[0].get("stage_id")
+    curation_errors: list[dict] = []
+    proposal_errors: list[dict] = []
+    _WORKER_ONLINE_ACTIONS = frozenset({"supersede", "reject", "withdraw", "update", "revise"})
     con = connect_online_db(knowledge_home)
+    outcome = "noop"
+    disk_rollbacks: list[tuple[Path, str]] = []
+    created_archives: list[Path] = []
     try:
         con.execute("BEGIN IMMEDIATE")
+        _verify_leases(con, curate_items)
         for act in out.get("online_actions") or []:
             if not isinstance(act, dict) or not act.get("entry_id") or not act.get("action"):
                 continue
-            res = curate_online_entry(
-                act["entry_id"],
-                act["action"],
-                actor=f"agent:{agent}",
-                rationale=act.get("rationale") or "agent curation",
-                trigger_event_ids=cur_ids,
-                superseded_by=act.get("superseded_by"),
-                updates=act.get("updates"),
-                knowledge_home=knowledge_home,
-                connection=con,
-            )
-            audit_ids.append(res["audit"]["audit_id"])
+            raw_action = str(act["action"]).strip().lower()
+            if raw_action not in _WORKER_ONLINE_ACTIONS:
+                curation_errors.append(
+                    _error_record(
+                        str(act.get("entry_id")),
+                        KnowledgeError(
+                            "curation.action_disallowed",
+                            f"worker agent may not execute online action {raw_action!r}",
+                            exit_code=2,
+                        ),
+                    )
+                )
+                continue
+            con.execute("SAVEPOINT cur_online_action")
+            try:
+                res = curate_online_entry(
+                    act["entry_id"],
+                    raw_action,
+                    actor=f"agent:{agent}",
+                    rationale=act.get("rationale") or "agent curation",
+                    trigger_event_ids=cur_ids,
+                    superseded_by=act.get("superseded_by"),
+                    updates=act.get("updates"),
+                    knowledge_home=knowledge_home,
+                    connection=con,
+                )
+                audit_ids.append(res["audit"]["audit_id"])
+                if res["audit"].get("archive_file"):
+                    created_archives.append(Path(res["audit"]["archive_file"]))
+                con.execute("RELEASE SAVEPOINT cur_online_action")
+            except Exception as exc:
+                con.execute("ROLLBACK TO SAVEPOINT cur_online_action")
+                con.execute("RELEASE SAVEPOINT cur_online_action")
+                curation_errors.append(_error_record(str(act.get("entry_id")), exc))
 
         raw_proposals = [
             p for p in (out.get("offline_proposals") or []) if isinstance(p, dict)
@@ -495,20 +688,44 @@ def _curate_batch(
             dep for dep in (out.get("offline_deprecations") or []) if isinstance(dep, dict)
         ]
         if allow_offline_write:
+            from metax_knowledge.curation_common import card_file, write_text_atomic
+
             for dep in offline_deprecations:
                 if not dep.get("card_id"):
                     continue
-                res = deprecate_offline_card(
-                    root,
-                    dep["card_id"],
-                    reason=dep.get("reason") or "deprecated by curation agent",
-                    replaced_by=dep.get("replaced_by"),
-                    actor=f"agent:{agent}",
-                    trigger_event_ids=cur_ids,
-                    knowledge_home=knowledge_home,
-                    connection=con,
-                )
-                audit_ids.append(res["audit"]["audit_id"])
+                con.execute("SAVEPOINT cur_offline_deprecation")
+                card_path_before: Path | None = None
+                before_text: str | None = None
+                try:
+                    cpath = card_file(root, str(dep["card_id"]))
+                    if cpath.is_file():
+                        card_path_before = cpath
+                        before_text = cpath.read_text(encoding="utf-8")
+                    res = deprecate_offline_card(
+                        root,
+                        dep["card_id"],
+                        reason=dep.get("reason") or "deprecated by curation agent",
+                        replaced_by=dep.get("replaced_by"),
+                        actor=f"agent:{agent}",
+                        trigger_event_ids=cur_ids,
+                        knowledge_home=knowledge_home,
+                        connection=con,
+                    )
+                    if card_path_before is not None and before_text is not None:
+                        disk_rollbacks.append((card_path_before, before_text))
+                    if res["audit"].get("archive_file"):
+                        created_archives.append(Path(res["audit"]["archive_file"]))
+                    audit_ids.append(res["audit"]["audit_id"])
+                    con.execute("RELEASE SAVEPOINT cur_offline_deprecation")
+                except Exception as exc:
+                    con.execute("ROLLBACK TO SAVEPOINT cur_offline_deprecation")
+                    con.execute("RELEASE SAVEPOINT cur_offline_deprecation")
+                    if card_path_before is not None and before_text is not None:
+                        try:
+                            write_text_atomic(card_path_before, before_text)
+                        except OSError:
+                            pass
+                    curation_errors.append(_error_record(str(dep.get("card_id")), exc))
         else:
             deferred_deprecations = offline_deprecations
             for dep in offline_deprecations:
@@ -535,7 +752,7 @@ def _curate_batch(
         for item in curate_items:
             for ref in item.get("evidence_refs") or []:
                 if isinstance(ref, dict):
-                    value = ref.get("path") or ref.get("resource") or ref.get("artifact")
+                    value = ref.get("rel_path") or ref.get("path") or ref.get("resource") or ref.get("artifact")
                     if value:
                         task_refs.append(str(value))
                 elif ref:
@@ -552,15 +769,17 @@ def _curate_batch(
                         scope_value = claim["scope"]
                         break
             evidence_value = prop.get("evidence") or prop.get("evidence_refs")
-            if not evidence_value and card_ctx:
-                evidence_value = [
+            if not evidence_value:
+                card_refs = [
                     src.get("resource") or src.get("key")
                     for src in (card_ctx.get("sources") or [])
                     if isinstance(src, dict) and (src.get("resource") or src.get("key"))
-                ]
-            if not evidence_value:
-                evidence_value = task_refs
+                ] if card_ctx else []
+                evidence_value = list(dict.fromkeys([*card_refs, *task_refs]))
             action = prop.get("suggested_action") or prop.get("action") or "revise"
+            owner_task = _task_for_card(str(cid), curate_items)
+            own_task_ids, own_signal, own_event_id = _task_attribution(owner_task)
+            con.execute("SAVEPOINT cur_proposal")
             try:
                 saved = create_curation_proposal(
                     target_card_id=str(cid),
@@ -571,20 +790,24 @@ def _curate_batch(
                     suggested_action=action,
                     replaced_by=prop.get("replaced_by"),
                     suggested_patch=prop.get("suggested_patch") or prop.get("patch"),
-                    source_task_ids=cur_ids,
-                    source_signal_type=source_signal_type,
-                    source_event_id=cur_ids[0] if cur_ids else None,
+                    source_task_ids=own_task_ids or cur_ids,
+                    source_signal_type=own_signal,
+                    source_event_id=own_event_id,
                     actor=f"agent:{agent}",
-                    card_sha256=prop.get("card_sha256") or card_ctx.get("card_sha256"),
+                    card_sha256=card_ctx.get("card_sha256") or prop.get("card_sha256"),
                     card_version=(
-                        prop.get("card_version")
+                        card_ctx.get("card_version")
+                        or prop.get("card_version")
                         or prop.get("version")
-                        or card_ctx.get("card_version")
                     ),
                     knowledge_home=knowledge_home,
                     connection=con,
                 )
-            except KnowledgeError:
+                con.execute("RELEASE SAVEPOINT cur_proposal")
+            except Exception as exc:
+                con.execute("ROLLBACK TO SAVEPOINT cur_proposal")
+                con.execute("RELEASE SAVEPOINT cur_proposal")
+                proposal_errors.append(_error_record(str(cid), exc))
                 continue
             if saved["proposal_id"] not in proposal_ids:
                 proposal_ids.append(saved["proposal_id"])
@@ -593,9 +816,11 @@ def _curate_batch(
         if audit_ids:
             outcome = "curated"
         elif proposals:
-            outcome = "proposed"
+            outcome = "proposed_with_errors" if proposal_errors else "proposed"
         elif deferred_deprecations:
             outcome = "deferred"
+        elif proposal_errors or curation_errors:
+            outcome = "errors"
         else:
             outcome = "noop"
         result_payload = {
@@ -604,6 +829,8 @@ def _curate_batch(
             "proposal_ids": proposal_ids,
             "proposals": proposals,
             "deferred_offline_deprecations": deferred_deprecations,
+            "curation_errors": curation_errors,
+            "proposal_errors": proposal_errors,
         }
         for item in curate_items:
             eid = item["event_id"]
@@ -619,15 +846,39 @@ def _curate_batch(
         con.commit()
     except Exception:
         con.rollback()
+        if disk_rollbacks:
+            from metax_knowledge.curation_common import write_text_atomic
+
+            for path_obj, orig_text in reversed(disk_rollbacks):
+                try:
+                    write_text_atomic(path_obj, orig_text)
+                except OSError:
+                    pass
+        for arc in created_archives:
+            try:
+                if arc.exists():
+                    arc.unlink()
+            except OSError:
+                pass
         raise
     finally:
         con.close()
+    if proposals:
+        from metax_knowledge.proposals import _refresh_proposal_archive
+
+        for prop in proposals:
+            try:
+                _refresh_proposal_archive(prop, knowledge_home)
+            except OSError:
+                pass
     return {
         "audit_ids": audit_ids,
         "deferred": deferred_deprecations,
         "proposal_ids": proposal_ids,
         "proposals": proposals,
         "outcome": outcome,
+        "curation_errors": curation_errors,
+        "proposal_errors": proposal_errors,
     }
 
 
@@ -700,6 +951,8 @@ def _process_claimed(
             "proposal_ids": [],
             "proposals": [],
             "deferred_deprecations": [],
+            "curation_errors": [],
+            "proposal_errors": [],
             "errors": [],
         }
     distill_items = [c for c in claimed if c["task_kind"] == "distill"]
@@ -710,6 +963,8 @@ def _process_claimed(
     proposal_ids: list[str] = []
     proposals: list[dict] = []
     deferred_deprecations: list[dict] = []
+    curation_errors: list[dict] = []
+    proposal_errors: list[dict] = []
     errors: list[dict] = []
 
     if distill_items:
@@ -717,18 +972,15 @@ def _process_claimed(
         for item in distill_items:
             groups.setdefault(item["comparison_id"], []).append(item)
         for cmp_id, group in groups.items():
-            event_ids = [g["event_id"] for g in group]
             try:
                 res = _distill_group(
                     cmp_id,
                     group,
                     runner=agent_runner,
                     knowledge_home=knowledge_home,
-                    agent=agent,
                 )
                 distilled_entries.extend(res["entry_ids"])
                 rejections.extend(res["rejections"])
-                curation_audits.extend(res["audit_ids"])
             except Exception as exc:
                 failures = _record_failure(
                     group,
@@ -755,6 +1007,8 @@ def _process_claimed(
             proposal_ids.extend(res.get("proposal_ids") or [])
             proposals.extend(res.get("proposals") or [])
             deferred_deprecations.extend(res.get("deferred") or [])
+            curation_errors.extend(res.get("curation_errors") or [])
+            proposal_errors.extend(res.get("proposal_errors") or [])
         except Exception as exc:
             failures = _record_failure(
                 curate_items,
@@ -784,6 +1038,8 @@ def _process_claimed(
         "proposal_ids": proposal_ids,
         "proposals": proposals,
         "deferred_deprecations": deferred_deprecations,
+        "curation_errors": curation_errors,
+        "proposal_errors": proposal_errors,
         "requeued": requeued,
         "errors": errors,
     }
@@ -807,15 +1063,22 @@ def process_once(
     root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
     runner = agent_runner or (
         lambda kind, prompt: invoke_cli_agent(
-            agent, prompt, cwd=root, timeout=timeout, model=model
+            agent,
+            prompt,
+            cwd=root,
+            timeout=timeout,
+            **({"model": model} if model is not None else {}),
         )
     )
 
     task_kind = None if mode == "all" else mode
+    lease_seconds = max(600, int(timeout) * max(1, int(limit)) + 120)
     claimed = claim_batch(
         task_kind=task_kind,
         run_id=run_id,
         limit=limit,
+        lease_seconds=lease_seconds,
+        max_attempts=max_attempts,
         knowledge_home=knowledge_home,
     )
     return _process_claimed(
@@ -845,10 +1108,21 @@ def process_event(
     root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
     runner = agent_runner or (
         lambda kind, prompt: invoke_cli_agent(
-            agent, prompt, cwd=root, timeout=timeout, model=model
+            agent,
+            prompt,
+            cwd=root,
+            timeout=timeout,
+            **({"model": model} if model is not None else {}),
         )
     )
-    claimed = claim_batch(event_id=event_id, limit=1, knowledge_home=knowledge_home)
+    lease_seconds = max(600, int(timeout) + 120)
+    claimed = claim_batch(
+        event_id=event_id,
+        limit=1,
+        lease_seconds=lease_seconds,
+        max_attempts=max_attempts,
+        knowledge_home=knowledge_home,
+    )
     if claimed:
         res = _process_claimed(
             claimed,
@@ -924,20 +1198,23 @@ def main(argv=None) -> int:
         return 0 if not res["errors"] else 1
     if args.daemon:
         while True:
-            res = process_once(
-                knowledge_root=args.knowledge_root,
-                knowledge_home=args.knowledge_home,
-                mode=args.mode,
-                agent=args.agent,
-                run_id=args.drain_run,
-                limit=args.limit,
-                timeout=args.timeout,
-                model=args.model,
-                allow_offline_write=args.allow_offline_write,
-                max_attempts=args.max_attempts,
-            )
-            if res["claimed"] > 0:
-                print(json.dumps(res, ensure_ascii=False), flush=True)
+            try:
+                res = process_once(
+                    knowledge_root=args.knowledge_root,
+                    knowledge_home=args.knowledge_home,
+                    mode=args.mode,
+                    agent=args.agent,
+                    run_id=args.drain_run,
+                    limit=args.limit,
+                    timeout=args.timeout,
+                    model=args.model,
+                    allow_offline_write=args.allow_offline_write,
+                    max_attempts=args.max_attempts,
+                )
+                if res["claimed"] > 0:
+                    print(json.dumps(res, ensure_ascii=False), flush=True)
+            except Exception as exc:
+                print(f"worker daemon error: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             time.sleep(max(1, args.poll_interval))
     res = process_once(
         knowledge_root=args.knowledge_root,

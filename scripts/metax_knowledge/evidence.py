@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import math
 
 from .loader import canonical_json
-from .online import CONTRIBUTION_KINDS, GENERIC_SCOPE_VALUES, SCOPE_FIELDS
+from .online import CONTRIBUTION_KINDS
+from .scope import GENERIC_SCOPE_VALUES, SCOPE_FIELDS, canonical_scope_value
 
 PASS_VERDICTS = frozenset(
     {
@@ -23,15 +25,105 @@ PASS_VERDICTS = frozenset(
         "selected_limited",
     }
 )
+FAILURE_VERDICTS = frozenset(
+    {
+        "fail",
+        "failed",
+        "reject",
+        "rejected",
+        "regression",
+        "worse",
+        "worse_than_baseline",
+        "error",
+        "timeout",
+        "refuted",
+        "mismatch",
+        "invalid",
+    }
+)
+BAD_STATE_TOKENS = frozenset(
+    {
+        "cancelled",
+        "canceled",
+        "skipped",
+        "env_anomaly",
+        "stop",
+        "escalate",
+        "error",
+        "timeout",
+        "incomplete",
+        "pending",
+        "blocked",
+        "unknown",
+    }
+)
+_HIGHER_IS_BETTER_KEYS = frozenset(
+    {
+        "throughput",
+        "tps",
+        "output_tokens_per_second",
+        "tokens_per_second",
+        "qps",
+        "bandwidth_gb_s",
+        "tflops",
+        "gflops",
+    }
+)
+_LOWER_IS_BETTER_KEYS = frozenset(
+    {
+        "latency",
+        "latency_ms",
+        "latency_us",
+        "latency_ns",
+        "ttft",
+        "ttft_ms",
+        "tpot",
+        "tpot_ms",
+        "itl",
+        "itl_ms",
+        "p50_ms",
+        "p95_ms",
+        "p99_ms",
+        "median_ms",
+        "elapsed",
+        "time_ms",
+        "time_us",
+        "duration_s",
+        "duration_ms",
+    }
+)
 _PERF_KEYS = (
     "throughput",
+    "tps",
+    "qps",
     "output_tokens_per_second",
     "tokens_per_second",
-    "tps",
-    "value",
-    "score",
-    "median",
+    "bandwidth_gb_s",
+    "tflops",
+    "gflops",
+    "latency_ms",
+    "latency_us",
+    "latency_ns",
+    "ttft_ms",
+    "tpot_ms",
+    "itl_ms",
+    "p50_ms",
+    "p95_ms",
+    "p99_ms",
+    "median_ms",
+    "latency",
+    "ttft",
+    "tpot",
+    "itl",
+    "elapsed",
+    "time_ms",
+    "time_us",
+    "duration_s",
+    "duration_ms",
 )
+_LOWER_SUFFIXES = ("_ms", "_us", "_ns", "_s", "_latency", "_time", "_duration")
+_LOWER_PREFIXES = ("p50", "p95", "p99", "ttft", "tpot", "itl", "latency", "time_", "elapsed")
+_HIGHER_SUFFIXES = ("_tps", "_qps", "_throughput", "_tflops", "_gflops", "_gb_s", "_per_second")
 _GAIN_KEYS = (
     "speedup",
     "gain",
@@ -41,24 +133,11 @@ _GAIN_KEYS = (
     "end_to_end_speedup",
     "speedup_vs_baseline",
 )
-_IGNORED_NUMERIC_KEYS = frozenset(
-    {
-        "pid",
-        "schema_version",
-        "exit_code",
-        "attempts",
-        "max_attempts",
-        *_GAIN_KEYS,
-    }
-)
+_STATE_KEYS = ("status", "state", "outcome", "verdict", "failure_class")
 
 
 def _is_number(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def _canonical(value) -> str:
-    return canonical_json(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def derive_scope(event: dict) -> dict[str, str | None]:
@@ -69,6 +148,7 @@ def derive_scope(event: dict) -> dict[str, str | None]:
     for container in (
         data.get("environment"),
         data.get("scope"),
+        data,
         context.get("environment"),
         context,
         metadata.get("environment"),
@@ -80,10 +160,12 @@ def derive_scope(event: dict) -> dict[str, str | None]:
             val = container.get(field)
             if field == "platform" and val in (None, ""):
                 val = container.get("chip")
+                if val in (None, "") and container is not data:
+                    val = container.get("target")
             if val in (None, ""):
                 continue
-            norm = str(val).strip().lower()
-            if norm in GENERIC_SCOPE_VALUES:
+            norm = canonical_scope_value(field, val)
+            if not norm or norm in GENERIC_SCOPE_VALUES:
                 continue
             found.setdefault(field, norm)
     return {field: found.get(field) for field in SCOPE_FIELDS}
@@ -94,13 +176,28 @@ def derive_candidate(event: dict) -> dict:
     configuration = data.get("configuration")
     if configuration is None:
         return {"configuration": None, "candidate_id": None, "configuration_sha256": None}
-    raw = _canonical(configuration)
+    raw = canonical_json(configuration)
     sha = hashlib.sha256(raw.encode("utf-8")).hexdigest()
     return {
         "configuration": configuration,
         "candidate_id": "cfg-" + sha[:12],
         "configuration_sha256": sha,
     }
+
+
+def _metric_direction(key: str | None) -> str | None:
+    if not key:
+        return None
+    norm = str(key).strip().lower()
+    if norm in _LOWER_IS_BETTER_KEYS:
+        return "lower"
+    if norm in _HIGHER_IS_BETTER_KEYS:
+        return "higher"
+    if norm.endswith(_LOWER_SUFFIXES) or norm.startswith(_LOWER_PREFIXES):
+        return "lower"
+    if norm.endswith(_HIGHER_SUFFIXES):
+        return "higher"
+    return None
 
 
 def _primary_perf(mapping: dict | None) -> tuple[str | None, float | None]:
@@ -110,9 +207,29 @@ def _primary_perf(mapping: dict | None) -> tuple[str | None, float | None]:
         if key in mapping and _is_number(mapping[key]):
             return key, float(mapping[key])
     for key, value in sorted(mapping.items()):
-        if _is_number(value) and key not in _IGNORED_NUMERIC_KEYS:
+        if _is_number(value) and _metric_direction(str(key)) is not None:
             return str(key), float(value)
     return None, None
+
+
+def _cases_exact(cases) -> bool | None:
+    if not isinstance(cases, list) or not cases:
+        return None
+    values: list[bool] = []
+    for case in cases:
+        if not isinstance(case, dict):
+            return None
+        bools = [
+            case[key]
+            for key in ("correct", "passed", "ok", "exact")
+            if isinstance(case.get(key), bool)
+        ]
+        if not bools:
+            return None
+        values.append(all(bools))
+    if any(value is False for value in values):
+        return False
+    return True if len(values) == len(cases) else None
 
 
 def derive_verification(event: dict) -> dict:
@@ -124,40 +241,48 @@ def derive_verification(event: dict) -> dict:
     baseline = data.get("baseline") if isinstance(data.get("baseline"), dict) else None
     reasons: list[str] = []
 
-    verdict_raw = verification.get("verdict")
-    if verdict_raw is None:
-        verdict_raw = verification.get("status")
-    if verdict_raw is None:
-        if verification.get("approved") is True:
-            verdict_raw = "accepted"
-        elif verification.get("approved") is False:
-            verdict_raw = "rejected"
+    verdict_raw = None
+    if raw_verification is False:
+        verdict_raw = "failed"
+    elif isinstance(raw_verification, str) and raw_verification.strip():
+        verdict_raw = raw_verification.strip()
+    else:
+        verdict_raw = verification.get("verdict")
+        if verdict_raw is None:
+            verdict_raw = verification.get("status")
+        if verdict_raw is None:
+            if verification.get("approved") is True:
+                verdict_raw = "accepted"
+            elif verification.get("approved") is False:
+                verdict_raw = "rejected"
+            elif verification.get("passed") is False:
+                verdict_raw = "failed"
+            elif verification.get("verified") is True:
+                verdict_raw = "verified"
+            elif isinstance(verification.get("verification_status"), str) and verification["verification_status"].strip():
+                verdict_raw = verification["verification_status"]
     verdict = None
     if isinstance(verdict_raw, str) and verdict_raw.strip():
         verdict = verdict_raw.strip().lower()
     else:
         reasons.append("missing_structured_verdict")
 
-    exact = None
+    exact_signals: list[bool] = []
     for source in (metrics, verification):
-        if isinstance(source.get("exact"), bool):
-            exact = source["exact"]
-            break
-    if exact is None:
-        for source in (metrics, verification):
-            if isinstance(source.get("correct"), bool):
-                exact = source["correct"]
-                break
-    if exact is None and isinstance(metrics.get("cases"), list) and metrics["cases"]:
-        case_correct = [
-            item.get("correct")
-            for item in metrics["cases"]
-            if isinstance(item, dict) and isinstance(item.get("correct"), bool)
-        ]
-        if len(case_correct) == len(metrics["cases"]):
-            exact = all(case_correct)
-    if exact is None and data.get("accepted") is True and verification.get("attribution_consistent") is True:
+        for flag_key in ("exact", "correct"):
+            if isinstance(source.get(flag_key), bool):
+                exact_signals.append(source[flag_key])
+    cases_ok = _cases_exact(metrics.get("cases"))
+    if isinstance(cases_ok, bool):
+        exact_signals.append(cases_ok)
+    if any(sig is False for sig in exact_signals):
+        exact = False
+    elif exact_signals:
         exact = True
+    elif data.get("accepted") is True and verification.get("attribution_consistent") is True:
+        exact = True
+    else:
+        exact = None
     if exact is False:
         reasons.append("correctness_failed")
     elif exact is None:
@@ -165,6 +290,8 @@ def derive_verification(event: dict) -> dict:
 
     speedup = None
     for source in (verification, comparison, metrics, data):
+        if not isinstance(source, dict):
+            continue
         for key in _GAIN_KEYS:
             value = source.get(key)
             if _is_number(value):
@@ -174,22 +301,31 @@ def derive_verification(event: dict) -> dict:
             break
     if speedup is None and _is_number(data.get("comparison")):
         speedup = float(data["comparison"])
-    if speedup is None and _is_number(data.get("speedup_vs_baseline")):
-        speedup = float(data["speedup_vs_baseline"])
     baseline_key, baseline_value = _primary_perf(baseline)
     candidate_key_name, candidate_value = _primary_perf(metrics)
     if baseline_value is not None and candidate_value is not None:
-        if baseline_value > 0 and candidate_value > 0:
-            computed = candidate_value / baseline_value
+        direction = _metric_direction(baseline_key)
+        if baseline_key != candidate_key_name:
+            reasons.append("comparison_metric_mismatch")
+        elif direction is None:
+            reasons.append("ambiguous_comparison_metric")
+        elif baseline_value <= 0 or candidate_value <= 0:
+            reasons.append("non_positive_comparison_metric")
+        else:
+            computed = (
+                baseline_value / candidate_value
+                if direction == "lower"
+                else candidate_value / baseline_value
+            )
+            if computed <= 1.0:
+                reasons.append("no_verified_gain")
             if speedup is None:
                 speedup = computed
             elif abs(computed - speedup) > max(0.02, 0.05 * abs(speedup)):
                 reasons.append("comparison_mismatch_baseline")
-        else:
-            reasons.append("non_positive_comparison_metric")
     if speedup is None:
         reasons.append("missing_comparison_metric")
-    elif speedup <= 1.0:
+    elif speedup <= 1.0 and "no_verified_gain" not in reasons:
         reasons.append("no_verified_gain")
 
     candidate_trial = metrics.get("key") if isinstance(metrics.get("key"), str) else None
@@ -233,11 +369,133 @@ def _merge_evidence_refs(events: list[dict]) -> list[dict]:
     seen: set[str] = set()
     for event in events:
         for ref in event.get("evidence_refs") or []:
-            key = _canonical(ref)
+            key = canonical_json(ref)
             if key not in seen:
                 seen.add(key)
                 merged.append(ref)
     return merged
+
+
+def _state_tokens(event: dict, facts: dict) -> set[str]:
+    tokens: set[str] = set()
+    failure_class = str(event.get("failure_class") or facts.get("failure_class") or "").strip().lower()
+    if failure_class:
+        tokens.add(failure_class)
+    raw_verification = facts["verification"].get("verification")
+    containers: list[dict] = []
+    if isinstance(raw_verification, dict):
+        containers.append(raw_verification)
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    containers.append(data)
+    for key in ("verification", "gate", "decision", "result"):
+        nested = data.get(key)
+        if isinstance(nested, dict):
+            containers.append(nested)
+    for container in containers:
+        for key in _STATE_KEYS:
+            value = container.get(key)
+            if isinstance(value, str) and value.strip():
+                tokens.add(value.strip().lower())
+    verdict = facts["verification"].get("verdict")
+    if verdict:
+        tokens.add(str(verdict).strip().lower())
+    return tokens
+
+
+def _has_evidence_refs(event: dict) -> bool:
+    refs = event.get("evidence_refs")
+    return isinstance(refs, list) and any(
+        (isinstance(ref, dict) and bool(ref)) or (isinstance(ref, str) and bool(ref.strip()))
+        for ref in refs
+    )
+
+
+def _has_failure_evidence(event: dict, facts: dict) -> bool:
+    tokens = _state_tokens(event, facts)
+    if tokens & {"env_anomaly", "cancelled", "canceled", "skipped"}:
+        return False
+    verification = facts["verification"]
+    verdict = verification.get("verdict")
+    if verdict in FAILURE_VERDICTS or (tokens & FAILURE_VERDICTS):
+        return True
+    if verification.get("exact") is False:
+        return True
+    speedup = verification.get("speedup")
+    if _is_number(speedup) and float(speedup) < 1.0:
+        return True
+    if facts.get("failure_class") and facts["failure_class"] not in {"none", "unknown", "env_anomaly"}:
+        return True
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    if data.get("accepted") is False or data.get("passed") is False:
+        return True
+    if data.get("hypothesis_refuted") is True or data.get("refuted") is True:
+        return True
+    raw_verification = verification.get("verification")
+    if raw_verification is False:
+        return True
+    if isinstance(raw_verification, dict):
+        for key in ("passed", "approved", "accepted"):
+            if raw_verification.get(key) is False:
+                return True
+    return False
+
+
+def _gate_reason(
+    kind: str,
+    cited_events: list[dict],
+    facts_list: list[dict],
+    source_ids: list[str],
+) -> str | None:
+    for eid, event, facts in zip(source_ids, cited_events, facts_list, strict=True):
+        verification = facts["verification"]
+        tokens = _state_tokens(event, facts)
+        if kind == "optimization":
+            comparison_id = str(event.get("comparison_id") or "")
+            if not comparison_id or comparison_id.startswith("cmp-isolated-"):
+                return (
+                    "evidence_gate:optimization_requires_verified_comparison:"
+                    f"isolated_comparison:{eid}"
+                )
+            if not verification["passed"]:
+                detail = ";".join(verification["reasons"]) or "unverified"
+                return f"evidence_gate:optimization_requires_verified_comparison:{detail}"
+        elif kind in ("failure", "hypothesis_refuted"):
+            if not _has_failure_evidence(event, facts):
+                return f"evidence_gate:{kind}_requires_failure_evidence:{eid}"
+        elif kind in ("hardware_fact", "constraint"):
+            verdict = verification.get("verdict")
+            if verdict not in PASS_VERDICTS:
+                label = "missing" if verdict is None else str(verdict)
+                return f"evidence_gate:verified_fact_requires_passing_verdict:{label}"
+            if tokens & BAD_STATE_TOKENS:
+                bad = sorted(tokens & BAD_STATE_TOKENS)[0]
+                return f"evidence_gate:verified_fact_requires_passing_verdict:{bad}"
+            if verification.get("exact") is False:
+                return "evidence_gate:verified_fact_requires_passing_verdict:exact_false"
+        elif kind in ("observation", "api_behavior", "env_behavior"):
+            if tokens & BAD_STATE_TOKENS:
+                bad = sorted(tokens & BAD_STATE_TOKENS)[0]
+                return f"evidence_gate:{kind}_rejects_{bad}_event:{eid}"
+            data = event.get("data") if isinstance(event.get("data"), dict) else {}
+            raw_verification = verification.get("verification")
+            rejected_flag = (
+                data.get("accepted") is False
+                or data.get("passed") is False
+                or raw_verification is False
+                or (
+                    isinstance(raw_verification, dict)
+                    and any(raw_verification.get(k) is False for k in ("passed", "approved", "accepted"))
+                )
+            )
+            if (
+                verification.get("verdict") in FAILURE_VERDICTS
+                or verification.get("exact") is False
+                or rejected_flag
+            ):
+                return f"evidence_gate:{kind}_rejects_failed_event:{eid}"
+        if not _has_evidence_refs(event):
+            return f"evidence_gate:{kind}_requires_evidence:{eid}"
+    return None
 
 
 def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[dict | None, str | None]:
@@ -283,57 +541,66 @@ def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[di
             return None, f"cross_scope_join:{field}"
         scope[field] = next(iter(values)) if values else None
 
-    knowledge_keys = {str(event.get("knowledge_key") or "") for event in cited_events}
+    knowledge_keys = {str(event.get("knowledge_key") or "").strip().lower() for event in cited_events}
     if len(knowledge_keys) > 1:
         return None, "incomparable_knowledge_keys"
     knowledge_key = next(iter(knowledge_keys)) or ""
 
+    gate_reason = _gate_reason(kind, cited_events, facts_list, source_ids)
+    if gate_reason:
+        return None, gate_reason
+
+    comparison_ids = {str(event.get("comparison_id") or "").strip() for event in cited_events if event.get("comparison_id")}
+    if len(comparison_ids) > 1:
+        return None, "cross_comparison_join"
+    domains = {str(event.get("domain") or "").strip().lower() for event in cited_events if event.get("domain")}
+    if len(domains) > 1:
+        return None, "cross_domain_join"
+
     configs = {
-        _canonical(facts["candidate"]["configuration"])
+        canonical_json(facts["candidate"]["configuration"])
         for facts in facts_list
         if facts["candidate"]["configuration"] is not None
     }
     if len(configs) > 1:
         return None, "cross_candidate_join"
-    metrics_sigs = {_canonical(facts["metrics"]) for facts in facts_list if facts["metrics"]}
+    metrics_sigs = {canonical_json(facts["metrics"]) for facts in facts_list if facts["metrics"]}
     if len(metrics_sigs) > 1:
         return None, "cross_event_metrics_conflict"
     verification_sigs = {
-        _canonical(facts["verification"]["verification"])
+        canonical_json(facts["verification"]["verification"])
         for facts in facts_list
         if facts["verification"]["verification"] not in (None, {}, [])
     }
     if len(verification_sigs) > 1:
         return None, "cross_event_verification_conflict"
 
-    facts = facts_list[0]
-    if kind == "optimization":
-        verification = facts["verification"]
-        if not verification["passed"]:
-            detail = ";".join(verification["reasons"]) or "unverified"
-            return None, f"evidence_gate:optimization_requires_verified_comparison:{detail}"
-    claim_verdict = facts["verification"]["verdict"]
-    if kind == "hardware_fact" and claim_verdict not in PASS_VERDICTS:
-        return None, (
-            "evidence_gate:verified_fact_requires_passing_verdict:"
-            f"{claim_verdict or 'missing'}"
-        )
-    if kind == "constraint" and claim_verdict in {
-        "incomplete",
-        "fail",
-        "failed",
-        "reject",
-        "rejected",
-    }:
-        return None, (
-            "evidence_gate:incomplete_verdict_blocks_verified_constraint:"
-            f"{claim_verdict}"
-        )
-
-    candidate = facts["candidate"]
+    candidate = next(
+        (f["candidate"] for f in facts_list if f["candidate"].get("configuration") is not None),
+        facts_list[0]["candidate"],
+    )
+    metrics_dict = next((f["metrics"] for f in facts_list if f["metrics"]), {})
+    verification_facts = next(
+        (
+            f["verification"]
+            for f in facts_list
+            if f["verification"].get("verification") not in (None, {}, [])
+            or f["verification"].get("verdict") is not None
+        ),
+        facts_list[0]["verification"],
+    )
+    failure_class = next((f["failure_class"] for f in facts_list if f.get("failure_class")), None) or ""
+    environment_val = next(
+        (
+            (ev.get("data") or {}).get("environment")
+            for ev in cited_events
+            if isinstance((ev.get("data") or {}).get("environment"), dict)
+            and (ev.get("data") or {}).get("environment")
+        ),
+        (cited_events[0].get("data") or {}).get("environment"),
+    )
     candidate_id = candidate.get("candidate_id") or ""
-    failure_class = facts.get("failure_class") or ""
-    verdict = facts["verification"]["verdict"] or ""
+    verdict = verification_facts["verdict"] or ""
     strategy_bits = []
     if candidate_id:
         strategy_bits.append(candidate_id)
@@ -345,11 +612,11 @@ def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[di
         f"{cited_events[0].get('flow_id', '')}:{cited_events[0].get('stage_id', '')}:{kind}"
     )
 
-    stored_metrics = dict(facts["metrics"]) if isinstance(facts["metrics"], dict) else {}
+    stored_metrics = dict(metrics_dict) if isinstance(metrics_dict, dict) else {}
     if candidate_id:
         stored_metrics["candidate_id"] = candidate_id
     verification_summary = {
-        key: facts["verification"].get(key)
+        key: verification_facts.get(key)
         for key in (
             "verdict",
             "exact",
@@ -361,12 +628,12 @@ def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[di
         )
     }
     stored_metrics["verification"] = verification_summary
-    if facts["verification"].get("baseline") is not None:
-        stored_metrics["baseline"] = facts["verification"]["baseline"]
+    if verification_facts.get("baseline") is not None:
+        stored_metrics["baseline"] = verification_facts["baseline"]
 
     conditions = {
-        "comparison_id": cited_events[0].get("comparison_id"),
-        "environment": (cited_events[0].get("data") or {}).get("environment"),
+        "comparison_id": next(iter(comparison_ids), None) or cited_events[0].get("comparison_id"),
+        "environment": environment_val,
         "scope": {key: value for key, value in scope.items() if value},
         "candidate": candidate,
         "verification": verification_summary,
@@ -377,8 +644,8 @@ def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[di
     )
     record = {
         "knowledge_key": knowledge_key,
-        "comparison_id": cited_events[0].get("comparison_id") or "",
-        "domain": cited_events[0].get("domain") or "inference",
+        "comparison_id": next(iter(comparison_ids), "") or cited_events[0].get("comparison_id") or "",
+        "domain": next(iter(domains), "") or cited_events[0].get("domain") or "inference",
         "technology": cited_events[0].get("technology") or "unknown",
         "contribution_kind": kind,
         "title": base_title.strip(),
@@ -391,7 +658,7 @@ def validate_candidate(entry: dict, batch_payloads: dict[str, dict]) -> tuple[di
         "strategy": strategy,
         "metrics": stored_metrics,
         "conditions": conditions,
-        "counterexamples": [],
+        "counterexamples": None,
         "evidence_refs": _merge_evidence_refs(cited_events),
         "source_event_ids": source_ids,
     }
