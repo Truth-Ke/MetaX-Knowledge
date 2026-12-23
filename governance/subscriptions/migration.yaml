@@ -1,0 +1,51 @@
+schema_version: "metax.subscription.v1"
+flow_id: "migration"
+domain: "inference"
+technology: "vllm"
+description: "Open-source PR/paper migration verification outcomes."
+
+stages:
+  - id: "task_close"
+    trigger: "task_completed"
+    artifacts:
+      - name: "result"
+        path: "result.json"
+        format: "json"
+        required: true
+      - name: "tests"
+        path: "tests/report.json"
+        format: "json"
+        required: false
+    extract:
+      profile: "model"
+      mapping:
+        environment:
+          - "context.environment"
+          - "result.evidence"
+        configuration:
+          - "result.selected_source"
+          - "result.artifact"
+        metrics:
+          - "result.unit_test_report"
+          - "tests"
+        verification:
+          - "result.review"
+          - "result.status"
+        selected_source: "result.selected_source"
+        artifact: "result.artifact"
+        unit_test_report: "result.unit_test_report"
+        review: "result.review"
+        status: "result.status"
+        summary: "result.adaptation_summary"
+        failure_class: "result.failure_class"
+        comparison_group:
+          - "result.flow"
+          - "result.selected_source.kb_id"
+        knowledge_key_fields:
+          - "result.selected_source.kb_id"
+          - "result.status"
+    contribute:
+      - "failure"
+      - "observation"
+      - "api_behavior"
+      - "constraint"

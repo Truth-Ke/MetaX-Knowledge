@@ -1,0 +1,63 @@
+schema_version: "metax.subscription.v1"
+flow_id: "akh-kernel"
+domain: "kernel"
+technology: "maca"
+description: "Standalone operator/kernel optimization rounds."
+
+stages:
+  - id: "round_verified"
+    trigger: "candidate_verified"
+    artifacts:
+      - name: "outbox"
+        path: "round-*.json"
+        format: "json"
+        required: true
+    extract:
+      profile: "ops"
+      mapping:
+        environment:
+          - "context.environment"
+          - "outbox.attempt.evidence.measurement.environment"
+          - "outbox.scope"
+        configuration:
+          - "outbox.attempt.candidate"
+          - "outbox.contract"
+        metrics:
+          - "outbox.attempt.evidence.measurement"
+          - "outbox.measurement"
+        verification:
+          - "outbox.attempt.review"
+          - "outbox.status"
+        baseline:
+          - "outbox.attempt.evidence.baseline"
+        comparison:
+          - "outbox.attempt.evidence.speedup"
+        accepted: "outbox.attempt.accepted"
+        review: "outbox.attempt.review"
+        failure_class:
+          - "outbox.failure_class"
+          - "outbox.attempt.failure_class"
+        status: "outbox.status"
+        operator: "outbox.operator"
+        target: "outbox.target"
+        artifact_sha256: "outbox.artifact_sha256"
+        comparison_group:
+          - "outbox.operator"
+          - "outbox.target"
+          - "outbox.scope.cases_sha256"
+          - "outbox.scope.evaluator_sha256"
+          - "outbox.scope.baseline_sha256"
+          - "outbox.scope.runtime_sha256"
+        knowledge_key_fields:
+          - "outbox.operator"
+          - "outbox.target"
+          - "outbox.scope.cases_sha256"
+          - "outbox.scope.evaluator_sha256"
+          - "outbox.scope.baseline_sha256"
+          - "outbox.scope.runtime_sha256"
+    contribute:
+      - "optimization"
+      - "failure"
+      - "observation"
+      - "hardware_fact"
+      - "constraint"

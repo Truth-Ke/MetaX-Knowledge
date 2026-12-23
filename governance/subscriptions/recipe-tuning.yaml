@@ -1,0 +1,86 @@
+schema_version: "metax.subscription.v1"
+flow_id: "recipe-tuning"
+domain: "inference"
+technology: "vllm"
+description: "Declarative subscription for recipe multi-round RSI tuning loops."
+
+stages:
+  - id: "round_report"
+    trigger: "stage_completed"
+    artifacts:
+      - name: "iter"
+        path: "iter_output.json"
+        format: "json"
+        required: true
+      - name: "gate"
+        path: "gate/result.json"
+        format: "json"
+        required: false
+    extract:
+      profile: "model"
+      mapping:
+        environment:
+          - "context.environment"
+          - "metadata.environment"
+          - "context"
+          - "metadata"
+          - "iter.nodes.freeze.value.environment"
+        configuration:
+          - "iter.nodes.evaluate.value.settings"
+        metrics:
+          - "iter.nodes.evaluate.value"
+        verification:
+          - "iter.nodes.gate.value"
+          - "iter.output.report.decision"
+        baseline:
+          - "iter.nodes.freeze.value.baseline"
+          - "iter.output.report.context.baseline"
+        failure_class:
+          - "iter.nodes.gate.value.failure_class"
+          - "iter.output.report.decision.failure_class"
+        comparison_group:
+          - ["iter.nodes.freeze.value.workload", "iter.output.report.context.workload", "context.workload"]
+          - ["context.environment.platform", "context.platform", "metadata.environment.platform", "metadata.platform"]
+        knowledge_key_fields:
+          - ["iter.nodes.freeze.value.workload", "iter.output.report.context.workload", "context.workload"]
+          - ["context.environment.platform", "context.platform", "metadata.environment.platform", "metadata.platform"]
+    contribute:
+      - "optimization"
+      - "failure"
+      - "constraint"
+      - "hypothesis_refuted"
+  - id: "node_result"
+    trigger: "stage_completed"
+    artifacts:
+      - name: "result"
+        path: "result.json"
+        format: "json"
+        required: true
+    extract:
+      profile: "model"
+      mapping:
+        environment:
+          - "result.environment"
+          - "result.context.environment"
+          - "context.environment"
+        configuration:
+          - "result.value.selection"
+          - "result.selection"
+        metrics:
+          - "result.value"
+          - "result.measurement"
+        verification:
+          - "result.decision"
+          - "result.passed"
+        failure_class: "result.failure_class"
+        summary: "result.summary"
+        comparison_group:
+          - ["result.workload", "result.value.workload"]
+          - ["result.platform", "result.value.platform", "result.environment.platform", "context.environment.platform"]
+        knowledge_key_fields:
+          - ["result.workload", "result.value.workload"]
+          - ["result.platform", "result.value.platform", "result.environment.platform"]
+    contribute:
+      - "optimization"
+      - "failure"
+      - "observation"

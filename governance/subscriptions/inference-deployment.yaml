@@ -1,0 +1,60 @@
+schema_version: "metax.subscription.v1"
+flow_id: "inference-deployment"
+domain: "inference"
+technology: "sglang"
+description: "Multi-objective serving deployment search (topology, env, CLI, accuracy)."
+
+stages:
+  - id: "task_close"
+    trigger: "task_completed"
+    artifacts:
+      - name: "result"
+        path: "result.json"
+        format: "json"
+        required: true
+      - name: "analysis"
+        path: "analysis.md"
+        format: "markdown"
+        required: false
+    extract:
+      profile: "model"
+      mapping:
+        environment:
+          - "context.environment"
+          - "result.target"
+          - "result.device"
+        configuration:
+          - "result.final_stack"
+        metrics:
+          - "result.final_report"
+          - "result.coverage"
+        baseline:
+          - "result.baseline"
+        final_report:
+          - "result.final_report"
+        coverage:
+          - "result.coverage"
+        workload_id: "result.workload_id"
+        workload_fingerprint:
+          - "result.workload_fingerprint"
+        accepted:
+          - "result.accepted"
+        verification:
+          - "result.final_report"
+          - "result"
+        failure_class: "result.failure_class"
+        summary: "analysis"
+        comparison_group:
+          - ["result.workload_id", "result.workload"]
+          - ["result.workload_fingerprint"]
+          - ["context.environment.platform", "result.target.platform", "result.device.target"]
+          - ["context.environment.framework", "result.target.framework"]
+        knowledge_key_fields:
+          - ["result.workload_id", "result.workload"]
+          - ["context.environment.platform", "result.target.chip", "result.target.platform"]
+    contribute:
+      - "optimization"
+      - "failure"
+      - "observation"
+      - "env_behavior"
+      - "constraint"

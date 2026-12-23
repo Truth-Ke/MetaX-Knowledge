@@ -1,0 +1,59 @@
+schema_version: "metax.subscription.v1"
+flow_id: "roofline"
+domain: "metax"
+technology: "maca"
+description: "Hardware roofline calibration and profiling observations."
+
+stages:
+  - id: "report_verified"
+    trigger: "task_completed"
+    artifacts:
+      - name: "review"
+        path: "review.json"
+        format: "json"
+        required: true
+      - name: "evidence"
+        path: "evidence.json"
+        format: "json"
+        required: false
+      - name: "validation"
+        path: "validation.json"
+        format: "json"
+        required: false
+      - name: "report"
+        path: "report.md"
+        format: "markdown"
+        required: false
+      - name: "reviewed_report"
+        path: "reviewed-report.md"
+        format: "markdown"
+        required: false
+    extract:
+      profile: "ops"
+      mapping:
+        environment:
+          - "context.environment"
+          - "evidence.hardware"
+          - "evidence.environment"
+        metrics:
+          - "evidence.calibration"
+          - "evidence.validation"
+          - "validation"
+        verification: "review"
+        summary:
+          - "report"
+          - "reviewed_report"
+        hardware: "evidence.hardware"
+        validation: "validation"
+        calibration: "evidence.calibration"
+        omitted_cases: "evidence.omitted_cases"
+        comparison_group:
+          - "evidence.hardware.chip"
+          - "evidence.hardware.toolchain"
+        knowledge_key_fields:
+          - "evidence.hardware.chip"
+          - "evidence.hardware.toolchain"
+    contribute:
+      - "hardware_fact"
+      - "observation"
+      - "constraint"

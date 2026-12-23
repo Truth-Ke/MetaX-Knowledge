@@ -1,0 +1,60 @@
+schema_version: "metax.subscription.v1"
+flow_id: "inference-standard"
+domain: "inference"
+technology: "vllm"
+description: "Unified inference framework & kernel-lane optimization."
+
+stages:
+  - id: "task_close"
+    trigger: "task_completed"
+    artifacts:
+      - name: "result"
+        path: "result.json"
+        format: "json"
+        required: true
+    extract:
+      profile: "model"
+      mapping:
+        environment:
+          - "context.environment"
+          - "result.environment"
+          - "result.target"
+        configuration:
+          - "result.final_stack"
+        metrics:
+          - "result.holdout"
+          - "result.lanes"
+        verification:
+          - "result.review"
+          - "result"
+        baseline:
+          - "result.baseline"
+        comparison:
+          - "result.holdout"
+          - "result.lanes"
+        review:
+          - "result.review"
+        accepted:
+          - "result.accepted"
+        stop_reason:
+          - "result.stop_reason"
+        workload_id: "result.workload_id"
+        workload_fingerprint: "result.workload_fingerprint"
+        final_stack: "result.final_stack"
+        final_stack_sha256: "result.final_stack_sha256"
+        speedup_vs_baseline: "result.speedup_vs_baseline"
+        target_reached: "result.target_reached"
+        failure_class: "result.failure_class"
+        comparison_group:
+          - ["result.workload_id", "result.workload"]
+          - ["context.environment.platform", "result.target.platform", "result.device.target"]
+          - ["context.environment.framework", "result.target.framework"]
+        knowledge_key_fields:
+          - ["result.workload_id", "result.workload"]
+          - ["context.environment.platform", "result.target.platform", "result.device.target"]
+          - ["context.environment.framework", "result.target.framework"]
+    contribute:
+      - "optimization"
+      - "failure"
+      - "observation"
+      - "constraint"
