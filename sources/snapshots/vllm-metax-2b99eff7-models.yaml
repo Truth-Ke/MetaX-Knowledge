@@ -1,0 +1,66 @@
+source_id: metax-vllm
+revision: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+version: master-2b99eff7-2026-12-04
+ref: master
+retrieval_status: verified
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+local_status: available
+files:
+- path: docs/getting_started/quickstart/zh.md
+  blob: 73c80bebb04103fa0599c55660c489043d741b3b
+  sha256: 4438ea35701910a7e4d35f0ac797ac6b5d2103d64534418158f9cba37481959f
+  lines: 53
+- path: docs/getting_started/deployment/zh.md
+  blob: 9b65cf23d104abdbf85e070745193860633624b7
+  sha256: 0c060d48905d5dd2e2956db97e59d4139d519524d7c84caaaee592bc281ca554
+  lines: 135
+- path: docs/models/supported_models.md
+  blob: 6598fc5c078f33439adc9a8beb8a63accbeb76ec
+  sha256: 8c5698a3fe80af327844b837d1dd7e990319a990496e3caceb6ff55b54ae686d
+  lines: 106
+- path: docs/release/0.25.0/zh.md
+  blob: 8e13b648e8444a413cbaee9a55deabe619033805
+  sha256: 6892b0e281dfa0c658e21c7182a5226182370b34d1946e14ef607ee1a3962377
+  lines: 47
+- path: docs/release/0.26.0/zh.md
+  blob: 5a7899096b9bcefc6cd14e230cc33cb86fe685ab
+  sha256: ba6ca9a9efa17f9fd25dc5591dd23344ff2291b98029d19b829c19c6db1401d4
+  lines: 49
+- path: docs/release/0.28.0/zh.md
+  blob: b9e019a0476e72ac2d7b5b831ab8cbe476d5a7b3
+  sha256: 48afe6621159cba370717bd6c6ea82a293b8200445d9695b3a9839950145e0ad
+  lines: 49
+- path: docs/release/0.29.0/zh.md
+  blob: 98ab05bbccc6d910cd4e8ba3f0fb0dcf9e5c4278
+  sha256: 8b7b3d9332ca9557f37c0667770b71d49ab183015c68bd17a137815b77e99eae
+  lines: 82
+- path: vllm_metax/models/SPEC.md
+  blob: d14f00824810352f181949e55828377a797e522d
+  sha256: 9c36778733368b3ea94fe215064dd6c79a3e5d2fd1390c0d0eb6d245472df15d
+  lines: 27
+- path: vllm_metax/models/qwen3_5.py
+  blob: 085bb0501dcc969574ef15dcbb38236c3cd9f77d
+  sha256: 2bc19c1e7d0ca7b8153da8ed1b11b505cd82a1b7c35d97c26ee1f6de3e37e3bd
+  lines: 755
+- path: vllm_metax/patch/models/qwen/qwen3_5_moe_loading.py
+  blob: a36295cc96fa44e01eb3613bf76a059c2d94e9d5
+  sha256: cc87d37c9fb4927b4f79f7080371c1483ded742de339f2e7efc6f335345fac94
+  lines: 82
+- path: vllm_metax/models/glm5next/SPEC.md
+  blob: ee0e298fcfca7fcb349f7bd292db65d9f2bcc746
+  sha256: e341d0d46ce282a9aa5201c37dd97fced387c104f69befdc8f0f70d660a2a855
+  lines: 116
+- path: vllm_metax/patch/models/kimi_k3/__init__.py
+  blob: 740bd6923d4c903edba787095309df29d21b7006
+  sha256: d9018b285c7bbbe063fa8086d257163b816efcd934b4041f956aa065315e5cbd
+  lines: 14
+- path: vllm_metax/patch/models/kimi_k3/disable_gemm_rs_ar.py
+  blob: a6cb4928452098d8f095b7c5d9fa644757154345
+  sha256: 037c083de65fab517157ce542fc2fee8f619a3a75bc103e67f18a4383b81f26a
+  lines: 20
+- path: vllm_metax/patch/models/kimi_k3/disable_low_latency.py
+  blob: fbf0746992fdda76cb52be809d8cb115dfa102f3
+  sha256: bde4ea26b2ad25b5d69fd5f780093f504732dac97d5885b99be8dfc1ccd63d00
+  lines: 25
+note: Model-guide files verified from the local read-only vLLM-MetaX clone via git show at the exact master commit 2b99eff7 (2026-12-04). The checkout is plugin-only (no upstream vllm/ core tree); in-tree docs include release notes up to v0.29.0 while vllm_metax/models/SPEC.md targets a later upstream vLLM v0.34.0 baseline, so per-file claims must state which artifact they describe. No hardware measurement or support claim is included.

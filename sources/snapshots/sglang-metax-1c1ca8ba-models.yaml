@@ -1,0 +1,42 @@
+source_id: metax-sglang
+revision: 1c1ca8ba367ba7ff3032870c30fd197926164d1f
+version: release-v0.5.22-1c1ca8ba
+ref: release/v0.5.22
+retrieval_status: verified
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+local_status: available
+files:
+- path: python/sglang/srt/arg_groups/overrides.py
+  blob: a73133aeb0efa23be043ee3f796b2828f0485a96
+  sha256: 3504b5c319b7418abaa1f43e294f79d9ce5ba5a2456ce34fb3ef324e1da20818
+  lines: 2176
+- path: python/sglang/srt/arg_groups/model_overrides/qwen3_5.py
+  blob: 0948e3dfdfd1ece25d1fbb3680c4d29ca0df74d1
+  sha256: 5ced16dc4ee340f3e0a3a8668eb2fcd0d08225455e429903b5b2da18b23e8fb5
+  lines: 49
+- path: python/sglang/srt/arg_groups/model_overrides/glm4_moe.py
+  blob: c8540f49fd9e4042aaa4c04ca124f71be43484b9
+  sha256: 87ad0c6ea424fadb69093567f2d539234b3c79f3fdb247fb5c56e22aecbed85b
+  lines: 47
+- path: python/sglang/srt/arg_groups/model_overrides/kimi_k3.py
+  blob: def4c7f2a4b41c9e0eb377a7b0471253583eb287
+  sha256: c8217bb664f6dbcded930d544bb32c58a8f28cfae5c56b50153b93b63c21d0e5
+  lines: 312
+- path: python/sglang/srt/environ.py
+  blob: 76d5897a96b04963a586966d3edefc2b8f2873b3
+  sha256: 4f18fa38d6803da0703da2815b9407d41a9d6fad2cc9cafb3c0e1473e17dea69
+  lines: 2190
+- path: python/sglang/srt/models/glm5_next.py
+  blob: d1e8fb668b21d741e0b2541a7a73886ed8159644
+  sha256: 855c0f08bdde659a61097cd15e71b22ab3f89f3890f2c4488160ee2fd32f5c1a
+  lines: 2035
+- path: python/sglang/srt/models/kimi_k3.py
+  blob: d49e5f8d6459b8936d6461a33282ae79115fd4b1
+  sha256: 88634ef39bc684228dc2cd07c01a40a0a3db5a8d4f0e294d91e4303a7268a424
+  lines: 4495
+- path: python/sglang/srt/configs/kimi_k3.py
+  blob: 426e4170ea5f65b285d7214e6e2b10e0cf6c369a
+  sha256: e3d7c84068ab687aade36934e3a4888a08ade01b291f166d743caa932bb4dc9d
+  lines: 143
+note: Model-guide config/override files verified from the local read-only MetaX sglang clone via git show at the exact commit 1c1ca8ba (2026-12-01, release/v0.5.22 line). This pin differs from the earlier dab23465 snapshot used by existing 0522 capability cards; claims here are bounded to 1c1ca8ba. No hardware measurement or support claim is included.

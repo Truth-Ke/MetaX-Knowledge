@@ -1,0 +1,42 @@
+source_id: metax-kernelwiki
+revision: 738a12684143734c19ebe749b4ee0990f82470ff
+ref: pinned-2026-11-30
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+local_status: available
+files:
+- path: sources/docs/metax-c600u-profile.md
+  blob: 03a780de61658fe2f83e8d9f48ee69045c0f3379
+  sha256: 13b4ffd22f8aefd032b2785776c5ddac93d5758801abca5c42b9c8e0954306b6
+  lines: 18
+- path: sources/sdk/3.8.2.6/environment.md
+  blob: 92528c5933dc29e3d20e4d7a32766cba8ae791c0
+  sha256: e15a3d259512b015e90232849cf70e3bd42e08964daef302469c113cd6f063a8
+  lines: 80
+- path: sources/sdk/3.8.2.6/header-manifest.sha256
+  blob: 1cc9095757f5c95d81a525cedb10f00802fa0e88
+  sha256: cc1320d21bdf22f0d2c6680ee4ba75485ea80e27bc35734d393e575afa4c937a
+  lines: 653
+- path: wiki/hardware/c500.md
+  blob: 83ac5e739a3fd737fcdad00ec07e5f1a657670f6
+  sha256: e3fea1e5c1f7d97625e30e8b981ee7317d6540eb389c5631dcdf2f3e8bb19a27
+  lines: 227
+- path: wiki/hardware/c550.md
+  blob: a74e50deed4723e99c7615efc731fddef7996803
+  sha256: a9411c3a463a4b1c3bad8411f5dde67a4a2f4100cbcf49eb9f508cbff812b422
+  lines: 231
+- path: wiki/hardware/compiler-targets.md
+  blob: 26c3ed451981453d731c7b099abb8aba485ac9df
+  sha256: 25bfc4b4d83bd6cae07f8f29f0e4ac8359b893af4f30077fe46d4d4c8fd5b43c
+  lines: 390
+- path: wiki/hardware/matrix-compute.md
+  blob: 341ac60ee621bd8efc621f4ca0be629c2cfc96ba
+  sha256: 6be01ad5002d0f4176d33ac0b37048effcadc8cd088839f274039a96c5392586
+  lines: 255
+- path: wiki/migration/c500-to-c550.md
+  blob: 852bdc74015e0c2e69eeb2ac6e3361019471d6cb
+  sha256: e50ab8b8ef170cbf48298c202fe2720e88d4db3a7680ad7a14c862fb96ab3485
+  lines: 303
+note: Task-prefixed snapshot of pinned MetaX-KernelWiki revision; all cited files verified from local clone.
+version: '2026-11-30'

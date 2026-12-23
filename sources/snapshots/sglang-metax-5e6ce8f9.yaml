@@ -1,0 +1,32 @@
+source_id: metax-sglang
+revision: 5e6ce8f91a491df888b9fe07d4339f534c1bfd5e
+version: release/v0.5.22-cr1
+ref: release/v0.5.22-cr1
+retrieval_status: verified_remote
+local_status: missing_commit
+recorded_at: '2026-12-17'
+retrieved_at: '2026-12-17'
+files: []
+remote_check:
+  method: github-file-api
+  checked_by: Codex independent review (PR05)
+  checked_at: '2026-12-17'
+  reference: MetaX-Knowledge-Review.md#pr-05-独立原文复核
+  scope: Fixed-commit source lines checked only; not maintainer approval, review signature, hardware execution, or performance verification.
+  files:
+  - path: python/sglang/srt/layers/moe/ep_moe/layer.py
+    blob: ec3ce41f4e7986067fb647f1c104f5c321e929f3
+    line_ranges:
+    - '199-210'
+    - '442-510'
+    - '116-145'
+  - path: python/sglang/kernels/ops/moe/ep_moe_kernels.py
+    blob: b004ccf4335b9f5bf1550c79d0971cd63af402ca
+    line_ranges:
+    - '3041-3074'
+    note: M==0 early return occurs after wrapper parameter checks; not MCTlass SDK guarantee or local empty-group proof.
+  - path: python/sglang/srt/environ.py
+    blob: 711c0c2ec4e3eb1f95a4c3cc7d85fcf25bd5e337
+    note: File checked and does not contain SGLANG_DEEPEP_MODE_NORMAL_USE_INT8_QUANT.
+gap: Local upstream clone lacks commit 5e6ce8f91a491df888b9fe07d4339f534c1bfd5e, so offline restore is unavailable; fixed remote source lines were checked via GitHub file API.
+note: Remote fixed-commit source checked (verified_remote); local commit missing. This is not maintainer release approval and not hardware verification.

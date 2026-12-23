@@ -1,0 +1,17 @@
+source_id: metax-vllm
+revision: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+ref: master
+retrieval_status: verified
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+local_status: available
+files:
+- path: vllm_metax/patch/enhancement/__init__.py
+  blob: c719f9812587751e0d622900b702a65a4708780a
+  sha256: a5a64cfd85d21556645160d79daaf990f8f859b1652ac5931eb5e3b1f3cd2497
+  lines: 29
+- path: vllm_metax/registry/__init__.py
+  blob: 104050e54481198ffec5e8e0ad5ec7ae1df27a8a
+  sha256: c60ef6edadff064e5669034238aeeb7ab0b501977afb019f2f467a0e5d9e83c4
+  lines: 10
+note: Additional vLLM-MetaX pin files (registry and patch package initializers) verified from local read-only git show at the exact commit; no upstream vllm/ core tree is present in this repository.

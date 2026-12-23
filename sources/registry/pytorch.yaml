@@ -1,0 +1,5 @@
+kind: repo
+canonical_uri: https://github.com/pytorch/pytorch
+owner: pytorch
+access: public
+license: BSD-3-Clause

@@ -1,0 +1,25 @@
+source_id: metax-sglang
+revision: dab234654b0630d30c7041d0239154188b20c35c
+version: release/v0.5.22-rc1
+ref: release/v0.5.22
+retrieval_status: verified
+recorded_at: '2026-12-17'
+retrieved_at: '2026-12-17'
+files:
+- path: python/sglang/srt/environ.py
+  blob: d7b8bd4a2dc0bbad137499baeecbd2ec77126366
+  sha256: 981188c9514c4c2b692684c33dce5a687fa86d3e74579b7e5fe1617c4390fb9f
+  lines: 2153
+- path: python/sglang/srt/layers/moe/ep_moe/layer.py
+  blob: 044e1f1d654d09c77696e83b91453f9a7b8b641d
+  sha256: f34582114151d35a4b447d4f816cc5d119b57c41c5fddc53583e25f62f76147f
+  lines: 623
+- path: python/sglang/kernels/ops/moe/ep_moe_kernels.py
+  blob: 7a212ce2b7e9358c4a25774336973e3dfd9fc7ea
+  sha256: d1321f9dd34d7053926421274fce5f1ddb0c0158fa15284deca172e040895593
+  lines: 3340
+- path: python/sglang/srt/layers/moe/utils.py
+  blob: b91e394dfb2737db96904bc5bede938ebe275724
+  sha256: e5345d655393ca5d0fc7fda07be74263497c89e204ed204d43c23319e3a93f58
+  lines: 1126
+note: Verified from the local pinned source clone via read-only git show at the exact SHA.

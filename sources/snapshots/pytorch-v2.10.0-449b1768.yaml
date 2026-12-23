@@ -1,0 +1,88 @@
+source_id: pytorch
+revision: 449b1768410104d3ed79d3bcfe4ba1d65c7f22c0
+version: v2.10.0
+ref: v2.10.0
+retrieval_status: verified_remote
+local_status: unknown
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+files:
+- path: LICENSE
+  blob: c23172f7aff0254e4f0f163fb2e6e355cbaec5f4
+  sha256: bd018feef8825e88181c84eb7e3aa4eafb8f08a20d9fd6ef948569610c4a3e43
+  lines: 84
+- path: torch/_library/custom_ops.py
+  blob: a317297efba8842fe918db9dfcc4880133de6626
+  sha256: 3f319bb7a7593c333e5c31d1280d72fec1900a671ade9db19267e1bbdd908e0e
+  lines: 948
+- path: torch/library.py
+  blob: 5305d647bc6136888b0bb476e7d4026579428a2e
+  sha256: adb13397e5604630cdec2a7cc7be38d78ace93759aedff74bdf0f7434e7c72b1
+  lines: 1736
+- path: docs/source/library.md
+  blob: b31ca95d5b6a392abda21bcf8887324808d186cf
+  sha256: 667549ed8d525cfd8561e5f828c9a70d106c05c666379e40566443cf020e884f
+  lines: 82
+- path: docs/source/user_guide/torch_compiler/compile/programming_model.custom_ops.md
+  blob: b1b78b9db68cb38a833c74b566b4ea7162d17083
+  sha256: 0ec9ef5eba571daca7c08e3d5517132081a7f0b36c818822b3eec86a14277eb6
+  lines: 12
+- path: docs/source/user_guide/torch_compiler/compile/programming_model.fullgraph_true.md
+  blob: 960c114cbb35338249b13a644b5647411c2746d4
+  sha256: 427dafee40baad276fa22c6dc761f18123d060e1be2377681bb38a63dc2ba082
+  lines: 247
+- path: docs/source/user_guide/torch_compiler/torch.compiler_fake_tensor.md
+  blob: b53b1d87ad19e52d3c1fdc89ee3f016a97520eac
+  sha256: 99f1b7a644122fcb32016c79cf347888f1bf07e487f7cc0a36683a6bcd74dfd6
+  lines: 157
+- path: docs/source/user_guide/torch_compiler/compile/dynamic_shapes_core_concepts.md
+  blob: b8ab3d0fe4ce6c458c3a42684eec8fbebfeb7a81
+  sha256: 3d3adb56f7c7a269daaf716bdfd8e956fee551a0eac5f50409d51f640f5b99b6
+  lines: 134
+- path: docs/source/user_guide/torch_compiler/compile/dynamic_shapes_backed_unbacked.md
+  blob: e22e28cdc7b7e1bb4bbc4fb3c9045566d1f568de
+  sha256: c867b41a0aafae51cb66fe62f72049066612cc6c523dd6904a6d540d00f5c5f1
+  lines: 45
+- path: docs/source/user_guide/torch_compiler/compile/programming_model.recompilation.md
+  blob: 9de1aaae18ebfeb755bf3a9841d7d46c88757f0f
+  sha256: c7fc82ebd1d9edf9c5dc44f95ab05c81b699ad64b2f4886eedf8c0104353a64b
+  lines: 161
+- path: docs/source/user_guide/torch_compiler/torch.compiler_dynamic_shapes.md
+  blob: a14d7c90290407a6bd380f800e86ddbd5b3f28c0
+  sha256: 3ff198e7e7c5e59ab1a4c9cc32c840d82e8ed78c7e2d978cfc1b8cd0404ea805
+  lines: 295
+- path: docs/source/user_guide/torch_compiler/compile/programming_model.dynamo_core_concepts.md
+  blob: 72d19c5a5e8ecb922511991b44bdad3e9b41b02c
+  sha256: 4d3086aa845cd9ee3c092db51b0a9001040192f92f68a446346a7463e3519144
+  lines: 167
+remote_check:
+  method: pinned-partial-git-fetch
+  checked_by: Claude author (process:claude-author) via official github.com/pytorch/pytorch
+  checked_at: '2026-12-21'
+  scope: Specific public source files fetched at tag v2.10.0 commit using a blobless partial clone; git blob sha1, sha256 and line counts computed locally from commit objects. Documentation and API source evidence only; no PyTorch runtime or hardware test.
+  files:
+  - path: LICENSE
+    blob: c23172f7aff0254e4f0f163fb2e6e355cbaec5f4
+  - path: torch/_library/custom_ops.py
+    blob: a317297efba8842fe918db9dfcc4880133de6626
+  - path: torch/library.py
+    blob: 5305d647bc6136888b0bb476e7d4026579428a2e
+  - path: docs/source/library.md
+    blob: b31ca95d5b6a392abda21bcf8887324808d186cf
+  - path: docs/source/user_guide/torch_compiler/compile/programming_model.custom_ops.md
+    blob: b1b78b9db68cb38a833c74b566b4ea7162d17083
+  - path: docs/source/user_guide/torch_compiler/compile/programming_model.fullgraph_true.md
+    blob: 960c114cbb35338249b13a644b5647411c2746d4
+  - path: docs/source/user_guide/torch_compiler/torch.compiler_fake_tensor.md
+    blob: b53b1d87ad19e52d3c1fdc89ee3f016a97520eac
+  - path: docs/source/user_guide/torch_compiler/compile/dynamic_shapes_core_concepts.md
+    blob: b8ab3d0fe4ce6c458c3a42684eec8fbebfeb7a81
+  - path: docs/source/user_guide/torch_compiler/compile/dynamic_shapes_backed_unbacked.md
+    blob: e22e28cdc7b7e1bb4bbc4fb3c9045566d1f568de
+  - path: docs/source/user_guide/torch_compiler/compile/programming_model.recompilation.md
+    blob: 9de1aaae18ebfeb755bf3a9841d7d46c88757f0f
+  - path: docs/source/user_guide/torch_compiler/torch.compiler_dynamic_shapes.md
+    blob: a14d7c90290407a6bd380f800e86ddbd5b3f28c0
+  - path: docs/source/user_guide/torch_compiler/compile/programming_model.dynamo_core_concepts.md
+    blob: 72d19c5a5e8ecb922511991b44bdad3e9b41b02c
+note: Upstream PyTorch v2.10.0 documentation/API files verified from official GitHub at the pinned tag commit; no local hardware or runtime observation.

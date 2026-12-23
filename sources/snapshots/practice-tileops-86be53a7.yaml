@@ -1,0 +1,46 @@
+source_id: practice-tileops-metax
+revision: 86be53a72c12b8dedf31edee53683194bd7deaf2
+ref: main
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: pyproject.toml
+  blob: cb5d1c99bd4d18e250a0e726572cdd5cf0433314
+  sha256: bdc2fd4be9fdeb10746380f4393cdecf10409f6a1c98f884ad1824d9bdc6e2ec
+  lines: 215
+- path: src/tileops/_kernels/attention/dsa/decode.py
+  blob: 686e48915414d71c6519461942a19f27e852ed43
+  sha256: 56a91bf609bee048ca6bb2072d410918c42a54eaaad6dcfcc069acb2846d9608
+  lines: 820
+- path: src/tileops/_kernels/attention/gqa/decode.py
+  blob: 49934ac94da90dad3bca4dfb04441dfc0b556ef0
+  sha256: f2e7cf04ee27041f2828ddb179dc227eb4a14431b1bbbab03f648968be1c14ec
+  lines: 988
+- path: src/tileops/_kernels/gemm/grouped/persistent.py
+  blob: 9a58f43f62d5ded8eaf85a1a6ad604db0fc32b0c
+  sha256: f9194280649ddd5a3f6294b835a6ecd3881964847e8e9478debe870f60ec99de
+  lines: 97
+- path: src/tileops/_kernels/gemm/heuristics.py
+  blob: b296bf1a70433f57b4d127cf28796a4e010f8588
+  sha256: 073c55d1ff93a226aecdc0cd44ae90f506fe74d730e703d6deed5337e1ad0929
+  lines: 1171
+- path: src/tileops/_kernels/reduction/cumulative.py
+  blob: 18d94e0069568d6f725c087c9e17d983866d4580
+  sha256: ff8256161d52c9ae035e91bbd4fdf1fefaeb2ecd3272f4f359805f09f0e5ff5d
+  lines: 827
+- path: src/tileops/_ops/gemm/grouped_gemm.py
+  blob: 69ff3a3d55cfcdd9da0d3efa3eb4398a4847da5d
+  sha256: 2d4ee4e1a5d06c318b64b1f6f50922ebe1b6214c295588b28bce9aaf0aa38afd
+  lines: 130
+- path: src/tileops/_utils/__init__.py
+  blob: 217b357e284c85da5d30148baa165929e926b73c
+  sha256: 33e7b8dba4d656c8b2ece3b64b5e598430ffc971ee3bab442617e31fa9ea58a4
+  lines: 27
+- path: src/tileops/_utils/utils.py
+  blob: f7567b9a50e0eb89e38ec2f465799e2dc4b2f1d6
+  sha256: d048fc4614652f078663ddd045a93f87ac3a2977cd91628119ef3f930cb7cd99
+  lines: 118
+note: Verified from local pinned source clone via read-only git show at the exact
+  SHA; cited line ranges are recorded in card source locators. Only cited files are
+  hashed here.

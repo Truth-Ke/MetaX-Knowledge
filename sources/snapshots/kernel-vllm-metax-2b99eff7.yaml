@@ -1,0 +1,28 @@
+source_id: metax-vllm
+revision: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+ref: master
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: pyproject.toml
+  blob: dec04df7390826da439e7b3beea2342995ecc7b5
+  sha256: f9d66cfe8652d016b1716a58dcaaa4968b84127c9e0b7300c5f68d9cbb1f6a3b
+  lines: 196
+- path: vllm_metax/model_executor/kernels/mhc/tilelang_kernels.py
+  blob: 857594f5fb15dd754ab6084872bb0010a3ba6f88
+  sha256: 3e0e087d3c494588d36f5d96f6fed45695172c4de35572848c33387d34e75a2a
+  lines: 1980
+- path: vllm_metax/model_executor/layers/fused_moe/fused_moe.py
+  blob: 45e2c2b87133afe348a0e62a1d289ff35ac87eda
+  sha256: 95e2c479fd3de86830bff3556791085d8514a04a151ff057b9d01540c12293c3
+  lines: 2406
+- path: vllm_metax/model_executor/layers/quantization/_python_api_ops.py
+  blob: 6e789bda48659f1ff75740594600b87897ba248a
+  sha256: 440da3d70df4e28da735469f33ed9e721959c05864ab3c523784acc9c2baf016
+  lines: 1471
+- path: vllm_metax/utils/fused_moe.py
+  blob: 4f1df17a7418b8df1e87345f3a67d606e5277e42
+  sha256: 499499daad0579484e42682121b6af0e8e18003d21056c2f2eacb60c58d3618b
+  lines: 38
+note: Verified from local pinned clone via read-only git show; local origin is https://gitee.com/metax-maca/vLLM-metax.git.

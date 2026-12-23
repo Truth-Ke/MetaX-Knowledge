@@ -1,0 +1,81 @@
+source_id: metax-sglang
+revision: dab234654b0630d30c7041d0239154188b20c35c
+ref: release/v0.5.22
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: python/sglang/kernels/aot/csrc/elementwise/activation.cu
+  blob: 43617f87f318687757771fae01cac2db83e13351
+  sha256: dffb5a9cbbb4d26a75e7e8aea0c0acfa2e68c64158466854fd6d54262103a7d6
+  lines: 170
+- path: python/sglang/kernels/aot/csrc/elementwise/fused_add_rms_norm_kernel.cu
+  blob: 02d5b20c9b115385862aa570e14c168f0fbfcf03
+  sha256: 91173e4c7d1139209dbe60ada9f6c160cc579e64d6e2bc6093b19489f194d893
+  lines: 59
+- path: python/sglang/kernels/aot/python/sgl_kernel/cutlass_mm.py
+  blob: 7172a3d3fa18342f9d75440937894c9db37f3343
+  sha256: 233dce191d6422b70b906e00b3fffb758976e8ffff22c7b4000144f825fb8b3a
+  lines: 95
+- path: python/sglang/kernels/aot/tests/test_int8_gemm.py
+  blob: 1c4dd72d210ce75d4a1ac6ebdefaac51a5a32a77
+  sha256: 1782d3a843225ec06fc01f4e12c84131c11019de62e3a2eddc7aec9941185e6f
+  lines: 118
+- path: python/sglang/kernels/ops/activation/activation.py
+  blob: 4ee278ce0719ada3e45d7d97649ec6e9d8557b96
+  sha256: b10583b813290eb828205177e54758c5016561ccab2bb13786ad5d8ff8ea22fd
+  lines: 321
+- path: python/sglang/kernels/ops/moe/ep_moe_kernels.py
+  blob: 7a212ce2b7e9358c4a25774336973e3dfd9fc7ea
+  sha256: d1321f9dd34d7053926421274fce5f1ddb0c0158fa15284deca172e040895593
+  lines: 3340
+- path: python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
+  blob: 5afcbd8e13a2c637ef7762ca8221ca91959379bd
+  sha256: 467c1ddea9533def4d6adc3b9e42fc5e24aadb430d04d35cdd4afed064723b19
+  lines: 1875
+- path: python/sglang/kernels/ops/quantization/int8_kernel.py
+  blob: e9a025e349a84ee99aabf31914b73658a0fd727c
+  sha256: 050cfcc559a28c756c3a1cf72350241569f7a87ffd5eeb96fc1aeb91582e67cc
+  lines: 247
+- path: python/sglang/kernels/ops/sampling/__init__.py
+  blob: f8ab5828a7fc31925c3a0f03f1b2bf8f40b50089
+  sha256: 7b28087423d586f267b90e6a6651621be2c80ea8be7b8e5a9ff2b434a6302bd2
+  lines: 127
+- path: python/sglang/srt/environ.py
+  blob: d7b8bd4a2dc0bbad137499baeecbd2ec77126366
+  sha256: 981188c9514c4c2b692684c33dce5a687fa86d3e74579b7e5fe1617c4390fb9f
+  lines: 2153
+- path: python/sglang/srt/layers/deep_gemm_wrapper/entrypoint.py
+  blob: ecfc4c6301ab3e8fb0bf457b0fa136e891140521
+  sha256: e008a9a637a84e9c8c1fc756a7a982a38cafce76d49a1ba0f7c6ebe993bf6ff6
+  lines: 459
+- path: python/sglang/srt/layers/moe/ep_moe/layer.py
+  blob: 044e1f1d654d09c77696e83b91453f9a7b8b641d
+  sha256: f34582114151d35a4b447d4f816cc5d119b57c41c5fddc53583e25f62f76147f
+  lines: 623
+- path: python/sglang/srt/layers/moe/moe_runner/deep_gemm.py
+  blob: a1438bfa48ce432d395872061801b7a27fadcac3
+  sha256: 3a96a7f4fa425afd3602f50585c7a9d44a48c7b328454aeeae53ca041f765602
+  lines: 2413
+- path: python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py
+  blob: 02c139ffb03be817072c9162424f33437d42465d
+  sha256: 69e27f7d55ddb13cecdf95048dbc103a059e45e4fb602f12d84fdffe5253eeb8
+  lines: 1461
+- path: python/sglang/srt/layers/moe/utils.py
+  blob: b91e394dfb2737db96904bc5bede938ebe275724
+  sha256: e5345d655393ca5d0fc7fda07be74263497c89e204ed204d43c23319e3a93f58
+  lines: 1126
+- path: python/sglang/srt/models/deepseek_common/attention_forward_methods/forward_mla.py
+  blob: 38cd0bad4ba2919a0cd7ed5f5d7f6424a11b8ea1
+  sha256: c387e71c943251fd034162b3aa4d15e05b6b0d352d0683026c24ef791f81d4ee
+  lines: 1063
+- path: python/sglang/srt/sampling/sampling_batch_info.py
+  blob: fee776bd2b819528c2de6eb18637f62342ad82b0
+  sha256: 5ddd691c5a3bd5e7f78fb4700012e00da75baecfa5c2dde2adf3766ca3fdfb90
+  lines: 721
+- path: python/sglang/srt/sampling/sampling_params.py
+  blob: 2b5d88c2f6d927000dbe3106f23f0b34dc113d59
+  sha256: 0929211a3fb57315e38a98489185f95e6926c7a23f7d6b946ec103f1a956ffdb
+  lines: 444
+note: Verified from the local pinned clone via read-only git show at release/v0.5.22; canonical
+  URL https://github.com/MetaX-MACA/sglang.

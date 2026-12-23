@@ -1,0 +1,37 @@
+source_id: mcoplib
+revision: 39511c53f37e309128284b5fd0097cbe3ee721de
+version: main@39511c53
+ref: main
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: mcoplib/triton_gumbel_sample.py
+  blob: 9d6ab9f15535a81ea17c456ede3ab62f3ab3ea61
+  sha256: 4b5368bda01a6de90059cf9c099856ceebdc5bbb9ed1a4588c0d027dbca49b1e
+  lines: 480
+- path: op/sglang/csrc/gemm/awq_kernel.cu
+  blob: 48f2fa044be523f1a4239f3d0ec6cdfa27c28271
+  sha256: e1b3567e9b12f915aa6f2f9ed54f41f4534b65ea41aa8f889a7ab906a4a714db
+  lines: 225
+- path: op/sglang/csrc/gemm/per_tensor_quant_fp8.cu
+  blob: 1e4a101359bd1881316e2ed069a12b4cd6630184
+  sha256: df18712acb0bbc71e424e5c5552f87b595ee758e6fd3de376f19a146537329cd
+  lines: 127
+- path: op/sglang/csrc/gemm/per_token_group_quant_8bit.cu
+  blob: ba287ab37ec94ee3e42879a128e5dce8f0a8b29f
+  sha256: 8eacde63c29a8cc13eb8f091527a39def6d42e937b077892880cba01a8cab449
+  lines: 221
+- path: op/sglang/csrc/gemm/per_token_quant_fp8.cu
+  blob: 466a83f9f7128ef53dc57ae427b71202524be215
+  sha256: db8ce0dff6c10a55c67d6202b0c8e980091ffdbd675afb19efc0af3f76798100
+  lines: 246
+- path: op/sglang/csrc/moe/grouped_gemm_mctlass_int8_cuda.cu
+  blob: 4fa03480665ff16ccddd34ad8e81ec4a453dfc28
+  sha256: 75e005ed7391e0dfe05d3957272dc555bad62d43331fba9ee8075a1064e23622
+  lines: 80
+- path: op/sglang/csrc/speculative/speculative_sampling.cu
+  blob: 205d4019554614eec8edcbbce25be6872dc581cb
+  sha256: 14c9bca733545a8c0e333cb8b00aefa433349e1d7acb6ea824faa1645692d278
+  lines: 155
+note: mcoplib kernel library pin; verified by read-only git show at exact SHA.

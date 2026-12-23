@@ -1,0 +1,25 @@
+source_id: mooncake
+revision: 3e626f202eeeabf6ee542f43f07e2e9b1f43068b
+ref: main
+retrieval_status: verified
+local_status: available
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+note: Pinned local clone at commit 3e626f202eeeabf6ee542f43f07e2e9b1f43068b; blob sha1, sha256 and line counts computed from the fixed checkout. Maca compatibility header and device-side ordering shim are consumer evidence only.
+files:
+- path: LICENSE-APACHE
+  blob: 7a4a3ea2424c09fbe48d455aed1eaa94d9124835
+  sha256: 58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd
+  lines: 202
+- path: mooncake-transfer-engine/include/gpu_vendor/maca.h
+  blob: 962323cb4ad429605993b3e0c86b0101680edb83
+  sha256: a65dac545704ed5a782584bc53e4b370a2de49305f56e77e201ee09a1a77e611
+  lines: 167
+- path: mooncake-transfer-engine/include/cuda_alike.h
+  blob: b9f62ef3e4fe8eef446c959fd727dc533942d55c
+  sha256: 96f665ffdd4f623a8f7e0eff4be958ed82c343e0a6c484ab92b7ea94ccde4162
+  lines: 36
+- path: mooncake-transfer-engine/include/transport/device/maca/maca_ops.cuh
+  blob: 50fdff72f78ee65fef5577e475e478014ef3271d
+  sha256: ea0a58c0513c98bd0964bd739347dc0c36d1acf983314df44028d91569aab0e0
+  lines: 96

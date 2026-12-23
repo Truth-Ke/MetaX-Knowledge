@@ -1,0 +1,30 @@
+source_id: practice-mctriton
+revision: 7dd407c26568fceaca44cb894138e5202d369805
+ref: 3.0-branch
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: third_party/metax/backend/compiler.py
+  blob: fbcfd7838fbfea3c3662648eb08a9359e8f9f46d
+  sha256: 36e3e81f49aab28a3284eae43a8b615e7dbd6162f07ddcf76c0011882f0471ae
+  lines: 421
+- path: third_party/metax/lib/TritonMETAXGPUToLLVM/ConvertLayoutOpToLLVM/SharedToDotOperandMMAMACA.cpp
+  blob: f99873520eb6fe1a7399c9b077ae7d197d9172bd
+  sha256: 9123bdbc504c7f4e56e0d8391fa5cc6fef656beb84f9089b3d71479aa4077cec
+  lines: 1499
+- path: third_party/metax/lib/TritonMETAXGPUToLLVM/DotOpToLLVM/MMAMACA.cpp
+  blob: ff47644b8c1abab4e1e51c8fe89d8fbadccf73fa
+  sha256: 11fab10d16ec3178e41f195ce9ae9d3e57d19b71719fca322ef02bb732240577
+  lines: 701
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/PipelineMACA.cpp
+  blob: 6984113ef6f45685cb0a29d46946a87c1235bd94
+  sha256: ec3935ceac569e9e64631bf937f164ab95c2986ad2ee06156921f41f60f7b4b6
+  lines: 1563
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/PrefetchMACA.cpp
+  blob: 642c65e3efedc7926b9b4b6691fdc0cb448d95f7
+  sha256: e446dde20049b29f4bb7d858fcbff58725fad587303bf42825d30cf3da2555e8
+  lines: 341
+note: Verified from local pinned source clone via read-only git show at the exact
+  SHA; cited line ranges are recorded in card source locators. Only cited files are
+  hashed here.

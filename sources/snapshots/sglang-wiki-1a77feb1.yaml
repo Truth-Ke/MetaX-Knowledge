@@ -1,0 +1,16 @@
+source_id: metax-sglang-wiki
+revision: 1a77feb1a959160f8504f8edd8885dd5ab0541fd
+ref: pinned
+retrieval_status: verified
+recorded_at: '2026-12-17'
+retrieved_at: '2026-12-17'
+files:
+- path: knowledge/metax/capabilities/cap-deepep-normal.yaml
+  blob: e7957edafe3628e36790189db8543b3e50a44268
+  sha256: 39c0d8d4e2cff2b948f830e303f5be6905b637f5092d66dd01271dc6e3b85e62
+  lines: 37
+- path: knowledge/metax/topics/moe.md
+  blob: 0ad46a9c27572ef837353353538d22116ef82115
+  sha256: d7452e34130d6b22a44270ae83a3acc63cdfe18d3b413114d2e21a15ec924fce
+  lines: 110
+note: Old SGLang wiki migration-origin snapshot; wiki license is unknown, so this snapshot is provenance metadata only.

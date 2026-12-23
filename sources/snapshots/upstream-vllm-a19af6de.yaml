@@ -1,0 +1,65 @@
+source_id: upstream-vllm
+revision: a19af6de9bc25bc2128e8c0e687e44fc28f329b4
+version: local-checkout-2026-11-26
+ref: main
+retrieval_status: verified
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+files:
+- path: docs/design/torch_compile.md
+  blob: 95df3bce8b03f9e906e28500a929e9f6a4670903
+  sha256: 429d79ee071127577a7d6245187a1c53ccba0e44aa278a5ef50b0d7a7994d508
+  lines: 285
+- path: vllm/config/compilation.py
+  blob: f96a122893277f597a5f362b3a66dfa677031b45
+  sha256: 781545d112d8b369a63a9396399698572227c70343c5fb61282ecb591703027a
+  lines: 1735
+- path: vllm/compilation/backends.py
+  blob: c563364a5c98e7add38be5bbff5e94cea03e0527
+  sha256: e6706eebe495ebc752ea30e320e5f4928342eff42d3c34c6efc8840ff238f63d
+  lines: 1344
+- path: vllm/compilation/decorators.py
+  blob: eeadd184c5717abc58f807601d60c915516685da
+  sha256: 090fc4fae3b57d43d689799b01fd9e7382a0c7fb4afefb51d9e7aa896a81c742
+  lines: 810
+- path: vllm/compilation/piecewise_backend.py
+  blob: f1ea278d52f02c3a2d03d6395d55d2e87c308ce1
+  sha256: 67fcf1eed5350328f44aee1619b6fe7fa4eb0c4fff60450880c134f1b47ab44b
+  lines: 379
+- path: vllm/model_executor/layers/attention/attention.py
+  blob: ea53c489231ebe153afb666ba720ddf067fc7b38
+  sha256: fe705936957527d5a8fc7c172bbb93724753b532a6a8059b6e27225f2a076b2d
+  lines: 874
+- path: vllm/platforms/interface.py
+  blob: 86566606c8dbec7ec8208a959637da86b36fd016
+  sha256: 03a227ee7304020287c4e90e326c720cf961a7bed9caa8b4a643eb35b5699f25
+  lines: 1720
+- path: vllm/platforms/__init__.py
+  blob: 5775cae362e63be3e4001a3c7433520769f7622e
+  sha256: 5460e7a751717eca51983d05891b33b1796963a419343a9c16f0a5858e014440
+  lines: 345
+- path: vllm/plugins/__init__.py
+  blob: 7bebfdf03e4dfc3932632d62ff0bfd4bd4cedd6a
+  sha256: 06942d64e526c2c7407265e1903d625c4d2118d8d7fc39c616b1cc6aa6fc2c8f
+  lines: 159
+- path: vllm/device_allocator/__init__.py
+  blob: fc50cdf71d726f7cdbc84df63e9d15edafac9bed
+  sha256: 4832170dda4d4e9944c7ac3392ef4d4847d418092df7f0f16257358557039529
+  lines: 78
+- path: vllm/device_allocator/sleep_mode_backend.py
+  blob: 2f99cf27c4e036617d75564d383f29912e72c514
+  sha256: 2f6136ee8ac1870c3a264b08b5cac2b836dfdde8055e0eac8c4fa76d4a1fdb6c
+  lines: 210
+- path: vllm/device_allocator/cumem.py
+  blob: 1cc2a0e991cd45da5b7019c9c1fde414073d65e4
+  sha256: c4e3d74d4d9ba624b200baad9a69e78a1ffe81c25bb026dc2689f6fe251244db
+  lines: 490
+- path: vllm/v1/worker/gpu_worker.py
+  blob: fb7d00e583fb024bb0accde6032f37e98df7e226
+  sha256: 24f8db8a5b24a398a3b53bbaa61049c7f6e86cb7ed0e3140796203e23ea84614
+  lines: 1978
+- path: vllm/config/model.py
+  blob: 0ad8103b7494927bdf08053a66b99668f9e5d44b
+  sha256: 148cbc4666a250699fe1cc8688d9d9f12cd5372b1056317c46d29198c77c07fb
+  lines: 2919
+note: Verified from the local read-only upstream vLLM checkout at its HEAD commit a19af6de9bc25bc2128e8c0e687e44fc28f329b4 (2026-11-26). This is upstream vLLM source evidence, not the vLLM-MetaX fork pin 2b99eff7 and not a hardware or performance observation.

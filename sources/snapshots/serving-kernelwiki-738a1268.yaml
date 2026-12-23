@@ -1,0 +1,13 @@
+source_id: metax-kernelwiki
+revision: 738a12684143734c19ebe749b4ee0990f82470ff
+version: pinned-2026-11-30
+ref: pinned-2026-11-30
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: data/hardware-profiles.yaml
+  blob: 056c72499c82a83ccf937310813e3264694c5de2
+  sha256: c9e719f4ce98eebc6434d760a549fb4a4d7f3c0d79b53402be2efbc3bec05d15
+  lines: 412
+note: MetaX-KernelWiki pin; technical claims kept as source-cited reference with recorded verification status.

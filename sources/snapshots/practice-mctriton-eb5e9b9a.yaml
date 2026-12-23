@@ -1,0 +1,66 @@
+source_id: practice-mctriton
+revision: eb5e9b9a7c1f3ef644dca91aafadc961a46f3615
+ref: '3.6'
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: maca/maca_tools/build_triton.sh
+  blob: 91e53045ea4f00ad62897d3d317f6e081cb0558b
+  sha256: 66f6710c5fd31c9df1ac8e7fa5cf378cbe7a3b62d659bdc877f70106bcb98e67
+  lines: 188
+- path: third_party/metax/backend/compiler.py
+  blob: 7de764c9dfef31a4150dbe5d262b3fa5fe1d11cb
+  sha256: 45b53457cd99661163eddc970c6e2e6601cd3d60ffb86b3e55467d40954d7a18
+  lines: 466
+- path: third_party/metax/backend/driver.c
+  blob: 6ce5ab894b4bc8fe12cb5e0a7ec8c2ebcb4fe043
+  sha256: a99f905354c051545b1abb2b85b1326505976766479d594a3cc97e82d1b04980
+  lines: 203
+- path: third_party/metax/backend/driver.py
+  blob: e7d5abd8c3646835db60851d71ee0a6343d1a914
+  sha256: cad8e86eddc3a9f2ea29b736f87a8ff1d3b2621fcc6cf27cfe35ec1e52472b8f
+  lines: 536
+- path: third_party/metax/include/TritonMETAXGPUTransforms/Passes.td
+  blob: 59e3f65bc7b449daa5f9cdb2244789cc61b67c5e
+  sha256: 359333289f4a15904d4014ef50be1262d789687050eb4d16b01e7d91187dfe8b
+  lines: 228
+- path: third_party/metax/lib/TritonMETAXGPUToLLVM/DotOpToLLVM/MMAMACA.cpp
+  blob: 69c48fbbee344a0b9a13c9c077c3bafcd2f1cfb1
+  sha256: 7efeb6ecf8c6508f0cb7784fb7f6fa9aac88bb0b4c3a26bec2e7ed309058b74e
+  lines: 601
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/AccelerateMETAXMatmul.cpp
+  blob: 2b743488b82b7b5425c646113b78bbafdc33975b
+  sha256: 68bac5a4b2115654a0f2326c2c52724e60ea661d29e3d0805ea22645784da5a1
+  lines: 348
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/AddPtrOpt.cpp
+  blob: 44a4093cc5de0a14d8c7259504cd85a50a8ef82d
+  sha256: 6c5b8b694ab4783db848fbc8bde033b250e98fcd8a8ed28857716a6dab974f0c
+  lines: 41
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/OptimizeSmemUsage.cpp
+  blob: d51d9760c2fdf6ccf9460b70bb0cb3f3309461df
+  sha256: d8b6e4710ec0899402348691281703d6b49cfb8eb0e2ed5431e3eafae8bd8830
+  lines: 60
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/PipelineAsyncBase.cpp
+  blob: 6e5d408c45a8d0b70d58b923d3e07967ad43be0b
+  sha256: e2fe057d00da2b33550ecced479d6a22e006cef7bdcae212801063216e36428a
+  lines: 49
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/PipelineAsyncTN.cpp
+  blob: 5a02ec124ce13045de1360af32274f5080cb9fb4
+  sha256: e799c49950a438dbb15c3a1f02b92e33ffd665137a25cc02e18a69f3a2ea41cd
+  lines: 49
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/PipelineAsyncTT.cpp
+  blob: 0dc33104b9c5b7f3c699257379393efac9c39bda
+  sha256: 9f9650610097b999c508a003181c2a5c52089c48cd071c82b69f759c35171324
+  lines: 43
+- path: third_party/metax/lib/TritonMETAXGPUTransforms/PipelineMACABasic.cpp
+  blob: 27b8238c00634cd782f2018573a91599aabd8ec1
+  sha256: 54651d422ba1a94a44ff907f52874d5e587f98b94e2aaed21172df837c79dffc
+  lines: 1531
+- path: third_party/triton_dist/maca_tests/run.sh
+  blob: 4b25390a388a3e2f5c4ac8763b4e5a12363f56d9
+  sha256: 04ca5b15f948ef491107181e02fb967103669d8a783cbeafb043385e9b97a204
+  lines: 43
+note: Verified from local pinned source clone via read-only git show at the exact
+  SHA; cited line ranges are recorded in card source locators. Only cited files are
+  hashed here.

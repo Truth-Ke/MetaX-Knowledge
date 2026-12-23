@@ -1,0 +1,50 @@
+source_id: practice-mcflashmla
+revision: 82c9f1bbda344cef2d17c67e3f4de14b235e4959
+ref: main
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: csrc/flash_api/flash_api.cpp
+  blob: ff284b6c0434f587f9e4bd45211dd932eb063a29
+  sha256: 26af85b85053b7bcaeae6aa434470dcbc6f01d3d6bb5788315320d90d633f617
+  lines: 426
+- path: csrc/flash_dispatch/flash_fwd_launch_template.h
+  blob: a0ed9f7a74dd8244e78f3248a9172ea1aefa1aca
+  sha256: 5075642a3a66e76eb2c31d04cae50dd802e20068b95b6cdfa9b5aaf14be0ed62
+  lines: 148
+- path: csrc/flash_kernel/flash_fwd_splitkv_mla_combine_kernel.h
+  blob: 2698d15bbe0a00b57ca633f3f5ca92acb6b3766b
+  sha256: 5edb76febcdb6b24818126addeb03d930efb8f735910c495bd4358d99a3df530
+  lines: 208
+- path: csrc/flash_kernel/kernel_traits.h
+  blob: b3f2ff18c15cce6dd5c07879f141d1c8fdb7067b
+  sha256: 021269d57bd410d6a2fefd39e148f6aa3aed5d496192ea65fa8eef82b26cd164
+  lines: 314
+- path: csrc/flash_kernel/xcore1000/flash_fwd_mla_kernel_k64_16x16_4waves_stage1_xcore1000.h
+  blob: afed4d480551c6eab4f0cdcf3084e55c55f71f83
+  sha256: 02c2ac3cf0889221e64410b2790fbf08c503bff93db332800f81714391026ed2
+  lines: 470
+- path: csrc/instantiations/flash_fwd_mla_metadata.cu
+  blob: b7cef55e5cd5c754c5fb768c1d014f7d330a3efc
+  sha256: 85c5b5375c30fa0e8102e8d95811301ec1e5727cc0eb5bae5ea517b4eca99769
+  lines: 97
+- path: csrc/mctlass/include/cute/arch/copy_sm75.hpp
+  blob: 73a12f1b75b23ce54169ed5bc8f6cd82dbff5a62
+  sha256: 01e420ceebc45a2fdb706820e33af3b8df80446c8286eb643a4ebdf76b4632db
+  lines: 322
+- path: csrc/mctlass/include/cute/arch/copy_sm80.hpp
+  blob: 3c19eb808919a885b2d2fb26cb5f40356d2d0f6e
+  sha256: acf827b7807dbc8a614f3315441994e107f6d414752239916be95f7518583414
+  lines: 201
+- path: csrc/mctlass/include/cute/atom/copy_traits_sm80.hpp
+  blob: d42a4b777335a14076579b6c9a2c4a9ee25a83ae
+  sha256: c08f813f304ff4000e30af89c56d1037afee28128cf8df375be9b2542adc5797
+  lines: 130
+- path: csrc/mctlass/include/cute/swizzle.hpp
+  blob: d35abda88efdf2d9bafb0acc28e6a1651351c6be
+  sha256: e046f6ca10bc63170d243e8213a315e95f13c72e5feb92697b7c583d61d4a640
+  lines: 527
+note: Verified from local pinned source clone via read-only git show at the exact
+  SHA; cited line ranges are recorded in card source locators. Only cited files are
+  hashed here.

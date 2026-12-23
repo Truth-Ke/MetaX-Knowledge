@@ -1,0 +1,16 @@
+source_id: kernel-tileops-metax
+revision: 73995db72b31d13ef871e34c321573471c6a86a8
+ref: dev
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: src/tileops/_kernels/reduction/cumulative.py
+  blob: 1383bad419ace1271b1b0b72d3a5571872f15748
+  sha256: 0d81be3f64f7024a96950e3e64f5acb0629b9eb26388f738d17b5a7f8a2a089b
+  lines: 777
+- path: tests/ops/test_cumulative.py
+  blob: 297a21f91ed8132bf052e2387fdd7a24b4c78b02
+  sha256: 6e51d6b2b73748065a4b4225bba96538240d02555a3b9862d68043a53a974b62
+  lines: 439
+note: Verified from local pinned clone via read-only git show; segmented scan commit cited by C500 scan observation.

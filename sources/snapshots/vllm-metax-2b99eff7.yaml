@@ -1,0 +1,68 @@
+source_id: metax-vllm
+revision: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+ref: master
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+files:
+- path: pyproject.toml
+  blob: dec04df7390826da439e7b3beea2342995ecc7b5
+  sha256: f9d66cfe8652d016b1716a58dcaaa4968b84127c9e0b7300c5f68d9cbb1f6a3b
+  lines: 196
+- path: vllm_metax/__init__.py
+  blob: 447fbc2bd562e43b5e6de9a14c3c65e30d1815cb
+  sha256: 20f478f3a366f5e8a20cfc462bcdefb1a3a98d1db9a781a3e874e8858d489b98
+  lines: 59
+- path: vllm_metax/device_allocator/__init__.py
+  blob: 1535b45d494bdd36872b0f94ba3d24333d72c4ac
+  sha256: 3f1970e8d8c28d37e8c10c429d890b3e5297e48f24bc372bbe6b0e4aa0f1e54d
+  lines: 10
+- path: vllm_metax/device_allocator/cumem.py
+  blob: 8368b8180a1202406e78bdc471b8b3f08922ba41
+  sha256: e125250324508379ed3ed06d8e899d047e7610654f4ba124dff131088b37e452
+  lines: 464
+- path: vllm_metax/device_allocator/sleep_mode_backend.py
+  blob: 8ac81b02fd13ef981460e3f51f3808fb4d0a95d5
+  sha256: fb0b9d7e088207030cb6f82faf9505d424047992ea0ae49f4cc79c47ba444620
+  lines: 78
+- path: vllm_metax/envs.py
+  blob: d8bba65b440c242482e3eee7d43f26d7b0bf624c
+  sha256: 8c4328342aba214387467753d03a0c72f78e382f706922d5bbe72d7d1298a580
+  lines: 218
+- path: vllm_metax/model_executor/layers/fused_moe/deepep_chunking.py
+  blob: 565b1f23847bd3af90720deb4752be068e0e3fd9
+  sha256: 70ad7ced8111b0842ee1a3b72048d41b29dfb1930b74c40da51143a946716fc1
+  lines: 56
+- path: vllm_metax/model_executor/layers/fused_moe/experts/batched_w4a8_deep_gemm_moe.py
+  blob: bd1655194b4dde8b76773c1f14a7542e320d4d91
+  sha256: 91614a15c382115e405005ffd18b9323b9285b9559a22a9ed2e44fa3f2fff7da
+  lines: 164
+- path: vllm_metax/model_executor/layers/fused_moe/oracle/int8.py
+  blob: ba447fada993d3174ecfb8e22a01e1618c5dcaa3
+  sha256: e0383e871eb99b7af968be28fc70ba1a6e6cb6f62c789f2795578e0493a3b95d
+  lines: 314
+- path: vllm_metax/patch/enhancement/device_allocator.py
+  blob: 2212485ff64fba6cbe94842af91eb1f8dced83d3
+  sha256: 5d926b5482b0781c732b7e5616861ab81c4b880ede9f9606a447ae06d1b05689
+  lines: 18
+- path: vllm_metax/patch/template/class_method.py
+  blob: 91b87dedb53b26726bd2647dc8118c277a3bed22
+  sha256: b28c098ce88394ba49f5f613a9ce9b09d38567bd6946f66bd5a237295f2efd30
+  lines: 49
+- path: vllm_metax/patch/utils.py
+  blob: 8f1a583c35e03c4beaeb3049a270200b6661e992
+  sha256: ec6a7bf04e02669df3f29d2b6f99edd429b2deeb8e8de455e3ae21705183b3f2
+  lines: 517
+- path: vllm_metax/platform.py
+  blob: 1280334b18c17f68e18dd1e80f323e889f91fd53
+  sha256: 16b3a5928c916578b39e7588366c46b51ceff833ea31d9da160379ab98f6c1e5
+  lines: 1132
+- path: vllm_metax/registry/quant_config/compressed_tensors_moe/compressed_tensors_moe_w4a8_int4.py
+  blob: 96c96639960f7a5c7d9a5c0e9ea89d61ead403d1
+  sha256: 451b7ad6747157015298f9c6a59611466d357921fc1e1b640ac772678b686ea0
+  lines: 301
+- path: vllm_metax/v1/attention/registry.py
+  blob: 4d7bc83c8e18298b45b12c286b5878503839bb25
+  sha256: a460fc8ec3b0c18184858674b56cebc99e8ca558b9efc7bd9daed2d5e2ad841f
+  lines: 63
+note: Verified from the local pinned source clone via read-only git show at the exact SHA; actual local git origin https://gitee.com/metax-maca/vLLM-metax.git.

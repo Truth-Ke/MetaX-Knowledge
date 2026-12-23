@@ -1,0 +1,5 @@
+kind: repo
+canonical_uri: https://github.com/vllm-project/vllm
+owner: vllm-project
+access: public
+license: Apache-2.0

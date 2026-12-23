@@ -1,0 +1,47 @@
+source_id: mcoplib
+revision: 39511c53f37e309128284b5fd0097cbe3ee721de
+ref: main
+retrieval_status: verified
+recorded_at: '2026-12-21'
+retrieved_at: '2026-12-21'
+files:
+- path: CMakeLists.txt
+  blob: 638d1f1ea202771308909eaf6ce303847d5ed6da
+  sha256: 82dd005f06bb5ba050add5ad2c32879b911c05941a4b6a04db108b2aff37f054
+  lines: 640
+- path: Skills/optimized-cuda-kernels/references/c600-optimization-guide.md
+  blob: edd46c8abd2aae37d4fcd24b31d44421c94d1d3e
+  sha256: 6c24a5ec106cb270d22170f8b6f54b40817256cdbe0724230db7709db685fff9
+  lines: 1264
+- path: Skills/optimized-cuda-kernels/references/c600u_triton_kernel_optimize.md
+  blob: 9548ade0cbb605f7b9a4c70f888671a25ff0c151
+  sha256: 1cb17f8085f7227b0f16d3912479e43e17f140337c50ed7b47c3c82fe1c7043f
+  lines: 685
+- path: kernel/utils.cuh
+  blob: 7df0fd899f7647d281d4aae2aa6c34373c075c88
+  sha256: d3db39f5307820bae3d7db22c5f778fb965d2716f867e679a0921d5c84e9295a
+  lines: 281
+- path: op/chunk_gated_delta_rule_fwd_h_native.cu
+  blob: 67d610e51bd471b9e1c047bb9ec434cc818ab980
+  sha256: e402f0205ea2c2c9ccc9e56fc7187877c412284304c8f493f859c24245ea56c1
+  lines: 1684
+- path: op/moe_init_routing_v4.cu
+  blob: 98c3d7a309a79d2b7abdbf3c0e501ab174f65a52
+  sha256: 3db3af6ee7500dc6cb7616beaf8460fc8ec9965e4d8ce37e57efab0985f6b26b
+  lines: 2074
+- path: op/scale_dynamic_quant.cu
+  blob: 235032efdcebf6b498b3aec5c433be33472ab5c2
+  sha256: df3b66e6e0108c9e02e3968622107820d6133988b243d3939c650fa8c136eb97
+  lines: 717
+- path: op/sglang/csrc/attention/sparse_attention_generated.cuh
+  blob: c54ccaa7638fd7aa322668288a801f5e8b8faad2
+  sha256: 7ab1bec77ab876fd9912e8463a3308695ad1904eb5c9b4fcfb27f02828b53999
+  lines: 1679
+- path: op/sglang/csrc/quantization/fp8_quantize_kernel.cu
+  blob: b788d76c98f0d075497ada924245ac0ba056b89a
+  sha256: ea284e4b7022c9b5486e597a45ca81d55872221325b84363b15d77eb6b734726
+  lines: 281
+- path: op/vllm/cache_kernels.cu
+  blob: bf5709198dd605a466213d4da6c1ce056acf6dbc
+  sha256: 878881f438fde0f358d27fdaaf3aa2adea7c81a3964cbb83088722c8d58716f6
+  lines: 2769

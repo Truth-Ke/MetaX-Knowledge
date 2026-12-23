@@ -1,0 +1,26 @@
+source_id: metax-vllm
+revision: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+ref: 2b99eff74caa80616ad5b9afd20502b34b194ed1
+retrieval_status: verified
+recorded_at: '2026-12-18'
+retrieved_at: '2026-12-18'
+local_status: available
+files:
+- path: docs/getting_started/deployment/en.md
+  blob: 3acf64c5050a594ad3738fa6a8f10bc959826a2a
+  sha256: 5989caa891bb3ffe74792e326c4fde69147f95fe30ba72bed68c83975d3394e7
+  lines: 135
+- path: docs/getting_started/installation/uv.inc.md
+  blob: 3871a9fd94c0b33d937e33c53c9c48e9dbde3ce6
+  sha256: 4a56166b65ce6d0d8701190c9e4c1673ab18363d44b68390d36de298c15b625c
+  lines: 88
+- path: vllm_metax/envs.py
+  blob: d8bba65b440c242482e3eee7d43f26d7b0bf624c
+  sha256: 8c4328342aba214387467753d03a0c72f78e382f706922d5bbe72d7d1298a580
+  lines: 218
+- path: vllm_metax/patch/enhancement/chores/maca_visible_device.py
+  blob: 36c37185b95c57862e20d750d02dfcd5cf10e9d2
+  sha256: f8a95080d1439b486197fd371bcc8906bc7e6577a837a224ce59beefbf437d1e
+  lines: 31
+note: Task-prefixed snapshot of MetaX-MACA/vLLM-metax pinned local commit; cited source and docs files verified via read-only git show.
+version: 2b99eff7

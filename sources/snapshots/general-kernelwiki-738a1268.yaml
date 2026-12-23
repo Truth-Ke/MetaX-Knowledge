@@ -1,0 +1,24 @@
+source_id: metax-kernelwiki
+revision: 738a12684143734c19ebe749b4ee0990f82470ff
+ref: pinned-2026-11-30
+retrieval_status: verified
+recorded_at: '2026-12-17'
+retrieved_at: '2026-12-18'
+files:
+- path: wiki/techniques/kernel-fusion.md
+  blob: 18ef6e411d2f199061d750922cff5b4c05f3263c
+  sha256: 713d53eaaad732ea1bdf728183dfa00e4abb0ab4a33128ded2f8daca1db6a558
+  lines: 51
+- path: wiki/techniques/shared-memory-tiling.md
+  blob: 4a35be8c96d66d7454eb28c119f4d6351ee6ea76
+  sha256: 0bbf711cd19fd335fe259f9fe33194d721442d43fd2ebed9a01999f079ca4e4f
+  lines: 198
+- path: wiki/techniques/swizzling.md
+  blob: 146ef89bad72e8e010cf5502ede3bb35e662696b
+  sha256: f978735162a5f1de380df4bea624e1f41001cf971b1e3f263f1835f034871225
+  lines: 340
+- path: wiki/techniques/vectorized-loads.md
+  blob: 4bbb0786899d3189259e37309af813a888922d00
+  sha256: 740063b07395628e8c8659562c8e93f8010a84440163526468b6ab91f9769451
+  lines: 207
+note: Pinned MetaX-KernelWiki snapshot at 738a1268 (read-only git show); MIT license.
