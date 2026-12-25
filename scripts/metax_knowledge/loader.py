@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = "metax-knowledge.cli.v1"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SHA40_RE = re.compile(r"[0-9a-f]{40}")
-TOKENIZER_VERSION = "metax-token-v1"
+TOKENIZER_VERSION = "metax-token-v2"
 # Reviewer/actor identity: canonical human:<id>, process:<id> (e.g.
 # process:codex-source-review), or producer/version.  Bare tokens are not
 # valid actor identities.  Never infer or rewrite one form into another.
@@ -278,8 +278,8 @@ def normalize_branch(value: str, gov: dict) -> str:
 
 
 def normalize_status(value: str) -> str:
-    if value not in ("draft", "stable", "deprecated"):
-        raise KnowledgeError("arg.unknown_status", f"unknown status: {value}", hint="可用：draft、stable、deprecated", exit_code=2)
+    if value not in ("draft", "stable", "deprecated", "all"):
+        raise KnowledgeError("arg.unknown_status", f"unknown status: {value}", hint="可用：draft、stable、deprecated、all", exit_code=2)
     return value
 
 def find_project_config(start: Path | str | None = None) -> Path | None:

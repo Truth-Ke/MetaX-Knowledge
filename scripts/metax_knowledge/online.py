@@ -10,7 +10,7 @@ import sqlite3
 from pathlib import Path
 
 from .loader import KnowledgeError, canonical_json, resolve_knowledge_root
-from .query import QueryBatch
+from .query import DRAFT_HINT_LIMIT, QueryBatch
 from .scope import SCOPE_FIELDS, canonical_scope_value, query_scope_match, scope_applies
 from .textmatch import QueryPlan, score_fields
 from .trace import utcnow
@@ -1202,7 +1202,25 @@ def _enrich_offline_hit(hit: dict, offline_batch: QueryBatch) -> dict:
             snippet = re.sub(r"\s+", " ", plain).strip()[:280]
     if snippet:
         item["snippet"] = snippet
+    if "verification_level" in hit:
+        item["verification_level"] = hit["verification_level"]
+        item["unverified"] = bool(hit.get("unverified"))
     return item
+
+
+def _merge_draft_hints(target: list[dict], hints) -> None:
+    """Append deduplicated draft hints, preserving order and the shared cap."""
+    seen = {str(h.get("id")) for h in target if isinstance(h, dict) and h.get("id")}
+    for hint in hints or []:
+        if not isinstance(hint, dict) or not hint.get("id"):
+            continue
+        if len(target) >= DRAFT_HINT_LIMIT:
+            break
+        hid = str(hint["id"])
+        if hid in seen:
+            continue
+        seen.add(hid)
+        target.append(dict(hint))
 
 
 def _search_layers_once(
@@ -1224,6 +1242,8 @@ def _search_layers_once(
     offline_limit: int | None,
     knowledge_home: Path | str | None,
     warnings: list[str],
+    tags: list[str] | None = None,
+    draft_hints: list[dict] | None = None,
 ) -> tuple[list[dict], list[dict], bool, bool]:
     offline_hits: list[dict] = []
     online_hits: list[dict] = []
@@ -1242,6 +1262,7 @@ def _search_layers_once(
                     "sdk": sdk.lower() if sdk else None,
                     "framework": framework.lower() if framework else None,
                     "branch": branch,
+                    "tags": list(tags) if tags else None,
                     "status": "stable",
                 }.items()
                 if v
@@ -1250,6 +1271,8 @@ def _search_layers_once(
                 fetch_limit = offline_limit if offline_limit is not None else limit
                 result = offline_batch.search(raw_filters, limit=fetch_limit, allow_empty=True)
                 offline_available = True
+                if draft_hints is not None:
+                    _merge_draft_hints(draft_hints, result.get("draft_hints"))
                 for hit in result.get("hits", []):
                     offline_hits.append(_enrich_offline_hit(hit, offline_batch))
         except KnowledgeError as exc:
@@ -1309,6 +1332,7 @@ def unified_search(
     max_total_chars: int | None = DEFAULT_MAX_TOTAL_CHARS,
     knowledge_home: Path | str | None = None,
     apply_exclusions: bool | None = None,
+    tags: list[str] | None = None,
 ) -> dict:
     """Unified read-only retrieval across Offline (stable) and Online Knowledge."""
     warnings: list[str] = []
@@ -1334,7 +1358,8 @@ def unified_search(
     if include_offline:
         try:
             root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
-            offline_batch = QueryBatch(root)
+            # Exclusions are applied and reported by unified_search itself.
+            offline_batch = QueryBatch(root, apply_exclusions=False)
         except KnowledgeError as exc:
             warning = f"offline_unavailable:{exc.code}:{exc.message}"
             if warning not in warnings:
@@ -1344,6 +1369,7 @@ def unified_search(
             if warning not in warnings:
                 warnings.append(warning)
 
+    draft_hints: list[dict] = []
     try:
         offline_hits, online_hits, off_avail, on_avail = _search_layers_once(
             offline_batch,
@@ -1363,6 +1389,8 @@ def unified_search(
             offline_limit=offline_fetch_limit,
             knowledge_home=knowledge_home,
             warnings=warnings,
+            tags=tags,
+            draft_hints=draft_hints,
         )
         if include_offline and exclusions:
             offline_hits = _filter_offline_exclusions(
@@ -1397,6 +1425,8 @@ def unified_search(
                     offline_limit=offline_fetch_limit,
                     knowledge_home=knowledge_home,
                     warnings=warnings,
+                    tags=tags,
+                    draft_hints=draft_hints,
                 )
                 if include_offline and exclusions:
                     term_offline = _filter_offline_exclusions(
@@ -1447,13 +1477,20 @@ def unified_search(
         limit=limit,
         max_total_chars=max_total_chars,
     )
+    unverified_offline_ids = sorted(
+        str(hit.get("id") or hit.get("card_id"))
+        for hit in offline_hits
+        if hit.get("unverified") and (hit.get("id") or hit.get("card_id"))
+    )
     return {
         "schema_version": UNIFIED_SCHEMA,
         "offline": offline_hits,
         "online": online_hits,
         "counts": {"offline": len(offline_hits), "online": len(online_hits)},
+        "unverified_offline_ids": unverified_offline_ids,
         "budget": budget,
         "fallback_queries": fallback_queries,
+        "draft_hints": draft_hints,
         "warnings": warnings,
         "excluded_offline": excluded_offline,
     }

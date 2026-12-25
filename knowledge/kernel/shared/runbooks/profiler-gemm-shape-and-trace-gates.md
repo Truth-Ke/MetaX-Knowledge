@@ -1,13 +1,19 @@
 ---
 type: Runbook
 title: Profiler GEMM shape 与 trace 门的排障 runbook：CSV/正则、BLAS 日志、trace 类别与 trace-report 门
-description: 从“profile CSV 为空/相位误判、gemm-only shape 缺失、trace 类别未归类、trace-report 采集/报告失败”入手的排查路径：采集铁律与配置、GetProfilerInfo/tag_backend/ProcessLog 缺陷、trace-category 阈值、trace-report TR 码与报告门、source-latency actionability 阈值；固定使用源仓原子技能副本，含退出条件与回滚。
+description: 从“profile CSV 为空/相位误判、gemm-only shape 缺失、trace 类别未归类、trace-report 采集失败”入手的排查路径：采集铁律与配置、GetProfilerInfo/tag_backend/ProcessLog 缺陷、trace-category 阈值、trace-report TR 码与采集 scope 门、source-latency actionability 阈值；固定使用源仓原子技能副本，含退出条件与回滚。
 tags:
 - task.debugging
 - task.validation
 - topic.tooling
 - topic.performance
 - topic.operators
+aliases:
+- blasgemmex-gate
+- stridedbatchedex-gate
+- marlin-empty-guard
+- compute-other-guard
+- iron-law-config
 status: stable
 created_at: '2026-12-21'
 updated_at: '2026-12-21'
@@ -15,21 +21,21 @@ symptoms:
 - profiler_OP_res1_tagged.csv 缺行、表头不符、backend=其他 过多或 phase 明显错位（例如 M=1024 的 prefill 被记成 decode）
 - 只解析 gemm 的 config_profile_stdout.csv / tmp 输出为空、列错位或缺少 blasGemmEx/StridedBatchedEx 行
 - trace 类别表 compute_other 占比高、GPU busy/idle 或 idle gap 不合理、flash_fwd_splitkv_combine 被归到通信类
-- trace-report collect-run 失败并带 [TR-*] 码、CycleTrace JSON 无硬件事件、设为 CYCLE_TRACE_KERNEL_NAME 后指标全 0、报告缺少 scope marker
+- trace-report collect-run 失败并带 [TR-*] 码、CycleTrace JSON 无硬件事件、设为 CYCLE_TRACE_KERNEL_NAME 后指标全 0、采集 scope 字段缺失
 - 重复 profiling 结果与基线不一致，或不知道某次输出属于 online/offline/mapping 哪种配置
 steps:
 - 先核对采集配置：torch.compile 开、cudagraph 关（COMPILATION_CONFIG={"cudagraph_mode":"NONE"} + ENFORCE_EAGER=0，绝不用 --enforce-eager）；确认 online/offline 脚本共同 source 同一份 common_env.sh，主采集不开 MACA_LAUNCH_BLOCKING/MXLOG_LEVEL，五个 MACA/TRITON 环境变量与上线一致；注意 run_vllm_profile_dual.sh 的 --cuda-graph off 会加 --enforce-eager，若拿它的 off trace 当 mapping，不要与铁律 trace 混比
 - 检查 trace 产物与 CSV：确认存在 *rank0*.pt.trace.json（不是另一个 trace），按需删除旧 profiler_OP_res1.csv 后重跑 allshape_script/ana_shape.sh；检查 10 列表头与 backend 分布，注意 summary 实际文件名 *_tagged_backend_summary.txt 与文档名不一致；对缺行/错类先看 tag_backend 规则顺序（flash_mla 在 flash_attn 前、mcblas__ 在 mctlassEx 前、flashinfer 核名不含 flashinfer），再查 GetProfilerInfo 的 gpu 名截断(88+"...")、phase 启发式(首输入 M>1024)、output dtype 分支 bug 与第二遍历 name 变量 bug
 - 若需要 gemm-only 交叉验证：只在采集时开启 MACA_LAUNCH_BLOCKING=1 与 MXLOG_LEVEL=err,MCBLAS=info,MCBLASLT=info（MCTLASS_LOG_ENABLE/MCTLASSEX=debug 在源仓仅为注释模板，不是默认），用 profile_gemmshape/run.sh 或 gemmshape_script/ana_shape.sh 解析 profile_stdout.txt；检查 22 列输出，注意 marlin 段恒空、blasGemmEx 计数未含 MCBLASLT、-re 只合并相邻且无表头/只处理 gemmEx、-wb argparse bool 坑
 - 离线 trace 类别分析：运行 trace-category-analysis/scripts/analyze_trace_categories.py（默认 gap_ms=5.0、min_share=1.0、top_kernels_per_cat=5），核对退出码 0/2、GPU 事件筛选（ph=X+dur、排除 annotation、cat/args 条件）与 top kernel 名；compute_other 高或存在未归类 top kernel 时补 CATEGORY_PATTERNS 再重跑；SGLang v2 需显式 manifest，stage 以 manifest 为准，warmup 仅在至少两个整数 args.profiler_step 时排除最早 step，否则 PARTIAL/UNRESOLVED
-- trace-report 采集/报告：先从 cause_code/last_error_code/日志 tail 提取 [TR-*] 码，按 09-error-troubleshooting 低 token 方式精确读详情；遇到 CycleTrace kernel filter 名不匹配按 TR-COL-016 处理——CYCLE_TRACE_KERNEL_NAME 必须是 mcTracer kernel event 的 args.name（mangled/internal），不是顶层 name；配置 filter 后 REPORT 必须包含单 kernel scope markers；验证 CycleTrace 含硬件类别事件与必需产物齐全，不用 metadata-only/空事件下结论；source-latency 仅在 ENABLE_SOURCE_LATENCY=true 且 compile flags 一致时启用，按 mapped_cycle_share 70%/30% 判 actionability 高/中/低
+- trace-report 采集：先从 cause_code/last_error_code/日志 tail 提取 [TR-*] 码，按 09-error-troubleshooting 低 token 方式精确读详情；遇到 CycleTrace kernel filter 名不匹配按 TR-COL-016 处理——CYCLE_TRACE_KERNEL_NAME 必须是 mcTracer kernel event 的 args.name（mangled/internal），不是顶层 name；配置 filter 后核对 metrics_all.collection_scope.cycle_trace_kernel_name 指向目标 kernel；验证 CycleTrace 含硬件类别事件与必需产物齐全，不用 metadata-only/空事件下结论；source-latency 仅在 ENABLE_SOURCE_LATENCY=true 且 compile flags 一致时启用，按 mapped_cycle_share 70%/30% 判 actionability 高/中/低
 - 记录固定副本与证据：本 runbook 使用 metax_atomic_skills/skills/trace-report/references/ 下的原子技能副本行号；不要混用顶层 trace-report/ 副本（顶层 09-error-troubleshooting.md 是 84 行表且无 TR-COL-016）。所有输出与失败日志标明 run 目录、tag、命令参数与是否改动配置；不要手工拼接部分产物
 exit_criteria:
 - 采集配置核对通过：可说明 compile/cudagraph/eager 开关、online 或 offline 路径与 common_env 负载一致，且未把注释状态环境变量当成默认
 - CSV/trace 产物门通过：存在有效 rank0 trace 与 profiler_OP_res1_tagged.csv，10 列表头完整，必要的后端分类与 phase 已人工抽检（M=1024/长名截断已识别），或被明确标注为不适用
 - gemm-only 路线（若使用）产出 22 列 CSV 且已说明 marlin 为空、-re/-wb/（LT）限制；至少与 trace 路线的 aten::mm/addmm 行做过交叉核对
 - trace-category 输出退出码 0（或明确 PARTIAL/NO_GPU_EVENTS），category_table 已展开 top kernel 名；compute_other 占比达到 25% 时已标 HIGH_UNCATEGORIZED_SHARE 或补模式后重跑
-- trace-report 必需原始产物、analysis/*.json、analysis/*.md、REPORT_<tag>.md 齐全；CycleTrace 有硬件类别事件；collection_manifest.invalid_required 为空；启用 kernel filter 时三个 scope markers 存在；source-latency 启用时 mapped_cycle_share 与 actionability 结论已记录
+- trace-report 必需原始产物、analysis/*.json、analysis/*.md 齐全；CycleTrace 有硬件类别事件；collection_manifest.invalid_required 为空；启用 kernel filter 时 metrics_all.collection_scope.cycle_trace_kernel_name 已记录目标 kernel；source-latency 启用时 mapped_cycle_share 与 actionability 结论已记录
 rollback: 仅撤销本次排障引入的临时改动：停止本次启动的服务/进程组（按端口或既有清理方式），取消本次 export 的 MACA_LAUNCH_BLOCKING/MXLOG_LEVEL/MCTLASS_LOG_* 等临时环境变量并恢复原配置；若改动过 CYCLE_TRACE_TOOLS_JSON/cycleTrace.kernels，先确认原 kernels 列表已按备份恢复（进程被 SIGKILL/崩溃时需人工检查恢复），必要时使用新的 run 目录重采而不复用半成品；不要修改受保护的 OP_EXEC_CMD/REMOTE_WORKDIR/CONTAINER_NAME/SERVER_* 配置，若误改先按原值恢复；不删除已有原始 trace，只清理本 run 的未校验半成品。
 sources:
 - key: profile-skill
@@ -147,11 +153,6 @@ sources:
   observation: obs-agent4kernel-gemm-manifest-20261221
   locator: metax_atomic_skills/skills/trace-report/references/02-collection.md#L166-L190
   role: reference
-- key: tr-report-check
-  resource: sources/evidence/agent4kernel-gemm/manifest.tsv
-  observation: obs-agent4kernel-gemm-manifest-20261221
-  locator: metax_atomic_skills/skills/trace-report/references/trace_report/report_check.py#L208-L222
-  role: implementation
 - key: tr-render
   resource: sources/evidence/agent4kernel-gemm/manifest.tsv
   observation: obs-agent4kernel-gemm-manifest-20261221
@@ -188,7 +189,7 @@ claims:
   - tr09-usage
   - tr09-index
   locator: metax_atomic_skills/skills/trace-report/references/09-error-troubleshooting.md#L1-L20
-  note: 本 runbook 覆盖三条链路：vLLM-MetaX profiler CSV/BLAS 日志、离线 trace 类别分析、trace-report 采集/报告门；先按 cause_code/日志 tail 提取 [TR-*] 并按标题精确定位详情。
+  note: 本 runbook 覆盖三条链路：vLLM-MetaX profiler CSV/BLAS 日志、离线 trace 类别分析、trace-report 采集与 scope 门；先按 cause_code/日志 tail 提取 [TR-*] 并按标题精确定位详情。
 - id: profiler-shape-and-csv-gates
   kind: code
   section: Step 1：采集配置与 trace→CSV 门
@@ -228,7 +229,7 @@ claims:
   note: Step2 trace 类别门：analyze_trace_categories.py 的 GPU 事件判定、14 类优先级、busy/idle/gap 计算及退出码/文档差异；SGLangAggregate v2 的 manifest/stage/warmup 证据门，compute_other≥25% 记 HIGH_UNCATEGORIZED_SHARE。
 - id: trace-report-gates
   kind: code
-  section: Step 3：trace-report 采集/报告门与 TR 码
+  section: Step 3：trace-report 采集与 scope 门
   scope:
     platforms:
     - c500
@@ -238,12 +239,11 @@ claims:
   - tr09-col016
   - tr12-kernel-filter
   - tr02-collection
-  - tr-report-check
   - tr-render
   - tr-parsers-const
   - tr-parsers-roofline
   locator: metax_atomic_skills/skills/trace-report/references/09-error-troubleshooting.md#L964-L978
-  note: Step3 trace-report 门（固定原子副本）：先查 09 的 TR 码索引，kernel filter 时 CYCLE_TRACE_KERNEL_NAME 必须等于 mcTracer args.name；报告需含三个 scope marker，source-latency actionability 按 mapped_cycle_share 70%/30% 分级。
+  note: Step3 trace-report 门（固定原子副本）：先查 09 的 TR 码索引，kernel filter 时 CYCLE_TRACE_KERNEL_NAME 必须等于 mcTracer args.name；采集 scope 记录 target kernel 与 sample mode/repeat；source-latency actionability 按 mapped_cycle_share 70%/30% 分级。
 - id: fixed-copy-and-boundary
   kind: doc
   section: 固定副本与证据边界
@@ -263,9 +263,9 @@ claims:
 
 ## 核心结论
 
-- 按症状分流：CSV 缺行/phase 误判/后端分类问题看 Step1；trace 类别与 SGLangAggregate 证据质量看 Step2；trace-report 的 `[TR-*]` 码、kernel filter 与报告门看 Step3。
+- 按症状分流：CSV 缺行/phase 误判/后端分类问题看 Step1；trace 类别与 SGLangAggregate 证据质量看 Step2；trace-report 的 `[TR-*]` 码、kernel filter 与采集 scope 门看 Step3。
 - 采集铁律是 torch.compile 开、cudagraph 关且禁用 `--enforce-eager`；trace-report 固定使用 `metax_atomic_skills/skills/trace-report/references/` 原子副本，`CYCLE_TRACE_KERNEL_NAME` 必须等于 mcTracer `args.name`。
-- 完成条件是各步产物、退出码与报告门通过；失败时只撤销本 run 临时改动并执行 rollback。需要 CSV 正则/公式细节时跳转 [vllm-gemm-op-profiling-csv](../../../inference/vllm/guides/vllm-gemm-op-profiling-csv.md)，需要 trace 类别细节时跳转 [maca-torch-profiler-category-patterns](../../../metax/maca/guides/maca-torch-profiler-category-patterns.md)。
+- 完成条件是各步产物与退出码检查通过；失败时只撤销本 run 临时改动并执行 rollback。需要 CSV 正则/公式细节时跳转 [vllm-gemm-op-profiling-csv](../../../inference/vllm/guides/vllm-gemm-op-profiling-csv.md)，需要 trace 类别细节时跳转 [maca-torch-profiler-category-patterns](../../../metax/maca/guides/maca-torch-profiler-category-patterns.md)。
 
 ## 适用症状与分流
 
@@ -276,9 +276,9 @@ claims:
 | `profiler_OP_res1_tagged.csv` 缺行、表头不符、`backend=其他` 过多、phase 明显错位 | Step 1：采集配置、trace 选择、`tag_backend` 正则顺序、`GetProfilerInfo` 缺陷 |
 | gemm-only `config_profile_stdout.csv` 为空、行数/列错位 | Step 1 的 BLAS 日志路线与 `ProcessLog_GetSize` 限制 |
 | trace 类别 `compute_other` 高、busy/idle/idle gap 异常、kernel 被误归通信类 | Step 2：`analyze_trace_categories` / SGLangAggregate v2 规则 |
-| `trace-report` 的 `collect-run` 失败带 `[TR-*]`、CycleTrace 无硬件事件、kernel filter 后指标全 0、报告缺 scope marker | Step 3：`TR-COL-016`、采集范围、报告门与 source-latency actionability |
+| `trace-report` 的 `collect-run` 失败带 `[TR-*]`、CycleTrace 无硬件事件、kernel filter 后指标全 0、采集 scope 字段缺失 | Step 3：`TR-COL-016`、采集范围与 source-latency actionability |
 
-**源文档通用入口**（trace-report 原子副本 `09-error-troubleshooting.md:1-20`）：先从命令摘要的 `cause_code` / `last_error_code` / `last_stderr` / `log:` 路径提取具体 `[TR-*]` 码，再按标题精确读详情块（如 `rg -n "^## TR-COL-006$" -A 12 ...`）；同一失败同时含 `TR-WF-*` 阶段码和具体原因码时，先定位阶段码，再定位摘要/日志 tail 中最末的 `TR-COL-*`、`TR-ART-*`、`TR-ANA-*`、`TR-REP-*`、`TR-LLM-*`、`TR-USC-*` 或 `TR-SYNC-*`；不要因出现错误码就全文读 1281 行文档。若表内建议涉及 `OP_EXEC_CMD`、`REMOTE_WORKDIR`、`SERVER_*`、`CONTAINER_NAME`，只报告和验证，不擅自修改受保护配置。源测试说明还指出 online 为主路线、offline 只作补充，且 gemm-only 解析（`MACA_LAUNCH_BLOCKING=1` 与 `MXLOG_LEVEL=err,MCBLAS=info,MCBLASLT=info`）只作交叉验证；`trace-category-analysis` SKILL 明确抓取/起服务不属于该 skill，也不基于单次 trace 绝对耗时推断生产延迟。
+**源文档通用入口**（trace-report 原子副本 `09-error-troubleshooting.md:1-20`）：先从命令摘要的 `cause_code` / `last_error_code` / `last_stderr` / `log:` 路径提取具体 `[TR-*]` 码，再按标题精确读详情块（如 `rg -n "^## TR-COL-006$" -A 12 ...`）；同时有多个 `[TR-*]` 时按日志 tail 最末的具体原因码（`TR-COL-*`、`TR-ART-*`、`TR-SYNC-*` 等）定位；不要因出现错误码就全文读 1281 行文档。若表内建议涉及 `OP_EXEC_CMD`、`REMOTE_WORKDIR`、`SERVER_*`、`CONTAINER_NAME`，只报告和验证，不擅自修改受保护配置。源测试说明还指出 online 为主路线、offline 只作补充，且 gemm-only 解析（`MACA_LAUNCH_BLOCKING=1` 与 `MXLOG_LEVEL=err,MCBLAS=info,MCBLASLT=info`）只作交叉验证；`trace-category-analysis` SKILL 明确抓取/起服务不属于该 skill，也不基于单次 trace 绝对耗时推断生产延迟。
 
 ## Step 1：采集配置与 trace→CSV 门
 
@@ -327,7 +327,7 @@ claims:
 - 证据质量门：`SGLangTraceAggregate` schema_version=2 必须提供 manifest（entry 至少 `local_path,stage,tp_rank,dp_rank,sha256`）；stage 以 manifest 为准、marker 只核对（冲突 `STAGE_IDENTITY_CONFLICT/PARTIAL`）；warmup 仅在事件含至少两个整数 `args.profiler_step` 时排除最早 step，否则 `WARMUP_BOUNDARY_UNRESOLVED/PARTIAL`；`compute_other` ≥25% 记 `HIGH_UNCATEGORIZED_SHARE`；退出码 0=`ANALYZED`、1=`PARTIAL/NO_GPU_EVENTS`、2=输入错误、4=输出写入错误；`gpu_time_ms` 是 profiler span 诊断事实，不是生产延迟。
 - 解读红线（CATEGORY_FACTS）：缺 C500/C600 规格，不下硬阈值；profiler 时间膨胀只做占比/相对；首迭代/layer0 warmup 伪影剔除；必须展开 top kernel 名（`flash_fwd_splitkv_combine` 曾被 `combine` 误伤）；idle gap 先排除批量请求拆成多次远程调用造成的秒级假 gap；`compute_other` 高时在 `CATEGORY_PATTERNS` 补模式而不是硬编映射。
 
-## Step 3：trace-report 采集/报告门与 TR 码
+## Step 3：trace-report 采集与 scope 门
 
 本卡固定使用**原子技能副本** `metax_atomic_skills/skills/trace-report/references/`：
 
@@ -340,8 +340,7 @@ claims:
   - `CYCLE_TRACE_SAMPLE_MODE` 空→默认 `A(all kernels)`；设 `CYCLE_TRACE_KERNEL_NAME` 且 sample mode 为空会自动用 `C`；
   - 设置 kernel filter 后只临时替换 `cycleTrace.kernels`，退出时恢复备份；保留原列表第二个或更多 entry 不参与单算子采集；`CYCLE_TRACE_TOOLS_JSON` 是目标环境全局配置，正常/失败/INT/TERM 会恢复，**SIGKILL/宿主机崩溃需人工检查恢复**；
   - `CYCLE_TRACE_KERNEL_REPEAT` 为空且 kernel name 已设置时脚本使用 `-1`；`repeat < 0` 表示不限 repetition，`repeat >= 0` 指定 repetition。
-  - 切换 `CYCLE_TRACE_KERNEL_NAME` 会改变 scope：同一 run 目录旧的命令级 CycleTrace/mcProfiler/pipeline/report 默认不能复用，只有 mcTracer `tracer_out.json` 可复用；同名 kernel 多 occurrence 需 `split-usecases` 生成 per-usecase 报告。
-- **报告门**（`trace_report/report_check.py:208-222`）：当 `metrics_all collection_scope.cycle_trace_kernel_filter_enabled` 为 true 时，报告必须包含三个 marker：`Performance scope: CycleTrace single-kernel filter enabled`、`CycleTrace target kernel: \`<kernel_name>\``、`Scope note:`，缺任一即 ValueError；`check_report` 还要求 `REPORT_<tag>.md`、`analysis/metrics_all_<tag>.json`、`analysis/metrics_key_<tag>.json`、`analysis/digest_<tag>.md` 存在且 manifest ok。
+  - 切换 `CYCLE_TRACE_KERNEL_NAME` 会改变 scope：同一 run 目录旧的命令级 CycleTrace/mcProfiler/pipeline 输出默认不能复用，只有 mcTracer `tracer_out.json` 可复用；同名 kernel 多 occurrence 需 `split-usecases` 生成 per-usecase 输出。
 - **source-latency actionability**（`trace_report/render.py:191-216`）：没有 top source line → 仅作 coverage boundary，不得据此选源码编辑目标；`modeled_source_mapped_cycle_share_pct` ≥70% → `high`（可指导首个源码级编辑目标）；≥30% → `medium`（可排序候选源码行，但诊断方向仍看 aggregate metrics）；<30% → `low`（仅 localization hint，多数 modeled cycles 未映射到用户源码）。
 - **指标派生门（阈值/公式来自原子 parsers.py）**：
   - 常量 `C500_AP_COUNT=104`、`C500_VL1_BYTES_PER_CYCLE_PER_AP=128`、`C500_L2C_BYTES_PER_CYCLE=4096`；
@@ -351,8 +350,8 @@ claims:
 
 ## 固定副本与证据边界
 
-- 本卡固定引用原子技能副本路径 `metax_atomic_skills/skills/trace-report/references/`（`09-error-troubleshooting.md` 1281 行，含 `TR-COL-016` 详情；`12-cycle-trace-options.md`、`02-collection.md`、`trace_report/{report_check.py,render.py,parsers.py}`）。顶层 `trace-report/reference/09-error-troubleshooting.md` 是 84 行表且没有 `TR-COL-016`（已核对），两副本行号/内容不可混用；写卡引用 trace-report 时固定副本并记录 SHA-256/行段。
-- 全部来源登记于 `sources/evidence/agent4kernel-gemm/manifest.tsv`（含 SHA-256 与逻辑行数）；未在 C500 上运行这些脚本或采集 trace/report；所有规则、阈值、bug 均为源仓文档/源码静态阅读结果，不构成硬件测量或平台支持结论。
+- 本卡固定引用原子技能副本路径 `metax_atomic_skills/skills/trace-report/references/`（`09-error-troubleshooting.md` 1281 行，含 `TR-COL-016` 详情；`12-cycle-trace-options.md`、`02-collection.md`、`trace_report/{render,parsers}` 模块）。顶层 `trace-report/reference/09-error-troubleshooting.md` 是 84 行表且没有 `TR-COL-016`（已核对），两副本行号/内容不可混用；写卡引用 trace-report 时固定副本并记录 SHA-256/行段。
+- 全部来源登记于 `sources/evidence/agent4kernel-gemm/manifest.tsv`（含 SHA-256 与逻辑行数）；未在 C500 上运行这些脚本或采集 trace；所有规则、阈值、bug 均为源仓文档/源码静态阅读结果，不构成硬件测量或平台支持结论。
 - 源文档中的容器名、模型路径、工具绝对路径、账号/凭据等环境特定或敏感信息未复制；需要时在目标环境按实际路径确认。
 
 ## 相关卡与参考

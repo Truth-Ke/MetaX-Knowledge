@@ -25,12 +25,15 @@ def add_filter_args(p, *, offline_only: bool = True):
     p.add_argument("--sdk")
     p.add_argument("--framework")
     p.add_argument("--branch")
+    p.add_argument("--tag", dest="tags", action="append", default=[])
     if offline_only:
         p.add_argument("--commit")
         p.add_argument("--operator")
         p.add_argument("--contract", action="append", default=[])
         p.add_argument("--strict", action="store_true")
         p.add_argument("--status", default=None)
+        p.add_argument("--knowledge-home", default=None)
+        p.add_argument("--include-excluded", action="store_true")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--json", action="store_true")
 
@@ -45,6 +48,9 @@ def build_parser():
     p = sub.add_parser("discover", parents=[common])
     for flag in ("--domain", "--technology", "--profile", "--platform", "--branch", "--framework", "--sdk", "--status"):
         p.add_argument(flag)
+    p.add_argument("--tag", dest="tags", action="append", default=[])
+    p.add_argument("--knowledge-home", default=None)
+    p.add_argument("--include-excluded", action="store_true")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("search", parents=[common])
     p.add_argument("text", nargs="?")
@@ -78,6 +84,7 @@ def build_parser():
     p.add_argument("--knowledge-key", default=None)
     p.add_argument("--knowledge-home", default=None)
     p.add_argument("--allow-approximate", action="store_true")
+    p.add_argument("--include-excluded", action="store_true")
     from metax_knowledge.online import DEFAULT_MAX_TOTAL_CHARS
     p.add_argument("--max-total-chars", type=int, default=DEFAULT_MAX_TOTAL_CHARS)
     p.add_argument("--no-offline", action="store_true")
@@ -100,6 +107,7 @@ def filters_from(args):
         "contracts": getattr(args, "contract", []) or [],
         "strict": getattr(args, "strict", False),
         "status": getattr(args, "status", None),
+        "tags": getattr(args, "tags", []) or [],
     }
     return {k: v for k, v in raw.items() if v not in (None, [], False)}
 
@@ -214,7 +222,11 @@ def main(argv=None):
             return emit(args, command, data, index_fingerprint=data.get("actual"))
         if command == "discover":
             filters = filters_from(args)
-            batch = Q.QueryBatch(root)
+            batch = Q.QueryBatch(
+                root,
+                knowledge_home=getattr(args, "knowledge_home", None),
+                apply_exclusions=False if getattr(args, "include_excluded", False) else None,
+            )
             try:
                 filters = Q.normalize_filters(filters, batch.repo, allow_empty=True)
                 data = batch.discover(filters)
@@ -228,7 +240,11 @@ def main(argv=None):
                 fallback = default_platform()
                 if fallback:
                     filters["platform"] = fallback.lower()
-            batch = Q.QueryBatch(root)
+            batch = Q.QueryBatch(
+                root,
+                knowledge_home=getattr(args, "knowledge_home", None),
+                apply_exclusions=False if getattr(args, "include_excluded", False) else None,
+            )
             try:
                 filters = Q.normalize_filters(filters, batch.repo)
                 data = batch.search(filters, limit=args.limit)
@@ -277,6 +293,8 @@ def main(argv=None):
                 include_online=not args.no_online,
                 limit=args.limit,
                 knowledge_home=args.knowledge_home,
+                tags=filters.get("tags"),
+                apply_exclusions=False if args.include_excluded else None,
             )
             return emit(args, command, data, filters=filters)
     except KnowledgeError as exc:

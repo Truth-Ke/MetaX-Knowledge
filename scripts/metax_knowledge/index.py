@@ -19,8 +19,9 @@ from .loader import (
     load_repo,
     sha256_text,
 )
+from .textmatch import expand_code_subtokens
 
-INDEX_FORMAT_VERSION = 2
+INDEX_FORMAT_VERSION = 3
 INDEX_REL = Path("artifacts") / "index" / "knowledge.sqlite3"
 POSTING_TOKEN_RE = re.compile(r"[A-Za-z0-9_+./:-]+|[\u4e00-\u9fff]{2,}")
 
@@ -74,6 +75,7 @@ def _search_text(card: dict) -> str:
     fm = card["fm"]
     parts = [card["id"], fm.get("title", ""), fm.get("description", "")]
     parts += list(fm.get("aliases") or [])
+    parts += list(fm.get("tags") or [])
     parts += list(fm.get("constraints") or [])
     parts += list(fm.get("public_api") or [])
     for c in fm.get("contracts") or []:
@@ -83,7 +85,12 @@ def _search_text(card: dict) -> str:
     for cl in fm.get("claims") or []:
         parts += [str(cl.get("id", "")), str(cl.get("section", ""))]
     parts.append(card["body"])
-    return "\n".join(parts)
+    # Dual code-identifier indexing: keep original identifiers and add split
+    # sub-tokens (camelCase/snake_case/digit boundaries) for corpus statistics.
+    sub_tokens = expand_code_subtokens("\n".join(str(p) for p in parts))
+    if sub_tokens:
+        parts.append(sub_tokens)
+    return "\n".join(str(p) for p in parts)
 
 
 def build_index(root: Path | str | None = None) -> dict:
@@ -101,7 +108,10 @@ def build_index(root: Path | str | None = None) -> dict:
             CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT);
             CREATE TABLE cards(id TEXT PRIMARY KEY, path TEXT, type TEXT, profile TEXT, domain TEXT,
               technology TEXT, status TEXT, workflow_stage TEXT, support_status TEXT, title TEXT,
-              description TEXT, sha256 TEXT, fm_json TEXT, body TEXT, search_text TEXT);
+              description TEXT, sha256 TEXT, fm_json TEXT, body TEXT, tags_json TEXT, search_text TEXT);
+            CREATE TABLE card_tags(card_id TEXT, tag TEXT);
+            CREATE INDEX idx_card_tags_tag ON card_tags(tag);
+            CREATE INDEX idx_card_tags_card ON card_tags(card_id);
             CREATE TABLE claims(card_id TEXT, claim_id TEXT, kind TEXT, section TEXT, scope_json TEXT,
               evidence_json TEXT, locator TEXT);
             CREATE TABLE contracts(card_id TEXT, contract_id TEXT, operator TEXT, match_json TEXT,
@@ -120,15 +130,19 @@ def build_index(root: Path | str | None = None) -> dict:
             fm = c["fm"]
             search_text = _search_text(c)
             posting_count += len(set(POSTING_TOKEN_RE.findall(search_text.lower())))
+            tags = [str(t) for t in (fm.get("tags") or [])]
             cur.execute(
-                "INSERT INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     c["id"], c["rel_path"], c["type"], c["profile"], c["domain"], c["technology"],
                     fm.get("status"), c["workflow_stage"], fm.get("support_status") or "", fm.get("title"),
-                    fm.get("description"), c["sha256"], canonical_json(fm), c["body"], search_text,
+                    fm.get("description"), c["sha256"], canonical_json(fm), c["body"],
+                    canonical_json(tags), search_text,
                 ),
             )
             cur.execute("INSERT INTO fulltext VALUES (?,?)", (c["id"], search_text))
+            for tag in dict.fromkeys(tags):
+                cur.execute("INSERT INTO card_tags VALUES (?,?)", (c["id"], tag))
             for cl in fm.get("claims") or []:
                 cur.execute("INSERT INTO claims VALUES (?,?,?,?,?,?,?)", (
                     c["id"], cl["id"], cl.get("kind"), cl.get("section"), canonical_json(cl.get("scope") or {}),

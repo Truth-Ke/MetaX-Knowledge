@@ -1,0 +1,116 @@
+# C500 MACA 3.10.1 container real-hardware verification raw output (2026-12-24)
+# Isolation: CUDA_VISIBLE_DEVICES=4 MACA_VISIBLE_DEVICES=4 (one confirmed-idle MetaX C500 GPU)
+# Host GPU state before and after: mx-smi showed GPU 4 at 0% util, Available, no process found;
+# GPU 7 (Not Available) was never touched; probes ran sequentially in a temporary container directory
+# that was removed after collecting output.
+# Compile: mxcc -x maca -std=c++17 -O2 -I/opt/maca-3.10.1/include probe_c500_maca_claims.cu -o probe_c500_maca_claims --maca-path=/opt/maca -lmcruntime (rc=0)
+# Probe 1: ./probe_c500_maca_claims (rc=0)
+===== probe_c500_maca_claims stdout =====
+PROBE_BEGIN C500_MACA_CLAIMS
+DEVICE {"name":"MetaX C500","multi_processor_count":104,"warp_size":64,"shared_memory_per_block":65536,"total_memory":68283269120}
+CHECK1_WAVE64 {"ballot_hex":"0x8000000100000001","ballot_expected":"0x8000000100000001","mask32_hex":"0x00000001","mask32_expected":"0x00000001","shuffle_sum":3,"shuffle_sum_expected":3.0,"ballot_match":true,"trunc_match":true,"sum_match":true}
+CHECK2_ROPE_FMA {"a_bits":"0x3f800400","b_bits":"0x3f7ff800","fmaf_bits":"0xb2800000","fmul_rn_fadd_rn_bits":"0x00000000","default_expr_bits":"0xb2800000","fmaf_value":-1.49011612e-08,"fmul_rn_fadd_rn_value":0,"default_expr_value":-1.49011612e-08,"expected_fmaf_bits":"0xb2800000","expected_explicit_rn_bits":"0x00000000","fmaf_is_minus_2pow26":true,"explicit_rn_is_zero":true,"default_contracts_to_fma":true}
+CHECK3_BF16_RNE {"in0":"0x3f808000","sw0":"0x3f80","hw0":"0x3f80","hw_rn0":"0x3f80","in1":"0x3f818000","sw1":"0x3f82","hw1":"0x3f82","hw_rn1":"0x3f82","expected0":"0x3f80","expected1":"0x3f82","sw_match":true,"hw_match":true,"hw_rn_match":true}
+CHECK4_VECTOR_ADD_VERIFY {"N":1048576,"x_i_mod8_y_1_minus_x":true,"outA_mismatch":0,"outB_mismatch":0,"exact_one":true}
+PAIR_AA {"pair":1,"order":"AA","first_us":33.0240,"second_us":29.4400,"delta_pct":-10.852706}
+PAIR_AA {"pair":2,"order":"AA","first_us":28.1600,"second_us":31.2320,"delta_pct":10.909088}
+PAIR_AA {"pair":3,"order":"AA","first_us":32.5120,"second_us":31.7440,"delta_pct":-2.362211}
+PAIR_AA {"pair":4,"order":"AA","first_us":33.0240,"second_us":31.2320,"delta_pct":-5.426353}
+PAIR_AA {"pair":5,"order":"AA","first_us":30.7200,"second_us":30.2080,"delta_pct":-1.666661}
+PAIR_AA {"pair":6,"order":"AA","first_us":35.5840,"second_us":30.9760,"delta_pct":-12.949640}
+PAIR_AA {"pair":7,"order":"AA","first_us":33.0240,"second_us":29.6960,"delta_pct":-10.077512}
+PAIR_AA {"pair":8,"order":"AA","first_us":31.7440,"second_us":27.9040,"delta_pct":-12.096773}
+PAIR_AA {"pair":9,"order":"AA","first_us":36.6080,"second_us":30.4640,"delta_pct":-16.783218}
+PAIR_AA {"pair":10,"order":"AA","first_us":32.0000,"second_us":31.2320,"delta_pct":-2.400007}
+PAIR_AA {"pair":11,"order":"AA","first_us":30.7200,"second_us":27.9040,"delta_pct":-9.166664}
+PAIR_AA {"pair":12,"order":"AA","first_us":33.7920,"second_us":30.9760,"delta_pct":-8.333336}
+PAIR_AA {"pair":13,"order":"AA","first_us":30.9760,"second_us":27.9040,"delta_pct":-9.917353}
+PAIR_AA {"pair":14,"order":"AA","first_us":33.0240,"second_us":29.6960,"delta_pct":-10.077512}
+PAIR_AA {"pair":15,"order":"AA","first_us":31.2320,"second_us":29.4400,"delta_pct":-5.737701}
+PAIR_AA {"pair":16,"order":"AA","first_us":33.0240,"second_us":30.9760,"delta_pct":-6.201547}
+PAIR_AA {"pair":17,"order":"AA","first_us":30.9760,"second_us":30.4640,"delta_pct":-1.652893}
+PAIR_AA {"pair":18,"order":"AA","first_us":31.4880,"second_us":28.9280,"delta_pct":-8.130084}
+PAIR_AA {"pair":19,"order":"AA","first_us":31.7440,"second_us":30.7200,"delta_pct":-3.225808}
+PAIR_AA {"pair":20,"order":"AA","first_us":34.0480,"second_us":30.7200,"delta_pct":-9.774434}
+PAIR_AA {"pair":21,"order":"AA","first_us":33.5360,"second_us":27.6480,"delta_pct":-17.557248}
+PAIR_AA {"pair":22,"order":"AA","first_us":31.4880,"second_us":28.6720,"delta_pct":-8.943092}
+PAIR_AA {"pair":23,"order":"AA","first_us":30.9760,"second_us":32.0000,"delta_pct":3.305792}
+PAIR_AA {"pair":24,"order":"AA","first_us":31.4880,"second_us":30.4640,"delta_pct":-3.252039}
+PAIR_AA {"pair":25,"order":"AA","first_us":32.2560,"second_us":29.6960,"delta_pct":-7.936505}
+PAIR_AA {"pair":26,"order":"AA","first_us":33.5360,"second_us":33.5360,"delta_pct":0.000000}
+PAIR_AA {"pair":27,"order":"AA","first_us":31.4880,"second_us":34.0480,"delta_pct":8.130072}
+PAIR_AA {"pair":28,"order":"AA","first_us":30.7200,"second_us":28.9280,"delta_pct":-5.833329}
+PAIR_AA {"pair":29,"order":"AA","first_us":30.4640,"second_us":30.7200,"delta_pct":0.840336}
+PAIR_AA {"pair":30,"order":"AA","first_us":30.7200,"second_us":31.4880,"delta_pct":2.500007}
+PAIR_AA {"pair":31,"order":"AA","first_us":34.0480,"second_us":31.2320,"delta_pct":-8.270674}
+PAIR_AB {"pair":1,"order":"AB","first_us":34.5600,"second_us":30.2080,"A_us":34.5600,"B_us":30.2080,"B_minus_A_pct":-12.592587,"second_vs_first_pct":-12.592587}
+PAIR_AB {"pair":2,"order":"BA","first_us":32.2560,"second_us":28.6720,"A_us":28.6720,"B_us":32.2560,"B_minus_A_pct":12.499998,"second_vs_first_pct":-11.111109}
+PAIR_AB {"pair":3,"order":"AB","first_us":33.2800,"second_us":31.7440,"A_us":33.2800,"B_us":31.7440,"B_minus_A_pct":-4.615386,"second_vs_first_pct":-4.615386}
+PAIR_AB {"pair":4,"order":"BA","first_us":29.1840,"second_us":28.6720,"A_us":28.6720,"B_us":29.1840,"B_minus_A_pct":1.785715,"second_vs_first_pct":-1.754387}
+PAIR_AB {"pair":5,"order":"AB","first_us":30.4640,"second_us":29.1840,"A_us":30.4640,"B_us":29.1840,"B_minus_A_pct":-4.201676,"second_vs_first_pct":-4.201676}
+PAIR_AB {"pair":6,"order":"BA","first_us":32.5120,"second_us":33.2800,"A_us":33.2800,"B_us":32.5120,"B_minus_A_pct":-2.307687,"second_vs_first_pct":2.362200}
+PAIR_AB {"pair":7,"order":"AB","first_us":33.5360,"second_us":28.4160,"A_us":33.5360,"B_us":28.4160,"B_minus_A_pct":-15.267170,"second_vs_first_pct":-15.267171}
+PAIR_AB {"pair":8,"order":"BA","first_us":34.5600,"second_us":32.0000,"A_us":32.0000,"B_us":34.5600,"B_minus_A_pct":7.999991,"second_vs_first_pct":-7.407399}
+PAIR_AB {"pair":9,"order":"AB","first_us":32.7680,"second_us":27.9040,"A_us":32.7680,"B_us":27.9040,"B_minus_A_pct":-14.843749,"second_vs_first_pct":-14.843750}
+PAIR_AB {"pair":10,"order":"BA","first_us":31.7440,"second_us":30.9760,"A_us":30.9760,"B_us":31.7440,"B_minus_A_pct":2.479340,"second_vs_first_pct":-2.419356}
+PAIR_AB {"pair":11,"order":"AB","first_us":34.0480,"second_us":28.6720,"A_us":34.0480,"B_us":28.6720,"B_minus_A_pct":-15.789469,"second_vs_first_pct":-15.789469}
+PAIR_AB {"pair":12,"order":"BA","first_us":36.0960,"second_us":30.7200,"A_us":30.7200,"B_us":36.0960,"B_minus_A_pct":17.500000,"second_vs_first_pct":-14.893617}
+PAIR_AB {"pair":13,"order":"AB","first_us":33.0240,"second_us":33.5360,"A_us":33.0240,"B_us":33.5360,"B_minus_A_pct":1.550388,"second_vs_first_pct":1.550388}
+PAIR_AB {"pair":14,"order":"BA","first_us":30.7200,"second_us":27.1360,"A_us":27.1360,"B_us":30.7200,"B_minus_A_pct":13.207545,"second_vs_first_pct":-11.666664}
+PAIR_AB {"pair":15,"order":"AB","first_us":31.7440,"second_us":30.9760,"A_us":31.7440,"B_us":30.9760,"B_minus_A_pct":-2.419356,"second_vs_first_pct":-2.419356}
+PAIR_AB {"pair":16,"order":"BA","first_us":33.2800,"second_us":29.4400,"A_us":29.4400,"B_us":33.2800,"B_minus_A_pct":13.043476,"second_vs_first_pct":-11.538460}
+PAIR_AB {"pair":17,"order":"AB","first_us":31.7440,"second_us":33.5360,"A_us":31.7440,"B_us":33.5360,"B_minus_A_pct":5.645157,"second_vs_first_pct":5.645157}
+PAIR_AB {"pair":18,"order":"BA","first_us":31.2320,"second_us":30.7200,"A_us":30.7200,"B_us":31.2320,"B_minus_A_pct":1.666667,"second_vs_first_pct":-1.639345}
+PAIR_AB {"pair":19,"order":"AB","first_us":34.3040,"second_us":27.3920,"A_us":34.3040,"B_us":27.3920,"B_minus_A_pct":-20.149255,"second_vs_first_pct":-20.149255}
+PAIR_AB {"pair":20,"order":"BA","first_us":33.0240,"second_us":30.4640,"A_us":30.4640,"B_us":33.0240,"B_minus_A_pct":8.403358,"second_vs_first_pct":-7.751936}
+PAIR_AB {"pair":21,"order":"AB","first_us":32.7680,"second_us":30.7200,"A_us":32.7680,"B_us":30.7200,"B_minus_A_pct":-6.250002,"second_vs_first_pct":-6.250002}
+PAIR_AB {"pair":22,"order":"BA","first_us":31.4880,"second_us":30.7200,"A_us":30.7200,"B_us":31.4880,"B_minus_A_pct":2.500007,"second_vs_first_pct":-2.439031}
+PAIR_AB {"pair":23,"order":"AB","first_us":36.3520,"second_us":32.0000,"A_us":36.3520,"B_us":32.0000,"B_minus_A_pct":-11.971830,"second_vs_first_pct":-11.971830}
+PAIR_AB {"pair":24,"order":"BA","first_us":30.2080,"second_us":28.9280,"A_us":28.9280,"B_us":30.2080,"B_minus_A_pct":4.424780,"second_vs_first_pct":-4.237289}
+PAIR_AB {"pair":25,"order":"AB","first_us":30.4640,"second_us":28.6720,"A_us":30.4640,"B_us":28.6720,"B_minus_A_pct":-5.882349,"second_vs_first_pct":-5.882349}
+PAIR_AB {"pair":26,"order":"BA","first_us":33.5360,"second_us":29.4400,"A_us":29.4400,"B_us":33.5360,"B_minus_A_pct":13.913035,"second_vs_first_pct":-12.213734}
+PAIR_AB {"pair":27,"order":"AB","first_us":31.4880,"second_us":28.9280,"A_us":31.4880,"B_us":28.9280,"B_minus_A_pct":-8.130084,"second_vs_first_pct":-8.130084}
+PAIR_AB {"pair":28,"order":"BA","first_us":30.4640,"second_us":30.9760,"A_us":30.9760,"B_us":30.4640,"B_minus_A_pct":-1.652893,"second_vs_first_pct":1.680673}
+PAIR_AB {"pair":29,"order":"AB","first_us":33.0240,"second_us":30.2080,"A_us":33.0240,"B_us":30.2080,"B_minus_A_pct":-8.527124,"second_vs_first_pct":-8.527124}
+PAIR_AB {"pair":30,"order":"BA","first_us":30.2080,"second_us":27.3920,"A_us":27.3920,"B_us":30.2080,"B_minus_A_pct":10.280377,"second_vs_first_pct":-9.322037}
+PAIR_AB {"pair":31,"order":"AB","first_us":34.0480,"second_us":27.3920,"A_us":34.0480,"B_us":27.3920,"B_minus_A_pct":-19.548869,"second_vs_first_pct":-19.548869}
+CHECK4_VECTOR_ADD_SUMMARY {"pairs_per_arm":31,"bytes_per_call":12582912,"aa_median_delta_pct":-6.201547,"aa_ci95_low_pct":-8.943092,"aa_ci95_high_pct":-3.225808,"ab_median_delta_pct":-1.652893,"ab_ci95_low_pct":-5.882349,"ab_ci95_high_pct":2.500007,"ab_order_second_vs_first_pct":-8.328604,"ba_order_second_vs_first_pct":-7.407399,"ab_vs_ba_bias_pct":-0.921205,"ab_order_B_minus_A_pct":-8.328604,"ba_order_B_minus_A_pct":7.999991,"base_A_median_us":31.4880,"swapped_B_median_us":30.7200,"all_calls_median_us":30.9760,"base_A_bw_gb_s":399.6097,"swapped_B_bw_gb_s":409.6000,"all_calls_bw_gb_s":406.2149,"aa_first_median_us":31.7440,"aa_second_median_us":30.4640,"ab_first_median_us":32.7680,"ab_second_median_us":30.2080,"bootstrap_reps":10000}
+CHECK5_SMALL_KERNEL {"warmups":20,"reps":200,"sum_value":80,"sum_expected":80,"sum_match":true,"min_us":8.1920,"p5_us":8.7040,"p25_us":9.4720,"p50_us":9.9840,"p75_us":11.0080,"p95_us":12.2880,"max_us":12.5440,"iqr_us":1.5360}
+CHECK5_HIST {"bin":"[8,9)","count":28}
+CHECK5_HIST {"bin":"[9,10)","count":73}
+CHECK5_HIST {"bin":"[10,11)","count":39}
+CHECK5_HIST {"bin":"[11,12)","count":43}
+CHECK5_HIST {"bin":"[12,13)","count":17}
+CHECK5_SAMPLES_US [8.7040,10.4960,12.2880,10.4960,12.0320,11.0080,10.4960,12.2880,11.0080,9.4720,9.2160,10.2400,9.7280,9.9840,9.4720,9.9840,11.2640,10.2400,8.9600,10.2400,11.5200,11.7760,11.2640,10.7520,11.0080,11.0080,10.7520,9.4720,9.7280,10.4960,8.9600,11.5200,10.7520,9.9840,9.2160,9.4720,8.9600,11.0080,9.9840,10.7520,10.2400,10.2400,11.2640,11.7760,12.0320,8.7040,12.5440,11.2640,12.2880,11.5200,9.9840,11.5200,9.4720,11.0080,9.2160,9.9840,10.7520,10.7520,11.0080,11.5200,11.2640,9.7280,11.0080,8.9600,9.7280,8.7040,9.7280,9.7280,9.4720,11.0080,8.7040,10.2400,9.9840,9.9840,9.9840,9.7280,9.2160,8.1920,9.9840,11.0080,10.7520,9.7280,9.9840,10.4960,8.9600,11.0080,8.9600,9.9840,10.2400,9.7280,9.9840,9.9840,12.2880,12.2880,11.2640,12.0320,11.7760,11.0080,11.2640,8.7040,9.9840,9.2160,11.2640,10.7520,8.9600,11.0080,9.4720,9.4720,8.9600,8.9600,9.9840,9.7280,10.2400,9.2160,11.5200,11.5200,10.7520,10.4960,9.9840,9.7280,9.7280,10.7520,8.9600,9.9840,9.9840,9.4720,9.4720,8.9600,9.2160,11.2640,12.5440,9.9840,11.2640,10.7520,12.5440,10.4960,8.9600,10.7520,11.0080,12.2880,10.7520,9.9840,12.2880,11.2640,12.5440,8.7040,9.9840,9.7280,9.7280,10.4960,8.4480,9.9840,9.4720,9.2160,10.7520,9.2160,10.4960,8.9600,9.7280,9.4720,11.0080,10.7520,9.9840,9.7280,9.9840,8.9600,12.0320,11.2640,9.9840,9.9840,10.4960,8.7040,10.4960,11.5200,12.5440,11.5200,10.7520,9.7280,11.7760,10.4960,11.0080,8.7040,9.7280,9.2160,10.2400,8.1920,8.9600,8.9600,9.7280,9.7280,9.7280,8.7040,12.2880,9.7280,10.2400,10.2400,9.4720,9.4720,11.7760,11.0080]
+PROBE_END C500_MACA_CLAIMS
+
+===== probe_c500_ops_and_contracts.py stdout =====
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+ENV {"CUDA_VISIBLE_DEVICES": "4", "MACA_VISIBLE_DEVICES": "4", "device_count_visible": 1, "device_name": "MetaX C500", "device_properties": {"multi_processor_count": 104, "name": "MetaX C500", "shared_memory_per_block": 65536, "total_memory": 68283269120, "warp_size": 64}, "mcoplib_importable": true, "mxcc_version_first_line": "mxcc version 1.0.0 (a4e493749b)", "python": "3.12.11", "torch": "2.10.0+metax3.10.1.3", "torch_version_cuda_compat": "11.6", "torch_version_maca": "3.10.1.3"}
+CHECK_GELU {"gpu_exact_first3": [-0.15865525603294373, 0.0, 0.8413447141647339], "gpu_exact_vs_cpu_fp64_max_abs": 3.190380903905776e-08, "gpu_exact_vs_gpu_tanh_max_abs": 0.00015273690223693848, "gpu_tanh_vs_cpu_fp64_max_abs": 0.00015273900372358984, "ref_first3": [-0.15865525393145707, 0.0, 0.8413447460685429], "set": "special"}
+CHECK_GELU {"gpu_exact_first3": null, "gpu_exact_vs_cpu_fp64_max_abs": 2.856947349805239e-07, "gpu_exact_vs_gpu_tanh_max_abs": 0.00047322921454906464, "gpu_tanh_vs_cpu_fp64_max_abs": 0.00047319822923338854, "ref_first3": null, "set": "random4096"}
+CHECK_BMM_K1 {"k1_bmm_vs_broadcast_max_abs": 0.0, "k1_equal": true, "k2_bmm_vs_first_term_broadcast_max_abs": 10.814276775253935, "k2_broadcast_insufficient": true, "shape": "[1024,16,1] @ [1024,1,16] fp64"}
+CHECK_SPLITKV_LSE {"fully_masked_guarded_nan_count": 0, "fully_masked_guarded_row_sum": 0.0, "fully_masked_naive_nan_count": 2, "merged_expected": 5.2, "merged_value": 5.2, "naive_expected": 4.0, "naive_local_average": 4.0}
+CHECK_SPARSE_FILTER {"filtered_expected": 3.0, "filtered_value": 3.0, "invalid_index_high_score_dominates": true, "naive_zero_value_only": 2.2320455856125018e-43}
+CHECK_GDN_RESET {"match_after_reset": true, "reference_after_1_2": [4.0, 3.0], "reset_required_abs_diff_step2": 0.5, "warmup_inherited_after_1_2": [3.0, 3.5]}
+CHECK_KDA_SEQ {"bounds": [0, 271, 1234], "chunk": 32, "first_seq_U": 3.0, "new_seq_state_leak_U": -3.0, "new_seq_zero_init_U": 0.0, "tails": [15, 3], "tails_expected": [15, 3], "totals": [271, 963]}
+CHECK_FLASHMLA_SPLIT {"active_splits": 32, "boundary_splits_2047_2048_2049": [32, 32, 33], "empty_if_split_by_ap_count": 72, "multi_processor_count": 104, "page": 64, "topk": 2048}
+CHECK_STRIDE_KEY {"contig_shape": [32, 64], "contig_stride": [64, 1], "keys_distinct": true, "last_dim_contiguous_contig": true, "last_dim_contiguous_trans": false, "same_shape": true, "trans_shape": [32, 64], "trans_stride": [1, 32]}
+CHECK_RMS_SILU {"rms_norm_mcoplib": {"attempted": true, "dtype": "bfloat16", "max_abs_vs_cpu_fp64_on_bf16_inputs": 0.014373167347816462, "shape": [32, 256]}, "rms_norm_torch_fp32_vs_cpu_fp64_max_abs": 6.575938575892337e-07, "silu_and_mul_mcoplib_available": false, "silu_and_mul_torch_fp32_vs_cpu_fp64_max_abs": 5.348301597152272e-07, "torch_version": "2.10.0+metax3.10.1.3"}
+OPS_CHECKS_DONE {"device_count_visible": 1, "seed": 20261224}

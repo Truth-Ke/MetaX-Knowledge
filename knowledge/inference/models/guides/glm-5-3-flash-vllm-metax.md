@@ -12,7 +12,7 @@ tags:
 - task.optimization
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-22'
+updated_at: '2026-12-24'
 sources:
 - key: glm-spec-identity
   snapshot: vllm-metax-2b99eff7-models
@@ -359,6 +359,11 @@ SGLang pin `1c1ca8ba`（release/v0.5.22）的 `overrides.py` 对 GLM-5.3-Flash �
 - **执行约束**：MegaMoE 分支需要兼容后端、EP、TP=1 与 block-scale loader，不能与常规 MACA W8A8 experts 混用；PP 边界必须按 mHC（`hc_mult`）与非 mHC 形状分别传递，并在 PP transport 前 gather sequence-parallel shards。
 - **SGLang 相邻配置误用**：`glm4_moe.py` 的 `enable_tf32_matmul=True` 只属于 `Glm4MoeForCausalLM`（GLM-4.5/4.6）；`SGLANG_ENABLE_SHARED_EXPERTS_MULTI_STREAM` 在 MACA 注释下默认 False；Glm5Next 的 radix `extra_buffer` 依赖 `linear_attn_backend == "triton"`，否则 auto 策略退化为 `no_buffer` 并关闭 overlap schedule。
 - **证据边界**：每一条均来自固定 pin 的文档/代码静态阅读，不是实机运行；SPEC 中的“MACA kernel pages 64 stored states / partial tail / C500”是规格声明；本卡不据此推断设备支持或性能。
+
+## 版本分离的 C500 历史调优交叉引用
+
+- 本卡的源码规格与静态接口来自 vLLM-MetaX v0.29.0 文档线与 Glm5Next SPEC（target v0.34.0 / prior v0.33.0），是版本固定的静态证据，不代表设备或性能结论；以下历史快照与它们分属不同版本，不构成冲突。
+- `vLLM 0.30.0 / PyTorch 2.10.0+metax3.9.0.8` 的 C500 历史调优记录：GLM-5.3-Flash FP8 TP8 仅增加 `VLLM_METAX_FP8_BLOCK_DEQUANT_ACTIVE_EXPERTS=1` 得配对复测中位数 1.3049×、准确率 30/50 不变（profiler 容器退出 137，设备侧执行位置尚未核对）；W8A8 port 基线为 TP8、上下文 2048、序列上限 8、强制 eager，独立 CPU FP32 W8A8 参考前缀 4/Top-5 5。两者均为 **reference_only 历史快照**，复测须重建同轮分母。详见 [c500-serving-tuning-recipes](../../vllm/guides/c500-serving-tuning-recipes.md) 与 [c500-model-porting-baselines](../../vllm/guides/c500-model-porting-baselines.md)。
 
 ## 相关卡
 

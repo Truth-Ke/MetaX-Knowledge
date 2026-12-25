@@ -1,7 +1,7 @@
 ---
 type: Guide
-title: trace-report collect-run 阶段状态机、失败清理与 MACA_VISIBLE_DEVICES=-1 自动选卡
-description: trace-report collect-run 阶段顺序与状态机（validate/sync-scripts/create-run-dir/collect/source-latency/refresh-report/check-report/split-usecases/usecase-source-latency/workflow-summary、needs_llm_followup/finalize-run/sync-artifacts）、失败清理、三工具底层命令、MACA_VISIBLE_DEVICES=-1 自动选卡（MACA_MEM_BUSY_PCT 3.0、mx-smi --show-process/--show-memory、AUTO_SELECT_DEVICE_TIMEOUT_SECONDS 120）与 COLLECT_TIMEOUT_SECONDS 共享预算。
+title: trace-report collect-run 阶段顺序、失败清理与 MACA_VISIBLE_DEVICES=-1 自动选卡
+description: trace-report collect-run 阶段顺序（validate/sync-scripts/create-run-dir/collect/source-latency/refresh-report/check-report/split-usecases/usecase-source-latency）、失败清理、三工具底层命令、MACA_VISIBLE_DEVICES=-1 自动选卡（MACA_MEM_BUSY_PCT 3.0、mx-smi --show-process/--show-memory、AUTO_SELECT_DEVICE_TIMEOUT_SECONDS 120）与 COLLECT_TIMEOUT_SECONDS 共享预算。
 tags:
 - task.lookup
 - task.optimization
@@ -78,9 +78,9 @@ aliases:
 platforms:
 - c500
 claims:
-- id: collect-run-stages-state
+- id: collect-run-stages
   kind: code
-  section: collect-run 阶段状态机与失败清理
+  section: collect-run 阶段顺序与失败清理
   scope:
     platforms:
     - c500
@@ -91,7 +91,7 @@ claims:
   - collection-logs-cleanup
   - skill-contract
   locator: metax_atomic_skills/skills/trace-report/references/trace_report_env.py#L1052-L1211
-  note: 'collect_run 顺序：validate（--config/--set 互斥或建 active config；derive_run_env；_select_collect_device；target preflight）→ sync-scripts → create-run-dir → collect（collect_trace_profile.sh）→ 若 ENABLE_SOURCE_LATENCY=true 则 source-latency（严格输出 md/csv/json）→ refresh-report（以 TRACE_REPORT_REQUIRE_SOURCE_LATENCY_SUMMARY=1 重跑 analyze）→ check-report（require_llm_followup=false）→ split-usecases（仅 metrics_all.collection_scope.mcprofiler_scope=per-kernel-multiple-occurrences 且 kernel name 非空自动触发，命令带 --cycle-kernel-name）→ 若启用 source-latency 则 usecase-source-latency（逐个 generated_reports 生成 source-latency 并刷新报告）→ workflow-summary。任意阶段非零立即返回。收尾状态：collect-run 结束打印 workflow_state: needs_llm_followup、final_diagnosis_target（main report 或 usecases generated_reports）与 required_next_command；finalize-run 追加 LLM 第 9 章并做最终 check-report 后打印 needs_artifact_sync；sync-artifacts 成功才打印 complete；三者缺一不可当最终交付。失败时 stage_error 输出 workflow_stage: collect、workflow_state: failed、failed_stage、error_code、cause_code（具体 [TR-*] 或
+  note: 'collect_run 顺序：validate（--config/--set 互斥或建 active config；derive_run_env；_select_collect_device；target preflight）→ sync-scripts → create-run-dir → collect（collect_trace_profile.sh）→ 若 ENABLE_SOURCE_LATENCY=true 则 source-latency（严格输出 md/csv/json）→ refresh-report（以 TRACE_REPORT_REQUIRE_SOURCE_LATENCY_SUMMARY=1 重跑 analyze）→ check-report（基础检查）→ split-usecases（仅 metrics_all.collection_scope.mcprofiler_scope=per-kernel-multiple-occurrences 且 kernel name 非空自动触发，命令带 --cycle-kernel-name）→ 若启用 source-latency 则 usecase-source-latency（逐个 generated_reports 生成 source-latency 并刷新分析结果）→ 结束。任意阶段非零立即返回。失败时记录 failed_stage、error_code、cause_code（具体 [TR-*] 或
     unknown），并给出 ^## <code>$ -A 12 的局部排查提示。'
 - id: tool-commands-autoselect
   kind: code
@@ -113,17 +113,14 @@ gaps: []
 ---
 ## 直接结论
 
-- `collect-run` 按 `validate → sync-scripts → create-run-dir → collect → [source-latency] → refresh-report → check-report → [split-usecases] → [usecase-source-latency] → workflow-summary` 执行；任一阶段非零立即返回并输出 `failed_stage`/`error_code`/`cause_code`。
-- `collect-run` 成功只到 `workflow_state: needs_llm_followup`；还要 `finalize-run` 追加 LLM 第 9 章并通过最终 check-report，再 `sync-artifacts` 才 `complete`。
+- `collect-run` 按 `validate → sync-scripts → create-run-dir → collect → [source-latency] → refresh-report → check-report → [split-usecases] → [usecase-source-latency]` 执行；任一阶段非零立即返回并输出 `failed_stage`/`error_code`/`cause_code`。
 - 自动选卡（`MACA_VISIBLE_DEVICES=-1`）只基于实时 `mx-smi` 探测，无跨进程 GPU 锁；默认 `MACA_MEM_BUSY_PCT=3.0`、`AUTO_SELECT_DEVICE_TIMEOUT_SECONDS=120`。
 - 三工具共享 `COLLECT_TIMEOUT_SECONDS` 预算；超时清理只删当前失败阶段与 workdir 临时产物，保留已完成阶段 run_dir 产物。
-- 适用范围与依据：C500（MACA）trace-report 阶段状态机与自动选卡；依据固定源仓 trace_report_env.py 与 collect 脚本；自动选卡只查实时 mx-smi、无跨进程锁，未在 C500 实机验证。
+- 适用范围与依据：C500（MACA）trace-report 阶段顺序与自动选卡；依据固定源仓 trace_report_env.py 与 collect 脚本；自动选卡只查实时 mx-smi、无跨进程锁，未在 C500 实机验证。
 
-## collect-run 阶段状态机与失败清理
+## collect-run 阶段顺序与失败清理
 
-- 阶段顺序（`trace_report_env.collect_run`）：`validate` → `sync-scripts` → `create-run-dir` → `collect`（跑底层脚本）→ 若 `ENABLE_SOURCE_LATENCY=true`：`source-latency`（要求 `analysis/source_latency_<tag>.md/.csv/.json` 非空）→ `refresh-report`（以 `TRACE_REPORT_REQUIRE_SOURCE_LATENCY_SUMMARY=1` 运行 `analyze`）→ `check-report`（不要求 LLM 第 9 章）→ `split-usecases`（仅当 `metrics_all.collection_scope.mcprofiler_scope == per-kernel-multiple-occurrences` 且 kernel name 非空，自动带 `--cycle-kernel-name`）→ 若 source-latency 开启：`usecase-source-latency`（遍历 `generated_reports` 生成 per-usecase source-latency 并刷新 usecase 报告）→ `workflow-summary`。任一阶段失败立即返回非零，错误摘要含 `failed_stage`、`error_code`、`cause_code`、日志路径与 `rg -n "^## <code>$" -A 12 reference/09-error-troubleshooting.md` 提示。
-- 状态机：`collect-run` 结束输出 `workflow_state: needs_llm_followup`、`final_diagnosis_target`（主报告或 `usecases generated_reports`）与 `required_next_command`；`finalize-run` 追加 `## 9. LLM Follow-up Diagnosis` 并做最终 `check-report` 后输出 `needs_artifact_sync`；`sync-artifacts` 成功才输出 `workflow_state: complete`。只有 `collect-run` 成功不算完整 workflow。
-- 多 usecase：父报告是 run-level scope/audit；`generated_reports` 非空时 `finalize-run` 需要 `--diagnosis-file`（父 scope 诊断）与 `--diagnosis-dir`（每个 `usecase_XXX.md`），最终 `check-report` 同时校验父报告与全部 generated 报告；缺父诊断文件会直接报错。
+- 阶段顺序（`trace_report_env.collect_run`）：`validate` → `sync-scripts` → `create-run-dir` → `collect`（跑底层脚本）→ 若 `ENABLE_SOURCE_LATENCY=true`：`source-latency`（要求 `analysis/source_latency_<tag>.md/.csv/.json` 非空）→ `refresh-report`（以 `TRACE_REPORT_REQUIRE_SOURCE_LATENCY_SUMMARY=1` 运行 `analyze`）→ `check-report`（基础检查）→ `split-usecases`（仅当 `metrics_all.collection_scope.mcprofiler_scope == per-kernel-multiple-occurrences` 且 kernel name 非空，自动带 `--cycle-kernel-name`）→ 若 source-latency 开启：`usecase-source-latency`（遍历 `generated_reports` 生成 per-usecase source-latency 并刷新 usecase 分析结果）。任一阶段失败立即返回非零，错误摘要含 `failed_stage`、`error_code`、`cause_code`、日志路径与局部排查提示。
 
 ## 三工具底层命令与自动选卡
 
@@ -164,6 +161,5 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u FTP_PROXY \
 - 工具选择入口：[profiling-toolchain](profiling-toolchain.md)
 - collect-run 配置与产物：[trace-report collect-run 配置与产物](trace-report-collect-run-config.md)
 - 原生工具选项与限制：[profiling-native-tools](profiling-native-tools.md)
-- 阶段码/报告质量门：[trace-report 阶段码与报告质量门](../runbooks/trace-report-workflow-report-errors.md)
 - 配置/SSH/目标环境错误：[trace-report 配置 / SSH / 目标环境错误](../runbooks/trace-report-config-ssh-target-errors.md)
 - 采集链路 TR-COL：[trace-report 采集链路错误](../runbooks/trace-report-collect-kernel-errors.md)

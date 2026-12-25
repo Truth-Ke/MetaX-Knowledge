@@ -1,7 +1,7 @@
 ---
 type: Optimization
 title: C500 BF16 MMA GEMM 按 shape 特征的优化 decision playbook 与调参顺序
-description: 从 BF16 MMA GEMM 核静态对比提炼的 9 类 shape 决策、默认骨架、首批动作、BK 与 int4 宽 load 耦合的 LOAD_VEC 规则（含手算例子与 128_512_1124 源文参考值）、宽 N/B_SKEW、9 步调参顺序、大方向提示、C500 约束速查与优化循环/停止条件（含源文口径冲突与未验证边界）。
+description: 从 BF16 MMA GEMM 核静态对比提炼的 9 类 shape 决策、默认骨架、首批动作、BK 与 int4 宽 load 耦合的 LOAD_VEC 规则（含手算例子与 128_512_1124 源文参考值）、宽 N/B_SKEW、9 步调参顺序、大方向提示、C500 约束速查与未验证边界。
 tags:
 - task.optimization
 - task.validation
@@ -10,7 +10,7 @@ tags:
 - topic.memory
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-21'
+updated_at: '2026-12-24'
 sources:
 - key: shape-patterns
   resource: sources/evidence/agent4kernel-gemm/manifest.tsv
@@ -36,11 +36,6 @@ sources:
   resource: sources/evidence/agent4kernel-gemm/manifest.tsv
   observation: obs-agent4kernel-gemm-manifest-20261221
   locator: gemm_kernel_optimize_assistant/readme.md#L58-L87
-  role: reference
-- key: testgen-skill
-  resource: sources/evidence/agent4kernel-gemm/manifest.tsv
-  observation: obs-agent4kernel-gemm-manifest-20261221
-  locator: gemm_kernel_optimize_assistant/skills/gemm_builtin_testgen/SKILL.md#L17-L43
   role: reference
 - key: step02-gen
   resource: sources/evidence/agent4kernel-gemm/manifest.tsv
@@ -110,18 +105,6 @@ claims:
   - optimizer-index
   locator: gemm_kernel_optimize_assistant/skills/gemm_builtin_optimizer/reference/index.md#L59-L116
   note: C500 约束速查与高频模式（含 128_512_1124 源文参考值 7.10x→1.44x）；数值为源文报告，无配套日志/环境记录，不是本卡实测。
-- id: optimization-loop-and-stop-rules
-  kind: doc
-  section: 优化循环协议、停止条件与源文冲突
-  scope:
-    platforms:
-    - c500
-  evidence:
-  - optimizer-skill-main
-  - optimizer-readme
-  - testgen-skill
-  locator: gemm_kernel_optimize_assistant/skills/gemm_builtin_optimizer/SKILL.md#L102-L225
-  note: 优化循环协议：初始化并提交基线、run.sh 500 500 0、trace-report profiling、只改 inc/tmp_use.cuh、每轮 commit、连续 3 次改进<5% 重 profile；停止条件含 runtime_ratio≤0.5 与同句“在 cuBLAS 10%以内”的源文口径冲突。
 - id: vllm-step02-shape-link
   kind: code
   section: 与 vLLM step2 的 shape 筛选/模板演进边界
@@ -154,7 +137,7 @@ claims:
 
 - 先按 shape 特征归类（极小矩阵、窄 N 深 K、浅 K、深 K、中等均衡、宽 N、shared 冲突、A 复用强、Split-K）再选特化方向；默认骨架为 256 threads、2×2 warps、`WARP_TILE_M/N=1`、`OFFSET=0` 双缓冲。
 - `LOAD_VEC = BK / (THREADS_PER_BLOCK / BM)`；`LOAD_VEC >= 8` 必须使用 int4 宽 load，目标是让 `LOAD_VEC=8`。源文 `128_512_1124` 参考表与同 shape 的 256 线程/BM=32 手算存在参数口径冲突（见正文表下说明），引用前须统一线程/BM。
-- 9 步调参顺序、停止条件与源文冲突见下文；源文 ratio 表无配套日志，不能当本卡实测。需要核对 harness 方向/单位时跳转 [gemm-kernel-harness-contract](../../../kernel/shared/guides/gemm-kernel-harness-contract.md)，需要核对 vLLM step2 交接时跳转 [gemm-casegen-ut-contract](../../../inference/vllm/guides/gemm-casegen-ut-contract.md)。
+- 9 步调参顺序见下文；源文 ratio 表无配套日志，不能当本卡实测。需要核对 harness 方向/单位时跳转 [gemm-kernel-harness-contract](../../../kernel/shared/guides/gemm-kernel-harness-contract.md)，需要核对 vLLM step2 交接时跳转 [gemm-casegen-ut-contract](../../../inference/vllm/guides/gemm-casegen-ut-contract.md)。
 
 > 本卡汇总 `gemm-shape-patterns.md`（355 行）与 `gemm_builtin_optimizer` SKILL/readme 的决策表、约束与未决口径，面向 C500 BF16 MMA GEMM 的初始搜索空间。
 
@@ -267,33 +250,6 @@ claims:
 - 如果汇编出现 `ldp` / `stp` 或明显 `.local` 访问，先排查 Private Memory。
 
 高频模式 → 资料：向量化访存（数据连续且对齐）、Block/SM Tiling（Block 内数据复用）、线程粗化（单线程工作量过小）、双缓冲（K-loop 可做稳定流水）、Predicated Load（边界 tile 不规整）、调度约束（汇编 pipeline 气泡）。源文档还给出阅读路径：A 初次接触、B 已有慢 kernel、C 写 BF16/MMA 版本。这些是源文档的阅读索引，具体硬件事实与冲突以 `metax/hardware` 卡为准。
-
-## 优化循环协议、停止条件与源文冲突
-
-### 循环（`SKILL.md:102-203`）
-
-- 输入：`M_N_K`、容器名、`WORK_DIR` 等（源文件含 SSH 账号/密码、主机、本地路径示例，本卡不复制）。
-- 基线验证：执行 `bash run.sh 500 500 0`，输出应含 `<time_cublas>`、`<time_macabuiltin>`、`<runtime_ratio>`、`<precision>True</precision>`；必须编译成功、precision True 且三项可解析，否则停止并报告原因，不进入 trace-report。
-- 基线后调用外部 `trace-report` skill 做 profiling；每次迭代：
-  1. 只改 `inc/tmp_use.cuh`；
-  2. 跑 `bash run.sh 500 500 0`；
-  3. 解析 `<time_macabuiltin>` 与 `<runtime_ratio>`；
-  4. 向 `ITERATIONS.md` 追加假设/结果/分析；
-  5. 强制 `git commit`（每次语义修改独立提交；禁止连续多次修改只提交一次、禁止复用旧 benchmark、禁止只改 ITERATIONS 不提交；bench 与 commit 之间不 profiling/不读文件）。
-- **停滞处理**：连续 3 次迭代改进 <5% 时重新调用 `trace-report`（使用新的 run 目录），再读诊断报告与大方向表；若调参反复无突破，从大方向表选与瓶颈匹配的方向，尝试后无论成败都重新 benchmark 并记录。
-- **停止条件**：
-  1. 达成目标：原文写 `runtime_ratio ≤ 0.5 (在 cuBLAS 10%以内)`；
-  2. 有证据的停滞：30 次迭代无改进 + profiling 显示已达物理极限；
-  3. 方向耗尽：`ITERATIONS.md` 记录 30+ 个不同方向。
-- **最终 HEAD**：读 ITERATIONS 找最佳迭代；若最佳≠最新，`git checkout <最佳sha> -- inc/tmp_use.cuh`，重跑 `run.sh 500 500 0`，提交 `[final]`。
-
-### 源文冲突与坑
-
-- **停止目标口径冲突**：`runtime_ratio = MACA Builtin 耗时 / 参考基线耗时`，若 <1 表示更快；`≤0.5` 意味着耗时约为基线一半（约 2× 加速），而同句括号写“在 cuBLAS 10%以内”通常应接近 0.9–1.1。源文两者字面不一致，本卡不替它选边，落地前向源维护者确认阈值定义。
-- **停滞阈值漂移**：`readme.md:87` 写“连续改进 <5% 时重新 profiling”，`SKILL.md:186` 写“连续 3 次迭代改进 <5% 时重新调用 trace-report”；两处表述不同。
-- **readme 比值表**：`readme.md:62-78` 定义 `runtime_ratio = MACA Builtin 耗时 / cuBLAS 耗时, <1 表示快于 cuBLAS`；列出 11 行 ratio 0.66–1.98（最小为 5000_128_32=0.66；示例 1500_256_40=0.68、64_64_64=0.69、128_512_1124=1.06、300_5000_256=1.98），标注模型 `deepseek-v4-pro`。源仓无配套日志/环境/编译器版本，只能当 source-reported/unverified-measured，不是本卡实测，也不能推到其他 shape。表内列名 `cuBLAS` 是源文指标名（参考基线库），本卡不据此推断其他厂商行为。
-- **testgen 约束**（`gemm_builtin_testgen/SKILL.md:17-43`）：按 `M_N_K` 复制整套 `64_64_64` 模板到固定工作区；只改 `src/tmp_test.cu` 中 `main()` 的 `ResultStruct result = test_bf16gemm(...)` 三个整数为 M,N,K；不要擅自改 `run.sh`、`Makefile`、`inc/tmp_use.cuh`、`inc/tmp_ori.cuh`（除非为新目录修路径）；在容器中跑 `bash run.sh 10 100 0`，能编译并输出 `<time_cublas>`、`<time_macabuiltin>`、`<runtime_ratio>`、`<precision>` 才算完成。源文中的固定绝对路径与容器名是环境特定值，本卡不记录。
-- **敏感信息**：源 SKILL/readme 含账号、密码、主机与本地路径；本卡已全部剔除，只保留流程与约束。
 
 ## 与 vLLM step2 的 shape 筛选/模板演进边界
 

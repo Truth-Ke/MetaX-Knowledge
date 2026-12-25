@@ -8,6 +8,7 @@ import sqlite3
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from . import textmatch as _textmatch
 from .index import open_valid_index, status_info
 from .loader import (
     KnowledgeError,
@@ -15,13 +16,23 @@ from .loader import (
     normalize_status,
     platform_values,
 )
+from .scope import evaluate_scope_states, scope_applies
 from .textmatch import (
     ASCII_TOKEN_RE,
+    FIELD_ORDER,
+    LEGACY_EXACT_SCORE,
     TEXT_TOKEN_RE,
     QueryPlan,
+    alias_cardinality,
     cjk_ignored_token as _cjk_ignored_token,
-    score_fields,
+    compose_normalized_score,
+    exact_match_kind,
+    expand_code_subtokens,
+    field_token_length,
+    prune_ranked_scores,
+    score_fields_detailed,
 )
+from .verify import UNVERIFIED_WARNING, VERIFICATION_SCORE_MULT, card_verification_level
 
 SCHEMA_VERSION = "metax-knowledge.cli.v1"
 LOCAL_ONLY_WARNING = (
@@ -29,7 +40,16 @@ LOCAL_ONLY_WARNING = (
     "(local_only 标记：来源许可/访问元数据受限或未知)"
 )
 SHA_PREFIX_RE = re.compile(r"^[0-9a-f]{7,40}$")
-LEVEL_RANK = {"alias": 0, "symbol": 0, "exact": 0, "title": 1, "filter": 2, "candidate": 3, "operator_usage": 4, "body": 4, None: 5}
+LEVEL_RANK = {
+    "alias": 0, "symbol": 0, "exact": 0, "title": 1, "tag": 2, "filter": 2,
+    "description": 3, "candidate": 3, "constraints": 4, "id": 4,
+    "operator_usage": 5, "body": 5, None: 6,
+}
+SCOPE_FILTER_KEYS = ("platform", "branch", "framework", "sdk", "commit")
+DRAFT_ALL_SCORE_MULT = 0.85
+DRAFT_HINT_TOP_SCORE = 0.25
+DRAFT_HINT_SCORE = 0.20
+DRAFT_HINT_LIMIT = 3
 
 
 def _j(value):
@@ -76,9 +96,23 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
             if val not in allowed:
                 raise KnowledgeError(f"arg.unknown_{err}", f"unknown {key}: {val}", hint=f"已登记值：{', '.join(sorted(allowed))}", exit_code=2)
             out[key] = val
-    if {"domain", "technology", "profile"} <= out.keys():
-        if not any(r["domain"] == out["domain"] and r["technology"] == out["technology"] and out["profile"] in r["profiles"] for r in repo.gov["routes"]):
-            raise KnowledgeError("arg.illegal_route_filter", "domain/technology/profile combination is not registered", hint="检查 registries/routes.yaml", exit_code=2)
+    route_keys = [k for k in ("domain", "technology", "profile") if k in out]
+    if len(route_keys) >= 2:
+        def _route_ok(route: dict) -> bool:
+            if "domain" in out and route.get("domain") != out["domain"]:
+                return False
+            if "technology" in out and route.get("technology") != out["technology"]:
+                return False
+            if "profile" in out and out["profile"] not in (route.get("profiles") or []):
+                return False
+            return True
+        if not any(_route_ok(r) for r in repo.gov["routes"]):
+            raise KnowledgeError(
+                "arg.illegal_route_filter",
+                f"{'/'.join(route_keys)} combination is not registered",
+                hint=f"检查 registries/routes.yaml（{', '.join(route_keys)}）",
+                exit_code=2,
+            )
     if raw.get("platform") is not None:
         val = str(raw["platform"]).strip().lower()
         if val not in values.get("platforms", []):
@@ -101,6 +135,27 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         if not SHA_PREFIX_RE.match(val):
             raise KnowledgeError("arg.invalid_commit", f"invalid commit filter: {val}", hint="使用 7–40 位小写十六进制 SHA", exit_code=2)
         out["commit"] = val
+    if raw.get("tags") is not None or raw.get("tag") is not None:
+        raw_tags = raw.get("tags") if raw.get("tags") is not None else raw.get("tag")
+        if isinstance(raw_tags, str):
+            raw_tags = [raw_tags]
+        registered = repo.gov.get("tags") or {}
+        normalized_tags: list[str] = []
+        for item in raw_tags or []:
+            tag = str(item).strip()
+            if not tag:
+                continue
+            if tag not in registered:
+                raise KnowledgeError(
+                    "arg.unknown_tag",
+                    f"unknown tag: {tag}",
+                    hint=f"已登记标签见 governance/registries/tags.yaml（{len(registered)} 项）",
+                    exit_code=2,
+                )
+            if tag not in normalized_tags:
+                normalized_tags.append(tag)
+        if normalized_tags:
+            out["tags"] = normalized_tags
     if raw.get("operator") is not None:
         out["operator"] = str(raw["operator"]).strip()
     contracts = {}
@@ -119,53 +174,35 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         out["strict"] = True
     status_view = raw.get("status") or "stable"
     out["status"] = normalize_status(status_view)
-    if not allow_empty and not any(k in out for k in ("query", "domain", "technology", "profile", "platform", "branch", "framework", "sdk", "commit", "operator", "contracts")):
-        raise KnowledgeError("arg.empty_query", "search requires text or at least one filter", hint="提供 query 或 --domain/--platform/--operator 等过滤条件", exit_code=2)
+    if not allow_empty and not any(k in out for k in ("query", "domain", "technology", "profile", "platform", "branch", "framework", "sdk", "commit", "operator", "contracts", "tags")):
+        raise KnowledgeError("arg.empty_query", "search requires text or at least one filter", hint="提供 query 或 --domain/--platform/--operator/--tag 等过滤条件", exit_code=2)
     return out
 
 
 def _visible(card_row, status_filter: str) -> bool:
     if status_filter == "stable":
         return card_row["status"] == "stable" and card_row["workflow_stage"] == "stable"
+    if status_filter == "all":
+        return _visible(card_row, "stable") or card_row["status"] == "draft"
     return card_row["status"] == status_filter
 
 
 def _scope_match(claim_scope: dict, filters: dict, repo) -> bool:
-    values = _register_values(repo)
-    if "platform" in filters:
-        plats = platform_values(claim_scope.get("platforms", "unknown"))
-        if "unknown" in plats or not plats:
-            return False
-        if "any" not in plats and filters["platform"] not in plats:
-            return False
-    if "branch" in filters:
-        br = claim_scope.get("branch")
-        if not br or br in ("unknown", "any"):
-            return False
-        try:
-            br = normalize_branch(str(br), repo.gov)
-        except KnowledgeError:
-            return False
-        if br != filters["branch"]:
-            return False
-    if "framework" in filters:
-        fw = claim_scope.get("framework")
-        if not fw or fw == "unknown":
-            return False
-        if fw != "any" and fw != filters["framework"]:
-            return False
-    if "sdk" in filters:
-        sdk = claim_scope.get("sdk")
-        if not sdk:
-            return False
-        vals = sdk if isinstance(sdk, list) else [sdk]
-        if "any" not in vals and filters["sdk"] not in vals:
-            return False
-    if "commit" in filters:
-        c = str(claim_scope.get("commit") or "")
-        if not c or not (c.startswith(filters["commit"]) or filters["commit"].startswith(c)):
-            return False
-    return True
+    """Delegate claim scope matching to the canonical 3-state evaluator.
+
+    Only an overall ``match`` state passes; ``conflict`` and ``unknown`` are
+    both rejected (preserving strict platform/branch/framework/sdk/commit semantics).
+    """
+    query_scope = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+    if not query_scope:
+        return True
+    states = evaluate_scope_states(
+        claim_scope,
+        query_scope,
+        gov=repo.gov,
+        dims=SCOPE_FILTER_KEYS,
+    )
+    return states["state"] == "match"
 
 
 def _claim_evidence_status(claim, source_refs: list[dict]) -> dict:
@@ -256,8 +293,20 @@ def _claim_relevant_to_contracts(claim_id: str, contract_ids: set[str], variant_
     return True
 
 
+def _operator_matches(contract_operator, operator_filter) -> bool:
+    """Case-insensitive match against a contract operator or compound alternatives."""
+    wanted = str(operator_filter or "").strip().casefold()
+    if not wanted:
+        return True
+    value = str(contract_operator or "").strip().casefold()
+    if value == wanted:
+        return True
+    tokens = [tok.strip() for tok in re.split(r"[|/]", value) if tok.strip()]
+    return wanted in tokens
+
+
 def _match_contract(contract: dict, operator_filter, req_contracts: dict):
-    if operator_filter and contract["operator"] != operator_filter:
+    if operator_filter and not _operator_matches(contract["operator"], operator_filter):
         return None
     match = _j(contract["match_json"]) or {}
     pending = _j(contract["pending_json"]) or []
@@ -278,86 +327,278 @@ def _match_contract(contract: dict, operator_filter, req_contracts: dict):
 
 
 def _bundle_fields(bundle: dict) -> dict[str, str]:
-    """Lowercased searchable fields for one card bundle."""
+    """Lowercased searchable fields (plus code sub-token fields) for one card bundle."""
     fm = bundle["fm"]
     aliases = [str(a) for a in fm.get("aliases") or []]
     constraints = [str(x) for x in fm.get("constraints") or []]
+    tags = [str(t) for t in fm.get("tags") or []]
     symbols = [str(x) for x in fm.get("public_api") or []]
     symbols += [str(c["operator"]) for c in bundle["contracts"]]
     symbols += [str(v["variant_id"]) for v in bundle["variants"]]
     symbols += [str(cl["claim_id"]) for cl in bundle["claims"]]
+    raw_fields = {
+        "symbol": "\n".join(symbols),
+        "alias_exact": "\n".join(aliases),
+        "alias": " ".join(aliases),
+        "title": str(fm.get("title", "")),
+        "description": str(fm.get("description", "")),
+        "tags": " ".join(tags),
+        "constraints": " ".join(constraints),
+        "body": str(bundle["card"]["body"]),
+        "id": str(bundle["card"]["id"]),
+    }
+    fields = {key: value.casefold() for key, value in raw_fields.items()}
+    for key, value in raw_fields.items():
+        sub_tokens = expand_code_subtokens(value)
+        if sub_tokens:
+            fields[key + "_sub"] = sub_tokens.casefold()
+        fields[key + "_cased"] = value
+    return fields
+
+
+def _bundle_field_lengths(fields: dict[str, str]) -> dict[str, float]:
     return {
-        "symbol": "\n".join(s.casefold() for s in symbols),
-        "alias_exact": "\n".join(a.casefold() for a in aliases),
-        "alias": " ".join(aliases).casefold(),
-        "title": str(fm.get("title", "")).casefold(),
-        "description": str(fm.get("description", "")).casefold(),
-        "tags": "",
-        "constraints": " ".join(constraints).casefold(),
-        "body": str(bundle["card"]["body"]).casefold(),
-        "id": str(bundle["card"]["id"]).casefold(),
+        key: field_token_length(fields.get(key) or "")
+        for key in FIELD_ORDER
     }
 
 
-def _text_score(bundle: dict, query: str, plan: QueryPlan | None = None):
+def _text_score_detailed(
+    bundle: dict,
+    query: str,
+    plan: QueryPlan | None = None,
+    *,
+    fields: dict[str, str] | None = None,
+    alias_df: dict[str, int] | None = None,
+) -> dict:
+    """Full text-scoring detail: lexically normalized score, exact tier and basis."""
     q = query.strip().casefold()
     tokens = TEXT_TOKEN_RE.findall(q)
     if tokens and not any(
         ASCII_TOKEN_RE.match(tok) or not _cjk_ignored_token(tok) for tok in tokens
     ):
-        return 0.0, None
-    fm = bundle["fm"]
-    aliases = [str(a).casefold() for a in fm.get("aliases") or []]
-    symbols = [str(x).casefold() for x in fm.get("public_api") or []]
-    symbols += [str(c["operator"]).casefold() for c in bundle["contracts"]]
-    symbols += [str(v["variant_id"]).casefold() for v in bundle["variants"]]
-    symbols += [str(cl["claim_id"]).casefold() for cl in bundle["claims"]]
-    title = str(fm.get("title", "")).casefold()
-    if q:
-        if any(q == a for a in aliases):
-            return 100.0, "alias"
-        if any(q == s for s in symbols):
-            return 90.0, "symbol"
-        if q == title:
-            return 70.0, "title"
+        return {
+            "exact_kind": None, "raw_score": 0.0, "s_lex": 0.0,
+            "match_level": None, "match_basis": [],
+        }
+    if fields is None:
+        fields = _bundle_fields(bundle)
     if plan is None:
         plan = QueryPlan(query, texts=None)
-    return score_fields(plan, _bundle_fields(bundle))
+    raw_score, level, basis = score_fields_detailed(plan, fields)
+    s_lex = plan.normalize(raw_score) if raw_score > 0 else 0.0
+    exact_kind = exact_match_kind(query, fields, alias_df=alias_df)
+    if exact_kind:
+        merged_basis = [exact_kind] + [tier for tier in basis if tier != exact_kind]
+        return {
+            "exact_kind": exact_kind,
+            "raw_score": raw_score,
+            "s_lex": s_lex,
+            "match_level": exact_kind,
+            "match_basis": merged_basis,
+        }
+    return {
+        "exact_kind": None,
+        "raw_score": raw_score,
+        "s_lex": s_lex,
+        "match_level": level,
+        "match_basis": basis,
+    }
 
 
-def cmd_search(root: Path, raw_filters: dict, *, limit: int = 20) -> dict:
+def _text_score(bundle: dict, query: str, plan: QueryPlan | None = None):
+    """Backward-compatible tuple score: legacy exact scale or raw lexical score."""
+    detail = _text_score_detailed(bundle, query, plan)
+    if detail["exact_kind"]:
+        return (
+            LEGACY_EXACT_SCORE[detail["exact_kind"]],
+            detail["match_level"],
+            detail["match_basis"],
+        )
+    return detail["raw_score"], detail["match_level"], detail["match_basis"]
+
+
+def _row_tags(row) -> set[str]:
+    raw_tags = row.get("tags_json") if hasattr(row, "get") else None
+    values = None
+    if raw_tags not in (None, ""):
+        try:
+            parsed = json.loads(raw_tags)
+            if isinstance(parsed, list):
+                values = parsed
+        except (TypeError, ValueError):
+            values = None
+    if values is None:
+        try:
+            fm = json.loads(row.get("fm_json") or "{}")
+        except (TypeError, ValueError):
+            fm = {}
+        values = fm.get("tags") or []
+    return {str(tag).casefold() for tag in values}
+
+
+def _row_passes_metadata(row, filters: dict, required_tags: set[str], status_filter: str) -> bool:
+    if not _visible(row, status_filter):
+        return False
+    if "domain" in filters and row["domain"] != filters["domain"]:
+        return False
+    if "technology" in filters and row["technology"] != filters["technology"]:
+        return False
+    if "profile" in filters and row["profile"] != filters["profile"]:
+        return False
+    if required_tags and not required_tags <= _row_tags(row):
+        return False
+    return True
+
+
+def _load_active_exclusions(knowledge_home, apply_exclusions, warnings: list[str]) -> list[dict]:
+    if apply_exclusions is False:
+        return []
+    try:
+        from .online import list_offline_exclusions
+    except Exception:
+        return []
+    try:
+        return list_offline_exclusions(status="active", limit=1000, knowledge_home=knowledge_home)
+    except sqlite3.Error as exc:
+        warning = f"online_exclusions_unavailable:{exc}"
+        if warning not in warnings:
+            warnings.append(warning)
+        return []
+
+
+def _match_active_exclusion(row, exclusions: list[dict], query_scope: dict, repo):
+    if not exclusions:
+        return None
+    for ex in exclusions:
+        if ex.get("card_id") != row["id"] or ex.get("card_sha256") != row["sha256"]:
+            continue
+        if scope_applies(ex.get("scope") or {}, query_scope, gov=repo.gov):
+            return ex
+    return None
+
+
+def _exclusion_record(row, ex: dict) -> dict:
+    return {
+        "card_id": row["id"],
+        "card_sha256": row["sha256"],
+        "exclusion_id": ex.get("exclusion_id"),
+        "scope": ex.get("scope") or {},
+        "rationale": ex.get("rationale"),
+        "audit_id": ex.get("audit_id"),
+        "status": "excluded",
+    }
+
+
+def cmd_search(
+    root: Path,
+    raw_filters: dict,
+    *,
+    limit: int = 20,
+    knowledge_home=None,
+    apply_exclusions=None,
+) -> dict:
     con, meta, repo = open_valid_index(root)
     try:
         filters = normalize_filters(raw_filters, repo)
         cards_rows = _rows(con, "SELECT * FROM cards")
-        return _search_core(repo, cards_rows, lambda row: _card_bundle(con, row), filters, limit=limit)
+        return _search_core(
+            repo, cards_rows, lambda row: _card_bundle(con, row), filters,
+            limit=limit, knowledge_home=knowledge_home, apply_exclusions=apply_exclusions,
+        )
     finally:
         con.close()
 
 
-def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_texts=None):
+def _search_core(
+    repo,
+    cards_rows,
+    bundle_getter,
+    filters,
+    *,
+    limit=20,
+    query_texts=None,
+    knowledge_home=None,
+    apply_exclusions=None,
+    fields_getter=None,
+    fields_lengths_getter=None,
+    plan_override=None,
+    plan_cls=None,
+):
     has_contract_query = "operator" in filters or "contracts" in filters
     status_filter = filters["status"]
     warnings = []
     local_only_ids = []
-    if query_texts is None:
-        query_texts = [row["search_text"].lower() for row in cards_rows] if "query" in filters else None
-    query_plan = (
-        QueryPlan(filters["query"], query_texts)
-        if "query" in filters else None
-    )
-    hits = []
+    excluded_offline: list[dict] = []
+    required_tags = {str(tag).casefold() for tag in (filters.get("tags") or [])}
+    scope_filters = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+    exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
+
+    # Filter by visibility/domain/technology/profile/tags/exclusions FIRST so
+    # QueryPlan corpus statistics only see the filtered visible subset.
+    filtered_rows = []
     for row in cards_rows:
-        if not _visible(row, status_filter):
+        if not _row_passes_metadata(row, filters, required_tags, status_filter):
             continue
-        if "domain" in filters and row["domain"] != filters["domain"]:
+        ex = _match_active_exclusion(row, exclusions, scope_filters, repo)
+        if ex is not None:
+            excluded_offline.append(_exclusion_record(row, ex))
+            warning = f"offline_excluded:{row['id']}:{str(row['sha256'])[:12]}:{ex.get('exclusion_id')}"
+            if warning not in warnings:
+                warnings.append(warning)
             continue
-        if "technology" in filters and row["technology"] != filters["technology"]:
-            continue
-        if "profile" in filters and row["profile"] != filters["profile"]:
-            continue
+        filtered_rows.append(row)
+
+    # Scope filtering also happens before corpus statistics are computed.
+    scoped_rows = []
+    bundles: dict[str, dict] = {}
+    fields_by_id: dict[str, dict[str, str]] = {}
+    lengths_by_id: dict[str, dict[str, float]] = {}
+    for row in filtered_rows:
         bundle = bundle_getter(row)
-        scope_filters = {k: filters[k] for k in ("platform", "branch", "framework", "sdk", "commit") if k in filters}
+        if scope_filters and not any(
+            _scope_match(_j(cl["scope_json"]) or {}, scope_filters, repo)
+            for cl in bundle["claims"]
+        ):
+            continue
+        bundles[row["id"]] = bundle
+        cid = row["id"]
+        if fields_getter is not None:
+            fields = fields_getter(row)
+        else:
+            fields = fields_by_id.get(cid)
+            if fields is None:
+                fields = _bundle_fields(bundle)
+        fields_by_id[cid] = fields
+        if "query" in filters:
+            if fields_lengths_getter is not None:
+                lengths = fields_lengths_getter(row)
+            else:
+                lengths = lengths_by_id.get(cid)
+                if lengths is None:
+                    lengths = _bundle_field_lengths(fields)
+            lengths_by_id[cid] = lengths
+        scoped_rows.append(row)
+    candidate_rows = scoped_rows
+    alias_df = (
+        alias_cardinality(bundles[row["id"]]["fm"].get("aliases") for row in candidate_rows)
+        if "query" in filters
+        else {}
+    )
+
+    query_plan = plan_override
+    if "query" in filters and query_plan is None:
+        subset_texts = [row["search_text"].lower() for row in candidate_rows]
+        subset_lengths = [lengths_by_id[row["id"]] for row in candidate_rows]
+        plan_builder = plan_cls or QueryPlan
+        query_plan = plan_builder(
+            filters["query"], subset_texts, field_lengths=subset_lengths
+        )
+
+    hits = []
+    for row in candidate_rows:
+        bundle = bundles[row["id"]]
+        fields = fields_by_id[row["id"]]
         req_contracts = filters.get("contracts") or {}
         operator_filter = filters.get("operator")
         usage_mode = bool(operator_filter) and not req_contracts and not filters.get("strict")
@@ -431,21 +672,25 @@ def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_te
             variant_set = set()
             pending = []
             level = "operator_usage"
+
+        text_detail = None
         if has_contract_query:
             if not contract_matched and not usage_matches:
                 continue
             if "query" in filters:
-                score, _ = _text_score(bundle, filters["query"], query_plan)
-                if score <= 0:
+                text_detail = _text_score_detailed(bundle, filters["query"], query_plan, fields=fields, alias_df=alias_df)
+                if text_detail["exact_kind"] is None and text_detail["raw_score"] <= 0:
                     continue
         else:
             if "query" in filters:
-                score, level = _text_score(bundle, filters["query"], query_plan)
-                if score <= 0:
+                text_detail = _text_score_detailed(bundle, filters["query"], query_plan, fields=fields, alias_df=alias_df)
+                if text_detail["exact_kind"] is None and text_detail["raw_score"] <= 0:
                     continue
+                level = text_detail["match_level"]
             else:
-                score, level = 1.0, "filter"
+                level = "filter"
             variant_ids = sorted({v["variant_id"] for v in bundle["variants"] if _variant_matches(v, filters, None)})
+
         matched_claims = []
         blocked_keys = []
         if contract_matched:
@@ -464,7 +709,6 @@ def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_te
             blocked_keys += ev["blocked_keys"]
         if (scope_filters or bundle["claims"]) and not matched_claims:
             continue
-        # pending markers from blocked evidence in matched claims
         pending = list(dict.fromkeys(pending + [f"evidence_blocked:{k}" for k in sorted(set(blocked_keys))]))
         evidence_keys = sorted({k for cl in matched_claims for k in (_j(cl["evidence_json"]) or [])})
         matched_claim_ids = [cl["claim_id"] for cl in matched_claims]
@@ -472,12 +716,49 @@ def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_te
         local_only = bundle["fm"].get("local_only") is True
         if local_only:
             local_only_ids.append(row["id"])
+        verification_level = card_verification_level(bundle["fm"], bundle["claims"])
+        if text_detail is not None:
+            exact_kind = text_detail["exact_kind"]
+            if not has_contract_query and exact_kind in ("alias", "symbol"):
+                mult = 1.0
+            else:
+                mult = VERIFICATION_SCORE_MULT.get(verification_level, 1.0)
+            effective_score = compose_normalized_score(text_detail["s_lex"], exact_kind, mult)
+            rank_score = float(text_detail["raw_score"])
+            if status_filter == "all" and row["status"] == "draft":
+                effective_score *= DRAFT_ALL_SCORE_MULT
+                rank_score *= DRAFT_ALL_SCORE_MULT
+            if has_contract_query:
+                basis = [f"contract:{level}"] if contract_matched else ["operator_usage"]
+                if filters.get("tags"):
+                    basis.append("tag")
+                exact_flag = False
+            else:
+                basis = list(text_detail["match_basis"])
+                if filters.get("tags") and "tag" not in basis:
+                    basis.append("tag")
+                exact_flag = bool(exact_kind)
+        else:
+            effective_score = 1.0
+            rank_score = 1.0
+            if status_filter == "all" and row["status"] == "draft":
+                effective_score *= DRAFT_ALL_SCORE_MULT
+                rank_score *= DRAFT_ALL_SCORE_MULT
+            if has_contract_query:
+                basis = [f"contract:{level}"] if contract_matched else ["operator_usage"]
+                if filters.get("tags"):
+                    basis.append("tag")
+            else:
+                basis = (["tag"] if filters.get("tags") else []) + ["filter"]
+            exact_flag = False
         hits.append({
             "id": row["id"],
             "title": row["title"],
             "status": row["status"],
             "local_only": local_only,
             "distribution_scope": "local_only" if local_only else "normal",
+            "verification_level": verification_level,
+            "unverified": verification_level == "unverified",
             "card_sha256": row["sha256"],
             "matched_claims": matched_claim_ids,
             "matched_contracts": matched_contracts,
@@ -485,26 +766,88 @@ def _search_core(repo, cards_rows, bundle_getter, filters, *, limit=20, query_te
             "matched_operator_usages": usage_matches,
             "operator_usage_only": bool(usage_matches) and not contract_matched,
             "match_level": level,
+            "match_basis": basis,
             "pending": pending,
             "evidence_keys": evidence_keys,
             "workflow_stage": row["workflow_stage"],
-            "_score": score if has_contract_query or "query" in filters else 1.0,
+            "_score": effective_score,
+            "_rank_score": rank_score,
+            "_exact": exact_flag,
         })
-    hits.sort(key=lambda h: (-h["_score"], LEVEL_RANK.get(h["match_level"], 5), h["id"]))
+    hits.sort(key=lambda h: (
+        -h["_score"],
+        0 if h["status"] == "stable" else 1,
+        -h.get("_rank_score", 0.0),
+        LEVEL_RANK.get(h["match_level"], 6), h["id"],
+    ))
+    unpruned_total = len(hits)
+    if "query" in filters and hits:
+        single_unit = bool(query_plan is not None and query_plan.is_single_short)
+        hits = prune_ranked_scores(
+            hits,
+            lambda h: h["_score"],
+            exact_fn=lambda h: bool(h.get("_exact")),
+            single_unit=single_unit,
+        )
+    pruned_count = max(0, unpruned_total - len(hits))
     for h in hits:
-        h.pop("_score", None)
+        h["score"] = round(float(h.pop("_score", 0.0)), 4)
+        h.pop("_rank_score", None)
+        h.pop("_exact", None)
     total = len(hits)
     hits = hits[: max(0, int(limit))]
     usage_hit_ids = sorted(h["id"] for h in hits if h.get("operator_usage_only"))
     visible_local_only_ids = sorted(h["id"] for h in hits if h.get("local_only"))
     if visible_local_only_ids:
         warnings.append(f"{LOCAL_ONLY_WARNING}: {', '.join(visible_local_only_ids)}")
+    visible_unverified_ids = sorted(h["id"] for h in hits if h.get("unverified"))
+    if visible_unverified_ids:
+        warnings.append(f"{UNVERIFIED_WARNING}: {', '.join(visible_unverified_ids)}")
+    draft_hints: list[dict] = []
+    if (
+        status_filter == "stable"
+        and "query" in filters
+        and (not hits or hits[0]["score"] < DRAFT_HINT_TOP_SCORE)
+    ):
+        draft_result = _search_core(
+            repo, cards_rows, bundle_getter, {**filters, "status": "draft"},
+            limit=DRAFT_HINT_LIMIT,
+            query_texts=query_texts,
+            knowledge_home=knowledge_home,
+            apply_exclusions=apply_exclusions,
+            fields_getter=fields_getter,
+            fields_lengths_getter=fields_lengths_getter,
+            plan_override=None,
+            plan_cls=_textmatch.QueryPlan,
+        )
+        for h in draft_result["hits"]:
+            if h["score"] < DRAFT_HINT_SCORE:
+                break
+            draft_hints.append({
+                "id": h["id"],
+                "title": h["title"],
+                "score": h["score"],
+                "local_only": h.get("local_only", False),
+            })
+            if len(draft_hints) >= DRAFT_HINT_LIMIT:
+                break
+        if draft_hints:
+            warnings.append(
+                "matching draft cards exist "
+                f"(top: {draft_hints[0]['id']}); re-run with --status draft "
+                "or --status all to inspect unverified drafts"
+            )
     return {
         "hits": hits,
+        "draft_hints": draft_hints,
         "total": total,
+        "unpruned_total": unpruned_total,
+        "pruned_count": pruned_count,
         "status_view": status_filter,
         "usage_hit_ids": usage_hit_ids,
         "local_only_hit_ids": visible_local_only_ids,
+        "unverified_hit_ids": visible_unverified_ids,
+        "excluded_offline": excluded_offline,
         "warnings": warnings,
     }
 
@@ -553,13 +896,18 @@ def _read_card(row, bundle: dict) -> dict:
             entry["operator_usages"] = usages
         claims_out.append(entry)
     local_only = bundle["fm"].get("local_only") is True
+    verification_level = card_verification_level(bundle["fm"], bundle["claims"])
     warnings = [f"{LOCAL_ONLY_WARNING}: {cid}"] if local_only else []
+    if verification_level == "unverified":
+        warnings.append(f"{UNVERIFIED_WARNING}: {cid}")
     return {
         "id": cid,
         "path": row["path"],
         "status": row["status"],
         "local_only": local_only,
         "distribution_scope": "local_only" if local_only else "normal",
+        "verification_level": verification_level,
+        "unverified": verification_level == "unverified",
         "workflow_stage": row["workflow_stage"],
         "card_sha256": row["sha256"],
         "frontmatter": bundle["fm"],
@@ -669,31 +1017,53 @@ def cmd_related(root: Path, ref: str, status: str | None = None, hops: int = 1) 
         con.close()
 
 
-def cmd_matrix(root: Path, raw_filters: dict) -> dict:
+def cmd_matrix(
+    root: Path,
+    raw_filters: dict,
+    *,
+    knowledge_home=None,
+    apply_exclusions=None,
+) -> dict:
     con, meta, repo = open_valid_index(root)
     try:
         filters = normalize_filters(raw_filters, repo, allow_empty=True)
         status_filter = filters["status"]
-        query_plan = None
-        if "query" in filters:
-            all_rows = _rows(con, "SELECT search_text FROM cards")
-            query_plan = QueryPlan(filters["query"], [r["search_text"].lower() for r in all_rows])
-        rows = []
+        required_tags = {str(tag).casefold() for tag in (filters.get("tags") or [])}
+        scope_filters = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+        warnings: list[str] = []
+        exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
+        candidates = []
         for row in _rows(con, "SELECT * FROM cards WHERE type='Capability' ORDER BY id"):
-            if not _visible(row, status_filter):
+            if not _row_passes_metadata(row, filters, required_tags, status_filter):
                 continue
-            if "domain" in filters and row["domain"] != filters["domain"]:
+            if _match_active_exclusion(row, exclusions, scope_filters, repo) is not None:
                 continue
-            if "technology" in filters and row["technology"] != filters["technology"]:
-                continue
-            if "profile" in filters and row["profile"] != filters["profile"]:
-                continue
-            if "query" in filters:
-                score, _ = _text_score(_card_bundle(con, row), filters["query"], query_plan)
-                if score <= 0:
-                    continue
             bundle = _card_bundle(con, row)
-            scope_filters = {k: filters[k] for k in ("platform", "branch", "framework", "sdk", "commit") if k in filters}
+            if scope_filters and not any(
+                _scope_match(_j(cl["scope_json"]) or {}, scope_filters, repo)
+                for cl in bundle["claims"]
+            ):
+                continue
+            candidates.append((row, bundle, _bundle_fields(bundle)))
+        query_plan = None
+        alias_df = {}
+        if "query" in filters:
+            query_plan = QueryPlan(
+                filters["query"],
+                [row["search_text"].lower() for row, _b, _f in candidates],
+                field_lengths=[_bundle_field_lengths(fields) for _r, _b, fields in candidates],
+            )
+            alias_df = alias_cardinality(
+                bundle["fm"].get("aliases") for _r, bundle, _f in candidates
+            )
+        rows_out = []
+        for row, bundle, fields in candidates:
+            if "query" in filters:
+                detail = _text_score_detailed(
+                    bundle, filters["query"], query_plan, fields=fields, alias_df=alias_df
+                )
+                if detail["exact_kind"] is None and detail["raw_score"] <= 0:
+                    continue
             scopes = []
             for cl in bundle["claims"]:
                 sc = _j(cl["scope_json"]) or {}
@@ -707,7 +1077,7 @@ def cmd_matrix(root: Path, raw_filters: dict) -> dict:
                 {"key": r["source_key"], "snapshot": r["snapshot"], "observation": r["observation"], "verification": r["verification_status"]}
                 for r in bundle["source_refs"]
             ]
-            rows.append({
+            rows_out.append({
                 "id": row["id"],
                 "support_status": fm.get("support_status"),
                 "scope": scopes,
@@ -717,47 +1087,111 @@ def cmd_matrix(root: Path, raw_filters: dict) -> dict:
                 "gaps": fm.get("gaps") or [],
                 "workflow_stage": row["workflow_stage"],
             })
-        return {"rows": rows, "total": len(rows), "status_view": status_filter}
+        return {"rows": rows_out, "total": len(rows_out), "status_view": status_filter}
     finally:
         con.close()
 
 
-def cmd_discover(root: Path, raw_filters: dict) -> dict:
+def cmd_discover(
+    root: Path,
+    raw_filters: dict,
+    *,
+    knowledge_home=None,
+    apply_exclusions=None,
+) -> dict:
     con, meta, repo = open_valid_index(root)
     try:
         filters = normalize_filters(raw_filters, repo, allow_empty=True)
         rows = _rows(con, "SELECT * FROM cards ORDER BY id")
-        return _discover_core(repo, rows, lambda row: _card_bundle(con, row), filters)
+        return _discover_core(
+            repo, rows, lambda row: _card_bundle(con, row), filters,
+            knowledge_home=knowledge_home, apply_exclusions=apply_exclusions,
+        )
     finally:
         con.close()
 
 
-def _discover_core(repo, rows, bundle_getter, filters, query_texts=None):
+def _discover_core(
+    repo,
+    rows,
+    bundle_getter,
+    filters,
+    query_texts=None,
+    *,
+    knowledge_home=None,
+    apply_exclusions=None,
+    fields_getter=None,
+    fields_lengths_getter=None,
+):
     status_filter = filters["status"]
-    if query_texts is None:
-        query_texts = [row["search_text"].lower() for row in rows] if "query" in filters else None
-    query_plan = (
-        QueryPlan(filters["query"], query_texts)
-        if "query" in filters else None
-    )
-    matched = []
+    required_tags = {str(tag).casefold() for tag in (filters.get("tags") or [])}
+    scope_filters = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+    warnings: list[str] = []
+    exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
+    base_rows = []
     for row in rows:
-        if not _visible(row, status_filter):
+        if not _row_passes_metadata(row, filters, required_tags, status_filter):
             continue
-        if "domain" in filters and row["domain"] != filters["domain"]:
+        if _match_active_exclusion(row, exclusions, scope_filters, repo) is not None:
             continue
-        if "technology" in filters and row["technology"] != filters["technology"]:
-            continue
-        if "profile" in filters and row["profile"] != filters["profile"]:
-            continue
-        if "query" in filters:
-            score, _ = _text_score(bundle_getter(row), filters["query"], query_plan)
-            if score <= 0:
+        base_rows.append(row)
+    bundles: dict[str, dict] = {}
+    fields_by_id: dict[str, dict[str, str]] = {}
+    lengths_by_id: dict[str, dict[str, float]] = {}
+    if scope_filters or "query" in filters:
+        scoped_rows = []
+        for row in base_rows:
+            bundle = bundle_getter(row)
+            if scope_filters and not any(
+                _scope_match(_j(cl["scope_json"]) or {}, scope_filters, repo)
+                for cl in bundle["claims"]
+            ):
                 continue
-        bundle = bundle_getter(row)
-        scope_filters = {k: filters[k] for k in ("platform", "branch", "framework", "sdk", "commit") if k in filters}
-        if scope_filters:
-            if not any(_scope_match(_j(cl["scope_json"]) or {}, scope_filters, repo) for cl in bundle["claims"]):
+            bundles[row["id"]] = bundle
+            cid = row["id"]
+            if fields_getter is not None:
+                fields = fields_getter(row)
+            else:
+                fields = fields_by_id.get(cid)
+                if fields is None:
+                    fields = _bundle_fields(bundle)
+            fields_by_id[cid] = fields
+            if "query" in filters:
+                if fields_lengths_getter is not None:
+                    lengths = fields_lengths_getter(row)
+                else:
+                    lengths = lengths_by_id.get(cid)
+                    if lengths is None:
+                        lengths = _bundle_field_lengths(fields)
+                lengths_by_id[cid] = lengths
+            scoped_rows.append(row)
+        base_rows = scoped_rows
+    query_plan = None
+    alias_df = {}
+    if "query" in filters:
+        query_plan = QueryPlan(
+            filters["query"],
+            [row["search_text"].lower() for row in base_rows],
+            field_lengths=[lengths_by_id[row["id"]] for row in base_rows],
+        )
+        alias_df = alias_cardinality(
+            bundles[row["id"]]["fm"].get("aliases") for row in base_rows
+        )
+    matched = []
+    for row in base_rows:
+        bundle = bundles.get(row["id"])
+        if bundle is None:
+            bundle = bundle_getter(row)
+            bundles[row["id"]] = bundle
+        if "query" in filters:
+            fields = fields_by_id.get(row["id"])
+            if fields is None:
+                fields = _bundle_fields(bundle)
+                fields_by_id[row["id"]] = fields
+            detail = _text_score_detailed(
+                bundle, filters["query"], query_plan, fields=fields, alias_df=alias_df
+            )
+            if detail["exact_kind"] is None and detail["raw_score"] <= 0:
                 continue
         matched.append((row, bundle, scope_filters))
     domains, techs, profiles, types, raw_statuses, stages = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
@@ -839,11 +1273,19 @@ class QueryBatch:
     unchanged before closing the connection.
     """
 
-    def __init__(self, root: Path | str):
+    def __init__(
+        self,
+        root: Path | str,
+        *,
+        knowledge_home=None,
+        apply_exclusions=None,
+    ):
         self.root = Path(root).resolve()
         con, meta, repo = open_valid_index(self.root)
         self._closed = False
         self._con = con
+        self._knowledge_home = knowledge_home
+        self._apply_exclusions = apply_exclusions
         try:
             self._meta = meta
             self._repo = repo
@@ -851,6 +1293,8 @@ class QueryBatch:
             self._rows, self._bundles = _load_bundles(con)
             self._rows_by_id = {row["id"]: row for row in self._rows}
             self._query_texts = [row["search_text"].lower() for row in self._rows]
+            self._fields_cache: dict[str, dict[str, str]] = {}
+            self._field_lengths_cache: dict[str, dict[str, float]] = {}
         except Exception:
             con.close()
             self._closed = True
@@ -879,20 +1323,58 @@ class QueryBatch:
     def _bundle_for(self, row) -> dict:
         return self._bundles[row["id"]]
 
-    def search(self, raw_filters: dict, *, limit: int = 20, allow_empty: bool = False) -> dict:
+    def _fields_for(self, row) -> dict[str, str]:
+        cid = row["id"]
+        fields = self._fields_cache.get(cid)
+        if fields is None:
+            fields = _bundle_fields(self._bundles[cid])
+            self._fields_cache[cid] = fields
+        return fields
+
+    def _field_lengths_for(self, row) -> dict[str, float]:
+        cid = row["id"]
+        lengths = self._field_lengths_cache.get(cid)
+        if lengths is None:
+            lengths = _bundle_field_lengths(self._fields_for(row))
+            self._field_lengths_cache[cid] = lengths
+        return lengths
+
+    def search(
+        self,
+        raw_filters: dict,
+        *,
+        limit: int = 20,
+        allow_empty: bool = False,
+        knowledge_home=None,
+        apply_exclusions=None,
+    ) -> dict:
         self._ensure_open()
         filters = normalize_filters(raw_filters, self._repo, allow_empty=allow_empty)
         return _search_core(
             self._repo, self._rows, self._bundle_for, filters,
             limit=limit, query_texts=self._query_texts,
+            knowledge_home=self._knowledge_home if knowledge_home is None else knowledge_home,
+            apply_exclusions=self._apply_exclusions if apply_exclusions is None else apply_exclusions,
+            fields_getter=self._fields_for,
+            fields_lengths_getter=self._field_lengths_for,
         )
 
-    def discover(self, raw_filters: dict) -> dict:
+    def discover(
+        self,
+        raw_filters: dict,
+        *,
+        knowledge_home=None,
+        apply_exclusions=None,
+    ) -> dict:
         self._ensure_open()
         filters = normalize_filters(raw_filters, self._repo, allow_empty=True)
         return _discover_core(
             self._repo, self._rows, self._bundle_for, filters,
             query_texts=self._query_texts,
+            knowledge_home=self._knowledge_home if knowledge_home is None else knowledge_home,
+            apply_exclusions=self._apply_exclusions if apply_exclusions is None else apply_exclusions,
+            fields_getter=self._fields_for,
+            fields_lengths_getter=self._field_lengths_for,
         )
 
     def read(self, ref: str, status: str | None = None, expect_sha256: str | None = None) -> dict:

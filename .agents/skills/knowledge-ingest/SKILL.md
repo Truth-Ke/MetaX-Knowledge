@@ -59,6 +59,20 @@ python3 .agents/skills/knowledge-ingest/scripts/knowledge_ingest.py create \
 5. 保持原始基线/快照只读；未授权/受限来源标记 `local_only`（不因正确或 stable 解除）；固定提交/路径/行段与原始观测保留，不按零引用自动删除快照或观测，外部源码与可再生成物留在 `artifacts/`。
 6. 十类 Producer（Kernel、MCTlass、mcTriton、MACA、Framework、Model、API、Version、Trace、Runbook）的输入/动作/拒绝样例见 `references/producers.yaml` 与 `references/producers.md`；变更扫描见 `references/version-scan.md`。Trace/Issue 保持仓内使用（`../ops-knowledge-trace-ingest/SKILL.md`、`../model-knowledge-trace-ingest/SKILL.md`、`../knowledge-issue-handler/SKILL.md`），不随安装器安装。
 
+## 领域准入门禁（Domain Scope Gate）
+MetaX-Knowledge **仅收录**三类技术知识，其余一律拒绝入库：
+1. **芯片 / 硬件 / 运行时 / 工具链**：MetaX 芯片架构（C500/C550/C600-U、AP/PEU/VPG/Wave64/MMA/HBM/互联/编译目标）、MACA Runtime API、驱动与剖析/诊断工具链。
+2. **算子 / Kernel**：算子流水、融合、分块、向量化、归约、数值精度契约、算子编程语言（MACA-C/mcTriton/TileLang/mctlass/mcoplib、CUDA→MACA 迁移）与微基准。
+3. **推理框架 / 模型服务**：vLLM / SGLang / LMDeploy / LMCache / Mooncake 等推理框架的调度、KV Cache、量化、MoE、MTP、图捕获、PD/跨芯片 KV 传输、部署调优与排障。
+
+**明确拒收**：Agent/Tuner 编排器内部实现（如 Hyperloom/GEAK/OneEvolve/AKH 轮次账本/sealed JSON/搜索预算）、通用 LLM 报告模板或 CI 测试状态机、无关 AI4S 物理领域/纯 CPU 通用算法/通用 Python 打包流程、无 MetaX 关联的独立非 MetaX 厂商汇编。
+
+导入或修改卡片前可单独运行门禁检查（`create`、`promotion`、`knowledge_verify.py` 与 `knowledge_lint.py` 均已自动强制校验）：
+```bash
+python3 scripts/knowledge_scope_gate.py --file <draft.md> --json
+python3 scripts/knowledge_scope_gate.py --json
+```
+
 ## 停止条件
 - 计划有 conflict、lint 错误、人工编辑被检测、stable 门禁 blocker 未清除、或来源权限/版本未固定时停止 apply/发布。
 

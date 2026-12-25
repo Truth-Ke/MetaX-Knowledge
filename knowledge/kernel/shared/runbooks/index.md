@@ -3,7 +3,7 @@
 <!-- BEGIN MANAGED NAVIGATION -->
 排障页以症状为入口：先定位构建/启动/静默错误，再按计算、访存、流水线、资源压力或调度尾波排查；剖析相关入口覆盖 hang/运行日志诊断、profiling 瓶颈分诊、trace-report 错误码排错（配置/SSH/目标环境、采集链路、阶段码与报告质量门、常见问题）与 GEMM shape/trace 门。
 
-> 状态（含子目录）：稳定版（stable）33 张 · 草稿（draft）0 张 · 已废弃（deprecated）0 张。
+> 状态（含子目录）：稳定版（stable）32 张 · 草稿（draft）2 张 · 已废弃（deprecated）0 张。
 
 ## 主题导航
 
@@ -60,7 +60,7 @@
 
 #### 稳定版（stable）
 - [Kernel Hang 与同步死锁排查：mx-report、mx-diagease 运行时日志与最后可见进度分流](hang-and-runtime-log-diagnosis.md)
-- [C500 profiling 分诊入口：REPORT / bound.primary 分类、优先级与自动 diagnose 边界](profiling-bottleneck-triage.md)
+- [C500 profiling 分诊入口：bound.primary 分类、优先级与自动 diagnose 边界](profiling-bottleneck-triage.md)
 - [trace-report 排错入口：TR-* 错误码按族分流、日志定位与双副本边界](trace-report-troubleshooting.md)
 - [Profiler GEMM shape 与 trace 门的排障 runbook：CSV/正则、BLAS 日志、trace 类别与 trace-report 门](profiler-gemm-shape-and-trace-gates.md)
 
@@ -69,12 +69,21 @@
 #### 稳定版（stable）
 - [trace-report 配置 / SSH / 目标环境错误：TR-PF、TR-SSH、TR-TGT 与 flat YAML 清理语义](trace-report-config-ssh-target-errors.md)
 - [trace-report 采集链路错误：TR-COL-005..013 与 TR-COL-014/015/016/017 plugin / kernel filter 校验](trace-report-collect-kernel-errors.md)
-- [trace-report 阶段码与报告质量门：TR-WF-001..010、TR-ANA/ART/USC/CMP/LLM/REP](trace-report-workflow-report-errors.md)
 
 ### trace-report 常见问题与参数/指标口径
 
 #### 稳定版（stable）
 - [trace-report 常见问题：mcProfiler 代理/端口、kernel filter、mcTracer typo、private_per_thread=0 与 dur=4](trace-report-common-issues.md)
+
+### MACA 跨仓迁移与死代码陷阱（draft）
+
+#### 草稿（draft）
+- [NVIDIA 门控死代码、WARP_SIZE=32 与 cp.async 移植陷阱：13 仓审计与排查 Runbook](nvidia-gated-dead-code-and-warp32-porting-traps.md)
+
+### 算子优化反模式与回归排障
+
+#### 草稿（draft）
+- [MACA 算子优化反模式与回归排障：wave64 假设、64 KiB SMEM、Slot-2 VALU、GVM/BSM 停顿、静默错误与 mxcc 分诊](maca-operator-optimization-anti-patterns-and-regressions.md)
 <!-- END MANAGED NAVIGATION -->
 
 <!-- BEGIN GENERATED INDEX -->
@@ -94,13 +103,15 @@
 - [偏移、页步长与 top-k 边界的整数溢出](int-overflow.md) — 长上下文/paged kernel 的页索引乘步长、token×head×dim 与 batch×heads×partitions 乘积可能在 32 位有符号/无符号中溢出；记录 mcoplib MLA 实测、FlashMLA 修复记录与边界检测。 (`kernel/shared/runbooks/int-overflow`, stable)
 - [Launch-bound 负载与小 kernel 开销](launch-bound.md) — 模型 step/算子链大部分时间 GPU 在 kernel 之间空闲。记录 timeline gap 判定、与 low-occupancy/tail/memory-bound 的区分、融合/持久/批处理手段，以及 corpus 无 C500 launch 微基准的限制。 (`kernel/shared/runbooks/launch-bound`, stable)
 - [低占用率与延迟隐藏](low-occupancy.md) — 少数驻留 wave/AP 空闲并不自动等于性能瓶颈；记录 C500 mtreg/streg 公式与 per-wave 上限、block 大小与 PEU 关系、指标读取（effective_occupancy 0 不可用）、ReLU/C600 反例与验证。 (`kernel/shared/runbooks/low-occupancy`, stable)
+- [MACA 算子优化反模式与回归排障：wave64 假设、64 KiB SMEM、Slot-2 VALU、GVM/BSM 停顿、静默错误与 mxcc 分诊](maca-operator-optimization-anti-patterns-and-regressions.md) — 面向 MACA 算子优化回归的排障手册：按症状定位六类高发问题（wave64 上的 32-lane shuffle/ballot、Triton/C++ 64 KiB 共享内存超限与 num_stages 膨胀、Slot-2 VALU 饱和拖慢 MMA、GVM 在途>12/BSM 16 条/连续 sts 停顿、缺 barrier 或 arrive 编码错配与 BF16 累计漂移导致的静默错解、mxcc 编译/运行时/NaN 非法访问分诊），并覆盖 xcore 架构门控、vLLM-metax patch 与 mcPytorch 兼容 workaround 回归；每条均绑定固定源码或既有硬件卡，status draft、未上机。 (`kernel/shared/runbooks/maca-operator-optimization-anti-patterns-and-regressions`, draft)
 - [Memory-bound 内核：HBM/L2 饱和判定与包络](memory-bound.md) — 延迟随字节而非 FLOPs 变化的流式/解码 kernel，需要区分真正带宽饱和与未合并、部分行写、L2 抖动、occupancy、延迟或 wave tail。记录 C500 实测包络、指标线索、反例与停止条件。 (`kernel/shared/runbooks/memory-bound`, stable)
 - [MoE expert 不均、padding 与 kernel-M](moe-expert-imbalance.md) — MoE 层慢于总 token 预期可能来自路由偏斜、每 expert M 向上 padding 到 kernel_m 的浪费、或每 expert/tile 调度与前端开销。记录合同术语、filter_expert 正确性语义、诊断指标与 stop 条件。 (`kernel/shared/runbooks/moe-expert-imbalance`, stable)
 - [MoE 路由损坏：错误 expert id、偏移与排序行](moe-routing-corruption.md) — 当 expert GEMM 数值本身正确而输入行已损坏时，定位 align/gate/permute/scatter/prefix 发布环节：记录 -1 路由处理、sentinel 填充越界、prefix barrier、部分 wave 排序与流同步证据及断言。 (`kernel/shared/runbooks/moe-routing-corruption`, stable)
+- [NVIDIA 门控死代码、WARP_SIZE=32 与 cp.async 移植陷阱：13 仓审计与排查 Runbook](nvidia-gated-dead-code-and-warp32-porting-traps.md) — 跨 mcoplib/vLLM-metax/sglang/DeepEP 的移植陷阱排查：host getSMVersion()=80 让 SM90/SM100 CUTLASS kernel 走 TORCH_CHECK_NOT_IMPLEMENTED 或静默空 kernel（fp8_blockwise_moe、dsv3_fused_a_gemm 两仓版本、qserve、marlin）；mxcc 不定义 __CUDA_ARCH__ 使 #if >=800/>=900 device body 被编空；USE_MACA 默认 ON 并在 vLLM-metax/csrc/core/cuda_compat.h 硬编码 WARP_SIZE=32、把 cp.async 退化为同步 int4/uint2 拷贝且 commit/wait 变空；__syncwarp() 默认 32-bit mask 漏 lanes 32–63（cache_kernels 错 token gather、mhc 用 __syncwarp(uint64_t(-1))、cooperative_topk/kda decode）；__maca_cvt_fp8_to_halfraw 的 __MACA_ARCH__>=890 分支溢出成 inf 需软件 fp8_to_float/子正规修正；vendored flash_attn sglang/python/sglang/kernels/aot/csrc/infllm_v2/flash_attn/src/kernel_traits.h 在 __CUDA_ARCH__ 未定义/<800 时 Has_cp_async=false 且退 SM75 MMA/DefaultCopy；DeepEP@3885404f 全仓 0 处 MACA 代码（CUDA-only、NVSHMEM、arch 9.0）；KDA decode 在 vLLM-metax 未编入 mcoplib 已编入但保留 32-lane 假设。含症状对照、审计步骤、退出条件与回滚；status draft，源码审计未上机复测。 (`kernel/shared/runbooks/nvidia-gated-dead-code-and-warp32-porting-traps`, draft)
 - [算子 Schema 漂移：wheel、HEAD 与框架调用不一致](op-schema-drift.md) — 安装 wheel、固定源码 HEAD 与框架调用方的算子签名、参数默认值或命名空间不同，造成 AttributeError/arity 错误或静默派发另一实现；给出 schema 查询、版本核对与源码证据。 (`kernel/shared/runbooks/op-schema-drift`, stable)
 - [流水线停顿与 GVM/BSM 拥塞](pipeline-stalls.md) — 多 stage 主循环本应重叠 load 与 compute，却退化为两者之和。记录 MACA 上 cp.async 不是 NVIDIA PTX 路径、wait/barrier 位置、GVM/BSM 资源阈值、stage/宽度权衡与实测 BK 回归。 (`kernel/shared/runbooks/pipeline-stalls`, stable)
-- [Profiler GEMM shape 与 trace 门的排障 runbook：CSV/正则、BLAS 日志、trace 类别与 trace-report 门](profiler-gemm-shape-and-trace-gates.md) — 从“profile CSV 为空/相位误判、gemm-only shape 缺失、trace 类别未归类、trace-report 采集/报告失败”入手的排查路径：采集铁律与配置、GetProfilerInfo/tag_backend/ProcessLog 缺陷、trace-category 阈值、trace-report TR 码与报告门、source-latency actionability 阈值；固定使用源仓原子技能副本，含退出条件与回滚。 (`kernel/shared/runbooks/profiler-gemm-shape-and-trace-gates`, stable)
-- [C500 profiling 分诊入口：REPORT / bound.primary 分类、优先级与自动 diagnose 边界](profiling-bottleneck-triage.md) — 从 trace-report 产出收敛到单一 Next Concrete Edit 的前门分诊入口：先读 REPORT_<tag>.md 与 metrics_key，按 bound.primary（compute/memory/latency/occupancy/mixed/unclear）与 c500-heuristic 信号检查；给出六维度/诊断 playbook A–H/Tensor gate/source-line overlay/多 usecase 专题卡入口、优先级 F→A→C→D→B→E→G→H、自动 diagnose() 7 类 finding、三处文档-代码冲突、TENSOR_PATH_KERNEL_TOKENS gate、N/A 与 0 值边界与同 shape 收敛复测。 (`kernel/shared/runbooks/profiling-bottleneck-triage`, stable)
+- [Profiler GEMM shape 与 trace 门的排障 runbook：CSV/正则、BLAS 日志、trace 类别与 trace-report 门](profiler-gemm-shape-and-trace-gates.md) — 从“profile CSV 为空/相位误判、gemm-only shape 缺失、trace 类别未归类、trace-report 采集失败”入手的排查路径：采集铁律与配置、GetProfilerInfo/tag_backend/ProcessLog 缺陷、trace-category 阈值、trace-report TR 码与采集 scope 门、source-latency actionability 阈值；固定使用源仓原子技能副本，含退出条件与回滚。 (`kernel/shared/runbooks/profiler-gemm-shape-and-trace-gates`, stable)
+- [C500 profiling 分诊入口：bound.primary 分类、优先级与自动 diagnose 边界](profiling-bottleneck-triage.md) — 从 trace-report 产出收敛到单一优化方向的前门分诊入口：先读 metrics_key，按 bound.primary（compute/memory/latency/occupancy/mixed/unclear）与 c500-heuristic 信号检查；给出六维度/诊断 playbook A–H/Tensor gate/source-line overlay 专题卡入口、优先级 F→A→C→D→B→E→G→H、自动 diagnose() 7 类 finding、三处文档-代码冲突、TENSOR_PATH_KERNEL_TOKENS gate、N/A 与 0 值边界与同 shape 收敛复测。 (`kernel/shared/runbooks/profiling-bottleneck-triage`, stable)
 - [Reduction 瓶颈：shuffle、共享 partial 与 atomic](reduction-bottleneck.md) — 归约密集 kernel 慢于字节预期或半数 wave 出错时，先区分宽度错（32 vs 64）、长依赖链与原子竞争；记录 mcoplib 16-lane 子组/两级归约源码、C500 实测包络、反例与验证。 (`kernel/shared/runbooks/reduction-bottleneck`, stable)
 - [寄存器压力、溢出与 Private Memory](register-pressure.md) — 增加并行/粗化/更大 fragment 后变慢，常见根因是寄存器溢出到 off-chip Private Memory 或占用率被 MTREG/STREG 限制。记录 C500 寄存器模型、ldp/stp 检测、降压力方法与反例。 (`kernel/shared/runbooks/register-pressure`, stable)
 - [Shared memory 压力与 BSM 限制](shared-memory-pressure.md) — tile 理论可放下但占用低、shared 发射停顿或 bank conflict。分离 64 KiB/AP 容量、BSM 16-entry 两通道发射限制与 32 bank×4B 映射；记录源码 stage 公式、冲突指标、冲突文档与反例。 (`kernel/shared/runbooks/shared-memory-pressure`, stable)
@@ -111,8 +122,7 @@
 - [trace-report 采集链路错误：TR-COL-005..013 与 TR-COL-014/015/016/017 plugin / kernel filter 校验](trace-report-collect-kernel-errors.md) — trace-report TR-COL 采集错误详解：TR-COL-005..013（mcTracer JSON、CycleTrace DPC、DPG SIGSEGV、mcProfiler JSON/per-kernel occurrence、manifest、COLLECT_TIMEOUT_SECONDS、small-workgroup recovery）与 TR-COL-014/015（kernel-probe plugin 加载失败、mxobjdump --list-elf 127）、TR-COL-016（CYCLE_TRACE_KERNEL_NAME 与 mcTracer args.name 不匹配，候选最多 8 个）、TR-COL-017（invalid mcTracer JSON）。 (`kernel/shared/runbooks/trace-report-collect-kernel-errors`, stable)
 - [trace-report 常见问题：mcProfiler 代理/端口、kernel filter、mcTracer typo、private_per_thread=0 与 dur=4](trace-report-common-issues.md) — trace-report 03 常见问题速查：--case-name、CYCLE_TRACE_SAMPLE_MODE=C 与 kernel/repeat/tools.json、tools.json SIGKILL、多个 dpc_N.json、CycleTrace dur=4、kernel-probe plugin 与 source-latency 阶段区分、mcTracer shared_memeory_occupancy typo、private_per_thread=0 PM 溢出、mcProfiler 代理与 PROFILER_PORT 占用、replay 10-100x、MMA/NOP/AP busy Duty、Instruction Distribution cat vs name。 (`kernel/shared/runbooks/trace-report-common-issues`, stable)
 - [trace-report 配置 / SSH / 目标环境错误：TR-PF、TR-SSH、TR-TGT 与 flat YAML 清理语义](trace-report-config-ssh-target-errors.md) — trace-report 配置、密码 SSH 与目标环境排错：TR-PF-001..023（flat YAML、未知 key、--config/--set 互斥、MACA_LINEINFO/OBJDUMP、PROFILER_PORT）、TR-SSH-001/002/003（TRACE_REPORT_SSH_PASSWORD、sshpass）、TR-TGT-001..009（REMOTE_WORKDIR、工具可执行、自动选卡失败）、SKIP_MCPROFILER 无 TR 码、受保护配置与清理语义。 (`kernel/shared/runbooks/trace-report-config-ssh-target-errors`, stable)
-- [trace-report 排错入口：TR-* 错误码按族分流、日志定位与双副本边界](trace-report-troubleshooting.md) — C500（MACA）trace-report collect-run / finalize-run / append-diagnosis / check-report 失败的入口分诊：从 cause_code、last_error_code、last_stderr、failed_stage 与 log: 路径提取 [TR-*]，按 PF/SSH/TGT/COL/WF/ANA/ART/USC/CMP/LLM/REP 分流到专题卡；附 91 个 TR ID 规模、文档-代码漂移、03 常见问题入口与新/旧双副本差异和停止条件。 (`kernel/shared/runbooks/trace-report-troubleshooting`, stable)
-- [trace-report 阶段码与报告质量门：TR-WF-001..010、TR-ANA/ART/USC/CMP/LLM/REP](trace-report-workflow-report-errors.md) — trace-report collect-run workflow 阶段码 TR-WF-001..010（validate、sync-scripts、collect、source-latency、refresh-report、check-report、split-usecases、usecase-source-latency/usecase-refresh-report）与 TR-ANA/ART/USC/CMP/LLM/REP 报告质量门：TR-ANA 文档漂移、TR-LLM-001..005 第 9 章结构、TR-REP-001..007（LLM 第 9 章、source-latency 吸收、kernel filter scope、usecase 报告）、quick-finalize/finalize-run。 (`kernel/shared/runbooks/trace-report-workflow-report-errors`, stable)
+- [trace-report 排错入口：TR-* 错误码按族分流、日志定位与双副本边界](trace-report-troubleshooting.md) — C500（MACA）trace-report collect-run 工具链失败的入口分诊：从 cause_code、last_error_code、last_stderr、failed_stage 与 log: 路径提取 [TR-*]，按 PF/SSH/TGT/COL/SYNC/RUN/ART/CMP 分流到专题卡；附文档-代码漂移、03 常见问题入口与停止条件。 (`kernel/shared/runbooks/trace-report-troubleshooting`, stable)
 - [向量访问边界故障：对齐、尾部与 ticket 越界](vector-access-boundary-fault.md) — 向量 load/store 假定对齐、整数个向量和索引不越界；记录未对齐 float4 trap、ceil 向量尾部越界写与 atomic ticket 无界索引三类机制及验证模式。 (`kernel/shared/runbooks/vector-access-boundary-fault`, stable)
 - [手写归约与 scan 中的 32-lane warp 假设](warp-lane-assumption.md) — C500/C550 硬件 wave=64，但 CUDA 代码常硬编码 32-lane fold；记录 TileOPs segmented scan 在 C500 的实测错误、当前树 WARP_LANES 现状与多段测试规则。 (`kernel/shared/runbooks/warp-lane-assumption`, stable)
 - [Wave tail 与 Grid 量化](wave-tail.md) — kernel 平均吞吐远低于每 block 工作量暗示值，最后波次多数 AP 空闲；记录 104 AP/4 PEU/8 waves-per-PEU 几何、105 块例子、persistent/ReLU 反例、split-K/调度选择和 tail 指标。 (`kernel/shared/runbooks/wave-tail`, stable)

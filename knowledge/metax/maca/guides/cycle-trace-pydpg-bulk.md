@@ -294,5 +294,4 @@ eval "$(references/install_cycle_trace_pydpg_bulk.sh --cycle-trace-dir <cycle-tr
 - kernel filter 与 usecase 拆分：[trace-report-kernel-filter-and-usecase-split](trace-report-kernel-filter-and-usecase-split.md)
 - 工具链入口：[profiling-toolchain](../../../kernel/shared/guides/profiling-toolchain.md)
 - C500 指标字典：[c500-profiler-metrics](c500-profiler-metrics.md)
-- 报告证据契约：[profiling-report-evidence-contract](../../../kernel/shared/guides/profiling-report-evidence-contract.md)
 - 静默不启动：[silent-no-launch](../../../kernel/shared/runbooks/silent-no-launch.md)

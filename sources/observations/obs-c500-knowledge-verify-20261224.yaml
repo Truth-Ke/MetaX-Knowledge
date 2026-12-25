@@ -1,0 +1,142 @@
+kind: experiment
+title: C500 MACA 3.10.1 container real-hardware verification of merged C500 claims (2026-12-24)
+source_id: local-c500-observation
+observed_at: '2026-12-24'
+environment:
+  chip: c500
+  device: MetaX C500 (65536 MiB, GPU 4 only, idle before and after run)
+  container: C500 MACA 3.10.1 container
+  maca_toolchain_path: /opt/maca-3.10.1
+  compiler_version: mxcc 1.0.0 (a4e493749b)
+  torch_version: 2.10.0+metax3.10.1.3
+  torch_version_maca: 3.10.1.3
+  torch_version_cuda_compat: '11.6'
+  python_version: 3.12.11
+  mcoplib_version: 0.4.13+g7419a0a (build MACA 3.9.0.31, warning runtime 3.10)
+  isolation: CUDA_VISIBLE_DEVICES=4 MACA_VISIBLE_DEVICES=4; torch device_count=1
+  gpu_state_before_after: 'mx-smi GPU 4: 0% util, Available, no process found; GPU 7 Not Available excluded; post-run all visible GPUs 0% and no process found'
+  repro_maca_probe_path: sources/evidence/c500-knowledge-verify-20261224/probe_c500_maca_claims.cu
+  repro_maca_probe_sha256: da4603b1dc6c5c8932142b3916528898e4f458d875f9a07f48274435940acd99
+  repro_ops_probe_path: sources/evidence/c500-knowledge-verify-20261224/probe_c500_ops_and_contracts.py
+  repro_ops_probe_sha256: 5ef2a388ba6d088f831ba0d5ca857c4bbf686abd80260600e09058521692f1bb
+  compile_command: mxcc -x maca -std=c++17 -O2 -I/opt/maca-3.10.1/include probe_c500_maca_claims.cu -o probe_c500_maca_claims --maca-path=/opt/maca -lmcruntime
+  compile_rc: 0
+package_identity:
+  device_properties:
+    name: MetaX C500
+    multi_processor_count: 104
+    warp_size: 64
+    shared_memory_per_block: 65536
+    total_memory: 68283269120
+  torch: 2.10.0+metax3.10.1.3
+  mxcc: 1.0.0 (a4e493749b)
+  mcoplib: 0.4.13+g7419a0a
+original_material:
+  resource: sources/evidence/c500-knowledge-verify-20261224/raw-output.txt
+  sha256: c87d9e036e71dc612fb4d7e2d25ebf847de0e5c213f2e02a05941d0ed10a5b7e
+  locator: raw-output.txt
+verification_status: complete
+gaps: []
+summary: 'Single idle C500 GPU 4 in the C500 MACA 3.10.1 container (mxcc 1.0.0 a4e493749b, torch 2.10.0+metax3.10.1.3, Python 3.12.11, 104 AP, wave 64, 65536 B shared/block, mcoplib 0.4.13+g7419a0a). Real-hardware C++ probe verified Wave64 ballot 0x8000000100000001 and its 32-bit truncation to 0x1 plus 6-step shuffle 65-element sum 3.0; RoPE fmaf bits 0xb2800000 vs explicit __fmul_rn/__fadd_rn 0x00000000 and default -O2 a*b-1 also 0xb2800000; BF16 midpoint ties 0x3f808000->0x3f80 and 0x3f818000->0x3f82 for software RNE and __float2bfloat16[_rn]; N=1048576 vector add exact 1.0 on all elements (0 mismatches), base A median 31.488 us / 399.61 GB/s, swapped B 30.720 us / 409.60 GB/s, A/A median delta -6.20% CI [-8.94,-3.23]%, A/B order-adjusted median -1.65% CI [-5.88,+2.50]% containing 0 with AB vs BA bias -0.92% (AB B-A -8.33%, BA B-A +8.00%); 200 small FP64 shuffle-reduction launches 8.192-12.544 us, p50 9.984 us, IQR 1.536 us, histogram unimodal/broad [8,9):28 [9,10):73 [10,11):39 [11,12):43 [12,13):17, no ~15 us slow mode in this run. PyTorch probe verified exact erf GELU vs CPU FP64 max_abs 3.19e-08 special/2.86e-07 random vs tanh 1.53e-04/4.73e-04, BMM K=1 exact 0.0 vs K=2 divergence 10.81, Split-KV LSE 5.2 vs naive 4.0 and guarded fully-masked 0 NaN vs naive 2 NaN, sparse filter 3.0 vs zero-value-only 2.23e-43, GDN warmup state reset diff 0.5, KDA tails [15,3] and zero-init 0 vs leak -3, FlashMLA splits 32 (72 empty by 104 AP), distinct stride keys, torch FP32 RMSNorm max_abs 6.58e-07, torch silu_and_mul 5.35e-07, mcoplib BF16 rms_norm 0.01437 vs CPU FP64 on BF16 inputs (mcoplib.op.silu_and_mul not exposed). Scope: this single GPU/container/toolchain and probes only; no other GPU/SKU, dtype/shape/layout, service or throughput claim.'
+results:
+- id: wave64_ballot_shuffle
+  ballot_hex: '0x8000000100000001'
+  mask32_hex: '0x00000001'
+  shuffle_sum: 3.0
+  ballot_match: true
+  trunc_match: true
+  sum_match: true
+- id: rope_fma_rounding
+  a_bits: '0x3f800400'
+  b_bits: '0x3f7ff800'
+  fmaf_bits: '0xb2800000'
+  fmul_rn_fadd_rn_bits: '0x00000000'
+  default_expr_bits: '0xb2800000'
+  fmaf_value: -1.49011612e-08
+  fmul_rn_fadd_rn_value: 0.0
+  default_contracts_to_fma: true
+- id: bf16_midpoint_ties
+  in0: '0x3f808000'
+  sw0: '0x3f80'
+  hw0: '0x3f80'
+  hw_rn0: '0x3f80'
+  in1: '0x3f818000'
+  sw1: '0x3f82'
+  hw1: '0x3f82'
+  hw_rn1: '0x3f82'
+  sw_match: true
+  hw_match: true
+  hw_rn_match: true
+- id: vector_add_noise_floor
+  N: 1048576
+  outA_mismatch: 0
+  outB_mismatch: 0
+  bytes_per_call: 12582912
+  aa_median_delta_pct: -6.201547
+  aa_ci95_low_pct: -8.943092
+  aa_ci95_high_pct: -3.225808
+  ab_median_delta_pct: -1.652893
+  ab_ci95_low_pct: -5.882349
+  ab_ci95_high_pct: 2.500007
+  ab_order_second_vs_first_pct: -8.328604
+  ba_order_second_vs_first_pct: -7.407399
+  ab_vs_ba_bias_pct: -0.921205
+  ab_order_B_minus_A_pct: -8.328604
+  ba_order_B_minus_A_pct: 7.999991
+  base_A_median_us: 31.488
+  swapped_B_median_us: 30.72
+  all_calls_median_us: 30.976
+  base_A_bw_gb_s: 399.6097
+  swapped_B_bw_gb_s: 409.6
+  all_calls_bw_gb_s: 406.2149
+  bootstrap_reps: 10000
+- id: small_kernel_latency_distribution
+  warmups: 20
+  reps: 200
+  min_us: 8.192
+  p5_us: 8.704
+  p25_us: 9.472
+  p50_us: 9.984
+  p75_us: 11.008
+  p95_us: 12.288
+  max_us: 12.544
+  iqr_us: 1.536
+  histogram_counts:
+    '[8,9)': 28
+    '[9,10)': 73
+    '[10,11)': 39
+    '[11,12)': 43
+    '[12,13)': 17
+  empirical_verdict: unimodal_broad_launch_floor; no ~15us slow mode observed in this 200-sample idle run
+- id: pytorch_contract_checks
+  gelu_special_exact_vs_cpu_fp64_max_abs: 3.190380903905776e-08
+  gelu_special_tanh_vs_cpu_fp64_max_abs: 0.00015273900372358984
+  gelu_random4096_exact_vs_cpu_fp64_max_abs: 2.856947349805239e-07
+  gelu_random4096_tanh_vs_cpu_fp64_max_abs: 0.00047319822923338854
+  bmm_k1_vs_broadcast_max_abs: 0.0
+  bmm_k2_vs_first_term_broadcast_max_abs: 10.814276775253935
+  splitkv_merged: 5.2
+  splitkv_naive_local_average: 4.0
+  fully_masked_naive_nan_count: 2
+  fully_masked_guarded_nan_count: 0
+  sparse_filtered_value: 3.0
+  sparse_naive_zero_value_only: 2.2320455856125018e-43
+  gdn_reference_after_1_2: [4.0, 3.0]
+  gdn_warmup_inherited_after_1_2: [3.0, 3.5]
+  gdn_reset_required_abs_diff_step2: 0.5
+  kda_tails: [15, 3]
+  kda_totals: [271, 963]
+  kda_first_seq_U: 3.0
+  kda_new_seq_zero_init_U: 0.0
+  kda_new_seq_state_leak_U: -3.0
+  flashmla_aps: 104
+  flashmla_active_splits: 32
+  flashmla_empty_if_split_by_ap_count: 72
+  flashmla_boundary_splits_2047_2048_2049: [32, 32, 33]
+  stride_keys_distinct: true
+  stride_contig_last_dim_contiguous: true
+  stride_trans_last_dim_contiguous: false
+  torch_rms_norm_fp32_vs_cpu_fp64_max_abs: 6.575938575892337e-07
+  torch_silu_and_mul_fp32_vs_cpu_fp64_max_abs: 5.348301597152272e-07
+  mcoplib_rms_norm_bf16_vs_cpu_fp64_max_abs: 0.014373167347816462
+  mcoplib_silu_and_mul_available: false

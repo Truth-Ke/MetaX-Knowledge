@@ -85,7 +85,7 @@ symptoms:
 - 出现 TRACE_REPORT_SSH_PASSWORD、SSHPASS、sshpass 相关错误，或 ssh/rsync 连接失败
 - MACA_VISIBLE_DEVICES=-1 自动选卡失败、mx-smi 解析/超时错误，或 tools.json/清理行为与预期不符
 steps:
-- 从错误文本或日志 tail 取 [TR-PF]/[TR-SSH]/[TR-TGT] 编号，按本卡错误码表定位触发条件；同时出现 TR-WF-001 时先看具体 PF/SSH/TGT 码。
+- 从错误文本或日志 tail 取 [TR-PF]/[TR-SSH]/[TR-TGT] 编号，按本卡错误码表定位触发条件；多码并存时先看具体 PF/SSH/TGT 码。
 - 只修改本地 active config 或本地环境变量；受保护配置 CONTAINER_NAME/SERVER_USER/SERVER_HOST/LOCAL_WORKDIR/REMOTE_WORKDIR/OP_EXEC_CMD 只报告待确认项。
 - 密码 SSH 只在本地设 TRACE_REPORT_SSH_PASSWORD 并确认 sshpass 可用，不把密码写入配置/命令行/报告。
 - 涉及清理或 tools.json 时先确认 workdir 是否共享、退出是否被 SIGKILL；必要时人工恢复 tools.json 备份。
@@ -199,7 +199,6 @@ gaps: []
 
 - 排错入口与错误族路由：[trace-report 排错入口](trace-report-troubleshooting.md)
 - 采集链路 TR-COL 与 kernel-probe plugin 错误：[trace-report 采集链路错误](trace-report-collect-kernel-errors.md)
-- 阶段码/报告质量门：[trace-report 阶段码与报告质量门](trace-report-workflow-report-errors.md)
 - 配置键与 collect-run 标准入口：[trace-report collect-run 配置与产物](../guides/trace-report-collect-run-config.md)
-- 自动选卡与阶段状态机：[trace-report collect-run 阶段状态机与自动选卡](../guides/trace-report-collect-stages-and-autoselect.md)
+- 自动选卡与阶段顺序：[trace-report collect-run 阶段顺序与自动选卡](../guides/trace-report-collect-stages-and-autoselect.md)
 - source-latency 严格路径：[trace-report-source-latency-attribution](../../../metax/maca/guides/trace-report-source-latency-attribution.md)

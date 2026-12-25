@@ -365,4 +365,3 @@ Vbios Binary Name: C500
 - 静默不启动（无 kernel/输出未变）：[silent-no-launch](silent-no-launch.md)
 - 流水线停顿：[pipeline-stalls](pipeline-stalls.md)
 - 指标字典与报告分诊：[c500-profiler-metrics](../../../metax/maca/guides/c500-profiler-metrics.md)、[profiling-bottleneck-triage](profiling-bottleneck-triage.md)
-- 通用报告证据契约：[profiling-report-evidence-contract](../guides/profiling-report-evidence-contract.md)

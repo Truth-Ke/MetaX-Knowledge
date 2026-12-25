@@ -9,7 +9,7 @@ tags:
 - topic.operators
 status: stable
 created_at: '2026-12-17'
-updated_at: '2026-12-22'
+updated_at: '2026-12-24'
 sources:
 - key: wiki
   snapshot: kernel-kernelwiki-738a1268
@@ -121,6 +121,11 @@ sources:
   resource: https://github.com/Truth-Ke/MetaX-KernelWiki/blob/738a12684143734c19ebe749b4ee0990f82470ff/sources/experiments/exp-c500-device-query.md#L1-L117
   locator: sources/experiments/exp-c500-device-query.md
   role: evidence
+- key: tuner-mma-bf16
+  snapshot: tuner-knowledge-47faf935
+  resource: https://github.com/wopeizl/knowledge/blob/47faf9358036fd01524cb544ad00fd7fec2eb6c1/all/metax-c500/c500-mma-bf16.md
+  locator: all/metax-c500/c500-mma-bf16.md
+  role: reference
 aliases:
 - hw-matrix-compute
 - MACA MMA
@@ -246,6 +251,16 @@ claims:
   - exp-c500-device-query
   locator: wiki/hardware/matrix-compute.md#L41-L52
   note: fmma 延迟 32 cycles、其它指令 issue 间隔约 4 cycles；16x16x4 FP32 MMA=2048 FLOP；按 104 AP×4 PEU、32 cycles/MMA 与核心频率推导 FP32 MMA 峰值 29.952 TFLOPS @1125 MHz、25.426 TFLOPS @955 MHz（inferred，非实测）；C550 为 family-inherited。
+- id: matrix-mma-bf16-rounding
+  kind: doc
+  section: 16×16 MMA 分片与 BF16 偶数舍入
+  scope:
+    platforms:
+    - c500
+  evidence:
+  - tuner-mma-bf16
+  locator: all/metax-c500/c500-mma-bf16.md#L1-L18
+  note: 共享知识复核（固定 commit 47faf935）：一条 C500 MMA 对应 16×16 输出块，整波 64 线程平均每线程 4 个累加元素；核对 A 行主序与 B 列主序，K 预取到寄存器后再进 WSM，换槽前等待上一轮读完。FP32 回写 BF16 时有限数按保留位奇偶决定中点方向，0x3f808000 保留低位为偶数应向下得 0x3f80，0x3f818000 保留低位为奇数应向上得 0x3f82；NaN 与溢出须另查目标语义。
 ---
 # MACA matrix compute: MMA units, shapes and operand layouts
 
@@ -309,6 +324,12 @@ claims:
 - 不要在 xcore1000（C500）上假设 16x16x32 INT8 atom 可用，除非检查已安装 SDK 头文件并实际按 xcore1000 编译；头文件门控在 xcore1500。
 - 16x64x16 FP16/BF16 是 flashattn 消费者 atom，不在基础 C500 builtin 清单中，应按模板组合处理并核对目标头文件。
 - 操作数/lane 映射（tid 公式与 v4f16 内部 lane 顺序）属于源文档重建，部分字节序/lane 顺序未确认，不能在未验证情况下用于位精确重排。
+
+## 16×16 MMA 分片与 BF16 偶数舍入
+
+- 一条 C500 MMA 对应 16×16 输出块，整波 64 线程平均每线程 4 个累加元素；核对 A 行主序与 B 列主序。K 预取到寄存器后再进 WSM，换槽前等待上一轮读完。
+- FP32 回写 BF16 时，有限数按保留位奇偶决定中点方向（round-to-nearest-even）：位型 `0x3f808000` 恰在两个 BF16 值中间且保留低位为偶数，向下得 `0x3f80`；`0x3f818000` 保留低位为奇数，向上得 `0x3f82`。
+- NaN 与溢出须另查目标语义，不能由上述有限数规则外推（来源：`all/metax-c500/c500-mma-bf16.md`）。
 
 ## 契约与变体核对
 

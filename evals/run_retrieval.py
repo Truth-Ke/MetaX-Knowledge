@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -28,6 +29,8 @@ STABLE_CASES = ROOT / "evals" / "stable_cases.yaml"
 def _raw_filters(case: dict, status: str) -> dict:
     f = dict(case.get("filters") or {})
     raw = {k: f[k] for k in ("platform", "branch", "framework", "sdk", "commit", "operator", "domain", "technology", "profile") if k in f}
+    if f.get("tags"):
+        raw["tags"] = list(f["tags"]) if isinstance(f["tags"], list) else [f["tags"]]
     if case.get("query"):
         raw["query"] = case["query"]
     contracts = {}
@@ -84,12 +87,17 @@ def _empty_stats() -> dict:
         "cases": 0, "positive_cases": 0, "filtered_positive_cases": 0,
         "expected_slots": 0, "hit_slots_top5": 0,
         "rr_sum": 0.0, "rr5_sum": 0.0,
+        "precision_sum": 0.0, "noise_sum": 0.0,
+        "neg_dcg_sum": 0.0, "neg_dcg5_sum": 0.0,
+        "hard_negative_cases": 0, "hard_negative_rejected": 0,
     }
 
 
 def _finish_stats(stats: dict) -> dict:
     slots = stats["expected_slots"]
     positives = stats["positive_cases"]
+    hard_cases = stats.get("hard_negative_cases", 0)
+    hard_rejected = stats.get("hard_negative_rejected", 0)
     return {
         "cases": stats["cases"],
         "positive_cases": positives,
@@ -99,6 +107,36 @@ def _finish_stats(stats: dict) -> dict:
         "recall_at_5": round(stats["hit_slots_top5"] / slots, 4) if slots else None,
         "mrr": round(stats["rr_sum"] / positives, 4) if positives else None,
         "mrr_at_5": round(stats["rr5_sum"] / positives, 4) if positives else None,
+        "precision_at_k_star": round(stats["precision_sum"] / positives, 4) if positives else None,
+        "noise_at_k_star": round(stats["noise_sum"] / positives, 4) if positives else None,
+        "neg_dcg": round(stats["neg_dcg_sum"] / positives, 4) if positives else None,
+        "neg_dcg_at_5": round(stats["neg_dcg5_sum"] / positives, 4) if positives else None,
+        "hard_negative_cases": hard_cases,
+        "hard_negative_rejection_rate": round(hard_rejected / hard_cases, 4) if hard_cases else None,
+    }
+
+
+def case_retrieval_metrics(returned_ids: list[str], relevant_ids: set[str]) -> dict:
+    """Precision/noise and negative-penalty DCG over a returned hit list."""
+    returned = list(returned_ids)
+    k_star = len(returned)
+    relevant_hits = sum(1 for hid in returned if hid in relevant_ids)
+    precision = (relevant_hits / k_star) if k_star else 0.0
+    neg_dcg = sum(
+        (1.0 if hid in relevant_ids else -1.0) / math.log2(index + 1)
+        for index, hid in enumerate(returned, start=1)
+    )
+    neg_dcg_at_5 = sum(
+        (1.0 if hid in relevant_ids else -1.0) / math.log2(index + 1)
+        for index, hid in enumerate(returned[:5], start=1)
+    )
+    return {
+        "k_star": k_star,
+        "relevant_hits": relevant_hits,
+        "precision_at_k_star": round(precision, 4),
+        "noise_at_k_star": round(1.0 - precision, 4),
+        "neg_dcg": round(neg_dcg, 4),
+        "neg_dcg_at_5": round(neg_dcg_at_5, 4),
     }
 
 
@@ -127,6 +165,9 @@ def _run_cases_with_batch(batch, cases_data: dict, *, limit: int = 20) -> dict:
     rr_sum = 0.0
     rr5_sum = 0.0
     positive_cases = 0
+    precision_sum = noise_sum = 0.0
+    neg_dcg_sum = neg_dcg5_sum = 0.0
+    hard_negative_cases = hard_negative_rejected = 0
     cases_any_hit = cases_all_hit = 0
     read_ok_cards = read_total_cards = 0
     sum_total_after = 0
@@ -222,6 +263,13 @@ def _run_cases_with_batch(batch, cases_data: dict, *, limit: int = 20) -> dict:
         if leaked:
             case_rec["forbidden_ids_found"] = leaked
             forbidden_leaks.append({"case_id": cid, "ids": leaked})
+        if case.get("expect_empty"):
+            hard_negative_cases += 1
+            rejected = data.get("total", 0) == 0
+            if rejected:
+                hard_negative_rejected += 1
+            case_rec["hard_negative"] = True
+            case_rec["hard_negative_rejected"] = rejected
         if case.get("expect_empty") and data.get("total", 0) != 0:
             case_rec["expected_empty_but_total"] = data.get("total", 0)
         # expected slots and hits
@@ -250,8 +298,22 @@ def _run_cases_with_batch(batch, cases_data: dict, *, limit: int = 20) -> dict:
         case_rec["hit_ids_top5"] = sorted(set(hit_ids))
         case_rec["missing_expected_top5"] = missing
         case_rr = case_rr5 = 0.0
+        case_precision = case_noise = case_neg_dcg = case_neg_dcg5 = 0.0
         if is_positive:
             positive_cases += 1
+            relevant_ids = set(expected_ids)
+            for group in expected_any:
+                relevant_ids.update(str(x) for x in group)
+            metrics = case_retrieval_metrics(top20_ids, relevant_ids)
+            case_rec.update(metrics)
+            case_precision = metrics["precision_at_k_star"]
+            case_noise = metrics["noise_at_k_star"]
+            case_neg_dcg = metrics["neg_dcg"]
+            case_neg_dcg5 = metrics["neg_dcg_at_5"]
+            precision_sum += case_precision
+            noise_sum += case_noise
+            neg_dcg_sum += case_neg_dcg
+            neg_dcg5_sum += case_neg_dcg5
             if hit_ids:
                 cases_any_hit += 1
                 if is_positive and filters_present:
@@ -318,6 +380,15 @@ def _run_cases_with_batch(batch, cases_data: dict, *, limit: int = 20) -> dict:
         lst["hit_slots_top5"] += case_hit_slots
         lst["rr_sum"] += case_rr
         lst["rr5_sum"] += case_rr5
+        if is_positive:
+            lst["precision_sum"] += case_precision
+            lst["noise_sum"] += case_noise
+            lst["neg_dcg_sum"] += case_neg_dcg
+            lst["neg_dcg5_sum"] += case_neg_dcg5
+        if case.get("expect_empty"):
+            lst["hard_negative_cases"] += 1
+            if case_rec.get("hard_negative_rejected"):
+                lst["hard_negative_rejected"] += 1
 
     for rid in required_stable:
         if rid not in stable_visible_ids:
@@ -383,6 +454,13 @@ def _run_cases_with_batch(batch, cases_data: dict, *, limit: int = 20) -> dict:
             "recall_at_5": round(recall, 4) if recall is not None else None,
             "mrr": round(mrr, 4) if mrr is not None else None,
             "mrr_at_5": round(mrr_at_5, 4) if mrr_at_5 is not None else None,
+            "precision_at_k_star": round(precision_sum / positive_cases, 4) if positive_cases else None,
+            "noise_at_k_star": round(noise_sum / positive_cases, 4) if positive_cases else None,
+            "neg_dcg": round(neg_dcg_sum / positive_cases, 4) if positive_cases else None,
+            "neg_dcg_at_5": round(neg_dcg5_sum / positive_cases, 4) if positive_cases else None,
+            "hard_negative_cases": hard_negative_cases,
+            "hard_negative_rejected": hard_negative_rejected,
+            "hard_negative_rejection_rate": round(hard_negative_rejected / hard_negative_cases, 4) if hard_negative_cases else None,
             "cases_any_hit_top5": cases_any_hit,
             "cases_all_expected_hit_top5": cases_all_hit,
             "read_ok_cards": read_ok_cards,

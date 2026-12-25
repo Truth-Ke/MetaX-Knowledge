@@ -103,6 +103,7 @@ aliases:
 - ldg_b128_bsm_predicator
 - cp_async_fenc empty
 - MACA template stub
+- arrive-gvmcnt-bsmcnt
 platforms:
 - c500
 claims:

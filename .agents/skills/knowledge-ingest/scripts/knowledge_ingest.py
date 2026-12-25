@@ -30,6 +30,7 @@ def _load_compat() -> Path:
 
 REPO_ROOT = _load_compat()
 import compat  # noqa: E402
+from metax_knowledge.scope_gate import evaluate_card_scope  # noqa: E402
 from metax_knowledge.ingest import sync_indexes as metax_sync_indexes  # noqa: E402
 from metax_knowledge.loader import (  # noqa: E402
     KnowledgeError,
@@ -170,6 +171,8 @@ def create(args: argparse.Namespace) -> int:
     tags = [str(tag).strip() for tag in args.tag if str(tag).strip()]
     if not tags:
         raise ValueError("--tag requires at least one non-empty value")
+    if not any(tag.startswith("verify.") for tag in tags):
+        tags.append("verify.unverified")
     allowed_platforms = set((gov["values"].get("platforms") or [])) | {"unknown", "any"}
     platforms = list(args.platform)
     for platform in platforms:
@@ -266,6 +269,10 @@ def create(args: argparse.Namespace) -> int:
     if issues:
         first = issues[0]
         raise ValueError(f"{first['code']}: {first['message']}")
+    scope_res = evaluate_card_scope(metadata, body, relative.as_posix())
+    if not scope_res["ok"]:
+        first_v = scope_res["violations"][0]
+        raise ValueError(f"scope_gate.{first_v['rule']}: {first_v['message']}")
     rendered = (
         "---\n"
         + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False).rstrip()

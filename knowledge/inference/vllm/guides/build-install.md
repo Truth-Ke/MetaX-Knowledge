@@ -10,7 +10,7 @@ tags:
 - topic.deployment
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-21'
+updated_at: '2026-12-24'
 sources:
 - key: build-skill-modes
   resource: sources/evidence/agent4kernel-plugin/manifest.tsv
@@ -37,11 +37,6 @@ sources:
   observation: obs-agent4kernel-plugin-manifest-20261221
   locator: vllm_opt_skill/skills/vllm-metax-build-install/scripts/verify_vllm_metax_import.sh#L1-L59
   role: implementation
-- key: step0-hash
-  resource: sources/evidence/agent4kernel-plugin/manifest.tsv
-  observation: obs-agent4kernel-plugin-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-sota-humanize-loop/references/step0-checklist-and-templates.md#L21-L65
-  role: reference
 aliases:
 - vllm-metax build install
 - rebuild_vllm_metax
@@ -102,10 +97,9 @@ claims:
     - c600u
   evidence:
   - verify-sh
-  - step0-hash
   - build-skill-scripts
-  locator: vllm_opt_skill/skills/vllm-metax-build-install/scripts/verify_vllm_metax_import.sh#L41-L59; vllm_opt_skill/skills/vllm-sota-humanize-loop/references/step0-checklist-and-templates.md#L21-L65; vllm_opt_skill/skills/vllm-metax-build-install/SKILL.md#L150-L165
-  note: verify_vllm_metax_import.sh 在容器内打印 vllm.__version__、vllm_metax.__file__、importlib.metadata.version('vllm_metax')、m.register() 结果，并用 Path(m.__file__).resolve().is_relative_to(repo.resolve()) 输出 in_repo。step0 检查容器 pip show vllm_metax 的 Version 与 Location：Version 形如 0.17.0+g14d1f8.dYYYYMMDD.maca...，取 g<hash> 段与源码 HEAD 短 hash 比对；不相等说明容器跑的不是源码当前 commit，源码改动后必须 pip install -e . 或重装 wheel，否则 import 仍是旧版本、优化看不到效果。wheel 验收要求 dist/*.whl 生成、安装成功、前后 HEAD 与预期一致（变化须解释）、import vllm_metax 成功、metadata.version 为新版本、register() 返回 vllm_metax.platform.MacaPlatform。
+  locator: vllm_opt_skill/skills/vllm-metax-build-install/scripts/verify_vllm_metax_import.sh#L41-L59; vllm_opt_skill/skills/vllm-metax-build-install/SKILL.md#L150-L165
+  note: verify_vllm_metax_import.sh 在容器内打印 vllm.__version__、vllm_metax.__file__、importlib.metadata.version('vllm_metax')、m.register() 结果，并用 Path(m.__file__).resolve().is_relative_to(repo.resolve()) 输出 in_repo。检查容器 pip show vllm_metax 的 Version 与 Location：Version 形如 0.17.0+g14d1f8.dYYYYMMDD.maca...，取 g<hash> 段与源码 HEAD 短 hash 比对；不相等说明容器跑的不是源码当前 commit，源码改动后必须 pip install -e . 或重装 wheel，否则 import 仍是旧版本、优化看不到效果。wheel 验收要求 dist/*.whl 生成、安装成功、前后 HEAD 与预期一致（变化须解释）、import vllm_metax 成功、metadata.version 为新版本、register() 返回 vllm_metax.platform.MacaPlatform。
 - id: failure-boundary
   kind: doc
   section: 失败排查与边界
@@ -177,11 +171,10 @@ print('register', m.register())
 print('in_repo', mod_path.is_relative_to(repo))
 ```
 
-`vllm-sota-humanize-loop` 的 step0 进一步把容器安装版本与源码 commit 绑定（`step0-checklist-and-templates.md:39-51`）：
+容器安装版本与源码 commit 的绑定可通过 `pip show vllm_metax` 检查：
 
 - 执行 `pip show vllm_metax | grep -E "Version|Location"`；`Version` 形如 `0.17.0+g14d1f8.dYYYYMMDD.maca...`，读出 `g<hash>` 段。
-- 若 `g<hash>` 不等于源码 `git rev-parse HEAD` 的短 hash，说明容器里跑的不是当前源码 commit；源码改动后必须 `pip install -e .` 或重装 wheel，否则 `import vllm_metax` 仍加载旧版本，优化看不到效果；相等则 baseline 与源码同源。
-- step0 还要求源码 git 状态无 tracked 修改（或用户明确同意 reset）、`.humanize*` 在 `.gitignore`、记录 HEAD 与 tag/branch，以及 CLI flag 规范化为全 hyphen（如 `--random-input-len`、`--max-model-len`、`--num-prompts`、`--gpu-memory-utilization`），否则记为 blocker。
+- 若 `g<hash>` 不等于源码 `git rev-parse HEAD` 的短 hash，说明容器里跑的不是当前源码 commit；源码改动后必须 `pip install -e .` 或重装 wheel，否则 `import vllm_metax` 仍加载旧版本，优化看不到效果；相等则当前导入与源码同源。
 
 ## 失败排查与边界
 

@@ -22,16 +22,6 @@ sources:
   observation: obs-agent4kernel-gemm-manifest-20261221
   locator: vllm_opt_skill/skills/vllm-baseline-hotspot-analysis/references/fuse-overlap-catalog.md#L366-L370
   role: reference
-- key: step3-sdk
-  resource: sources/evidence/agent4kernel-gemm/manifest.tsv
-  observation: obs-agent4kernel-gemm-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-sota-humanize-loop/references/step3-shortlist-gate-and-templates.md#L34-L43
-  role: reference
-- key: step3-antipattern
-  resource: sources/evidence/agent4kernel-gemm/manifest.tsv
-  observation: obs-agent4kernel-gemm-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-sota-humanize-loop/references/step3-shortlist-gate-and-templates.md#L95-L104
-  role: reference
 - key: tag-backend-doc
   resource: sources/evidence/agent4kernel-gemm/manifest.tsv
   observation: obs-agent4kernel-gemm-manifest-20261221
@@ -127,18 +117,16 @@ claims:
   - class-hierarchy
   locator: vllm_opt_skill/skills/vllm-custom-op-integration/references/vllm-metax-class-hierarchy.md#L7-L70
   note: 源文档记录 W8A8 量化 Linear 中 MctlassScaledMMLinearKernel 作为 layer.scheme.kernel 挂点，其 apply_weights 调 ops.scaled_int8_quant 后进入 cutlass_scaled_mm；本卡只提取可观测类名、挂点与注册字典名。
-- id: hotspot-and-shortlist-recognition
+- id: hotspot-sdk-recognition
   kind: doc
-  section: 热点分析与 shortlist 中的识别线索
+  section: 热点分析中的 SDK fused-op 识别线索
   scope:
     platforms:
     - c500
   evidence:
   - fuse-overlap
-  - step3-sdk
-  - step3-antipattern
   locator: vllm_opt_skill/skills/vllm-baseline-hotspot-analysis/references/fuse-overlap-catalog.md#L366-L370
-  note: fuse-overlap-catalog 与 step3 shortlist 文档把 MctlassScaledMMLinearKernel、mctlassEx.mctlassExHandleWrapper() 等列为 MetaX SDK fused-op 检索/人工核对线索，不等于已证明调用边或性能。
+  note: fuse-overlap-catalog 把 MetaX SDK fused-op inventory（mcoplib / mctlassEx）列为核对 MetaX 后端 INT8 fused hook 时的检索线索，并用 MctlassScaledMMLinearKernel、mcoplib 导出符号/源码搜索作为关键词；不等于已证明调用边或性能。
 - id: profiler-backend-regex
   kind: code
   section: profiler 后端正则与类别匹配
@@ -233,11 +221,9 @@ claims:
 
 **边界**：这是 70 行参考文档的描述，没有给出 `scaled_mm.py` 路径/commit、`can_implement()` 条件或类定义；不要从类名反推 mcTlass 的 GEMM 调用契约。W8A8 类的完整挂点整理见 [vllm-metax-w8a8-linear-class-hierarchy](../../../inference/vllm/guides/vllm-metax-w8a8-linear-class-hierarchy.md)。
 
-## 热点分析与 shortlist 中的识别线索
+## 热点分析中的 SDK fused-op 识别线索
 
-- **SDK fused-op 清单**：`fuse-overlap-catalog.md:366-370` 把“MetaX SDK fused-op inventory (mcoplib / mctlassEx)”列为在 MetaX 后端声明“没有 INT8 fused hook”前的必查项（REQUIRED）；命令模板包含对 `mcoplib` 的 `.so` 导出符号/源码搜索，以及 `rg ... MctlassScaledMMLinearKernel "$VLLM_METAX_SRC"`。这里的 `MctlassScaledMMLinearKernel` 是搜索关键词，不是 mcoplib/mctlassEx 符号名。
-- **shortlist evidence tag**：`step3-shortlist-gate-and-templates.md:34-43` 要求看 `mcoplib/op.cpython-*.so` 导出符号、`mcoplib/custom_ops.py`、`mctlassEx.mctlassExHandleWrapper()`、`vllm_metax/.../_python_api_ops.py` 的 `direct_register_custom_op`，并对每条 target 标 `sdk_op_hit`（命中哪个 fused op 或“无”）。
-- **反模式**：同文件 `:100`（范围 `:95-104`）明确批评“检查是否有 fused op 可用”时只看 vLLM upstream、没看 MetaX SDK（mcoplib / mctlassEx）。
+- **SDK fused-op 清单**：`fuse-overlap-catalog.md:366-370` 把“MetaX SDK fused-op inventory (mcoplib / mctlassEx)”列为 MetaX 后端核查 fused-op 能力时的检索入口；命令模板包含对 `mcoplib` 的 `.so` 导出符号/源码搜索，以及 `rg ... MctlassScaledMMLinearKernel "$VLLM_METAX_SRC"`。这里的 `MctlassScaledMMLinearKernel` 是搜索关键词，不是 mcoplib/mctlassEx 符号名。
 
 **用法提示**：这些是人工/脚本检索线索，用来避免漏查 SDK 能力；命中后仍需在目标环境确认符号可调用与数据类型/shape 契约。
 

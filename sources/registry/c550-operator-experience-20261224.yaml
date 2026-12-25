@@ -1,0 +1,9 @@
+kind: local_observation
+canonical_uri: local-dossier:c550-operator-experience-20261224
+owner: MetaX C550 internal operator-optimization experience dossiers
+access: restricted
+license: internal
+license_note: 'Curated technical operator/hardware/serving lessons extracted from
+  10 internal C550 optimization experience dossiers (2026-12-24); cards referencing
+  this source carry local_only: true, status: draft, and verify.unverified until independently
+  reproduced on target hardware.'

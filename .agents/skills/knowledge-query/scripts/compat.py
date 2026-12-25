@@ -299,7 +299,7 @@ def compat_index_metadata(root: Path, meta: dict[str, Any], repo=None) -> dict[s
     return {
         "schema_version": str(meta.get("schema_version") or "metax-knowledge-index.v1"),
         "index_version": int(meta.get("index_format_version") or 1),
-        "tokenizer": str(meta.get("tokenizer") or "metax-token-v1"),
+        "tokenizer": str(meta.get("tokenizer") or "metax-token-v2"),
         "content_fingerprint": meta.get("fingerprint"),
         "governance_fingerprint": components.get("governance"),
         "card_count": card_count,

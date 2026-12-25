@@ -461,6 +461,53 @@
     },
     "local_only": {
       "type": "boolean"
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "cross_checked",
+            "hardware_tested"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "none",
+            "cross_check",
+            "hardware_test",
+            "ablation"
+          ]
+        },
+        "verifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verified_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "evidence_dossier": {
+          "type": "string"
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "scope_checked": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
     }
   }
 }

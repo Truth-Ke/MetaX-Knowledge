@@ -23,7 +23,27 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import compat  # noqa: E402
 from metax_knowledge.loader import KnowledgeError, normalize_branch  # noqa: E402
-from metax_knowledge.textmatch import QueryPlan, score_fields  # noqa: E402
+from metax_knowledge.query import (  # noqa: E402
+    DRAFT_ALL_SCORE_MULT,
+    DRAFT_HINT_LIMIT,
+    DRAFT_HINT_SCORE,
+    DRAFT_HINT_TOP_SCORE,
+)
+from metax_knowledge import textmatch as _textmatch  # noqa: E402
+from metax_knowledge.textmatch import (  # noqa: E402
+    QueryPlan,
+    alias_cardinality,
+    compose_normalized_score,
+    exact_match_kind,
+    expand_code_subtokens,
+    prune_ranked_scores,
+    score_fields_detailed,
+)
+from metax_knowledge.verify import (  # noqa: E402
+    UNVERIFIED_WARNING,
+    VERIFICATION_SCORE_MULT,
+    card_verification_level,
+)
 
 SEARCH_SCHEMA = "knowledge-search.v5"
 BILINGUAL_SEARCH_SCHEMA = "knowledge-search.v6"
@@ -84,7 +104,10 @@ def trust_tier(metadata: dict[str, Any]) -> str:
     events = verification_events(metadata)
     if any(str(event.get("by", "")).startswith("human:") for event in events):
         return "human-reviewed"
-    if events:
+    vlevel = card_verification_level(metadata)
+    if vlevel == "hardware_tested":
+        return "hardware-verified"
+    if events or vlevel == "cross_checked":
         return "machine-confirmed"
     return "unverified"
 
@@ -447,7 +470,11 @@ def base_matches(
     selected_route_domains: set[str],
 ) -> bool:
     metadata = card["fm"]
-    if args.status != "all" and metadata.get("status") != args.status:
+    card_status = metadata.get("status")
+    if args.status == "all":
+        if card_status not in ("stable", "draft"):
+            return False
+    elif card_status != args.status:
         return False
     if args.domain and card["domain"] != args.domain:
         return False
@@ -531,19 +558,27 @@ class CardText:
         self.search_text = "\n".join(
             (self.title, self.description, self.tags, self.aliases, self.body)
         ).lower()
-        self.view = {
-            "symbol": "\n".join(value.lower() for value in symbols),
-            "alias_exact": "\n".join(value.lower() for value in alias_values),
-            "alias": self.aliases.lower(),
-            "title": self.title.lower(),
-            "description": self.description.lower(),
-            "tags": self.tags.lower(),
-            "constraints": " ".join(constraint_values).lower(),
-            "body": self.body.lower(),
-            "id": str(card["id"]).lower(),
+        raw_view = {
+            "symbol": "\n".join(symbols),
+            "alias_exact": "\n".join(alias_values),
+            "alias": self.aliases,
+            "title": self.title,
+            "description": self.description,
+            "tags": self.tags,
+            "constraints": " ".join(constraint_values),
+            "body": self.body,
+            "id": str(card["id"]),
         }
+        self.view = {key: value.lower() for key, value in raw_view.items()}
+        for key, value in raw_view.items():
+            sub_tokens = expand_code_subtokens(value)
+            if sub_tokens:
+                self.view[key + "_sub"] = sub_tokens.lower()
+            self.view[key + "_cased"] = value
         self.stats_text = "\n".join(
-            value for value in (self.search_text, *self.view.values()) if value
+            value
+            for key, value in (("search_text", self.search_text), *self.view.items())
+            if value and not key.endswith("_cased")
         )
         self._fields = None
 
@@ -561,8 +596,8 @@ class CardText:
 
 
 def score_text(card: dict, text: CardText, normalized_query: str) -> float:
-    plan = QueryPlan(normalized_query, [text.stats_text])
-    score, _ = score_fields(plan, text.view)
+    plan = QueryPlan(normalized_query, [text.stats_text], field_docs=[text.view])
+    score, _level, _basis = score_fields_detailed(plan, text.view)
     return score
 
 
@@ -588,42 +623,105 @@ def rank_cards(
     args: argparse.Namespace,
     *,
     raw_query: str | None = None,
-) -> list[tuple[float, dict]]:
-    plan = None
-    if args.match != "literal":
+    plan_override=None,
+    plan_cls=None,
+) -> list[tuple[float, dict, dict]]:
+    plan = plan_override
+    if args.match != "literal" and plan is None:
         corpus_texts = [text_cache[cid].stats_text for cid in eligible]
-        plan = QueryPlan(raw_query if raw_query is not None else normalized_query, corpus_texts)
-    ranked: list[tuple[float, dict]] = []
+        field_docs = [text_cache[cid].view for cid in eligible]
+        plan_builder = plan_cls or QueryPlan
+        plan = plan_builder(
+            raw_query if raw_query is not None else normalized_query,
+            corpus_texts,
+            field_docs=field_docs,
+        )
+    if plan is not None:
+        plans = getattr(args, "_query_plans", None)
+        if not isinstance(plans, dict):
+            plans = {}
+            args._query_plans = plans
+        plans[normalized_query] = plan
+    alias_df = alias_cardinality(
+        card["fm"].get("aliases") for card in eligible.values()
+    )
+    ranked: list[tuple[float, dict, dict]] = []
     for cid, card in eligible.items():
         text = text_cache[cid]
         if args.match == "literal":
-            score = score_literal(card, text, normalized_query)
+            raw = score_literal(card, text, normalized_query)
+            if raw <= 0:
+                continue
+            if raw >= 12.0:
+                level = "title"
+            elif raw >= 8.0:
+                level = "title"
+            elif raw >= 4.0:
+                level = "description"
+            else:
+                level = "body"
+            score = max(0.0, min(1.0, raw / 12.0))
+            basis = [level, "literal"]
+            exact_flag = False
+            rank_score = raw
         else:
-            score, _ = score_fields(plan, text.view)
+            raw, level, basis = score_fields_detailed(plan, text.view)
+            exact_kind = exact_match_kind(normalized_query, text.view, alias_df=alias_df)
+            if exact_kind is None and raw <= 0:
+                continue
+            s_lex = plan.normalize(raw) if raw > 0 else 0.0
+            vlevel = card_verification_level(card["fm"])
+            mult = (
+                1.0
+                if exact_kind in ("alias", "symbol")
+                else VERIFICATION_SCORE_MULT.get(vlevel, 1.0)
+            )
+            score = compose_normalized_score(s_lex, exact_kind, mult)
+            if exact_kind:
+                level = exact_kind
+                basis = [exact_kind] + [tier for tier in basis if tier != exact_kind]
+            exact_flag = bool(exact_kind)
+            rank_score = raw if raw > 0 else plan.normalize(0.0)
+        if args.status == "all" and card["fm"].get("status") == "draft":
+            score *= DRAFT_ALL_SCORE_MULT
         if score <= 0:
             continue
-        tier = trust_tier(card["fm"])
-        if tier == "unverified":
-            score *= 0.8
-        elif tier == "machine-confirmed":
-            score *= 0.9
-        ranked.append((score, card))
-    ranked.sort(key=lambda item: (-item[0], item[1]["id"]))
+        ranked.append((score, card, {
+            "match_level": level,
+            "match_basis": list(basis),
+            "exact": exact_flag,
+            "rank_score": float(rank_score),
+        }))
+    ranked.sort(key=lambda item: (
+        -item[0],
+        0 if item[1]["fm"].get("status") == "stable" else 1,
+        -item[2].get("rank_score", 0.0),
+        item[1]["id"],
+    ))
+    if args.match != "literal" and ranked:
+        single_unit = bool(plan is not None and plan.is_single_short)
+        ranked = prune_ranked_scores(
+            ranked,
+            lambda item: item[0],
+            exact_fn=lambda item: bool(item[2].get("exact")),
+            single_unit=single_unit,
+        )
     return ranked
 
 
 def bilingual_rank_fusion(
-    ranked_original: list[tuple[float, dict]],
-    ranked_alt: list[tuple[float, dict]],
+    ranked_original: list[tuple[float, dict, dict]],
+    ranked_alt: list[tuple[float, dict, dict]],
 ) -> list[dict[str, Any]]:
     details: dict[str, dict[str, Any]] = {}
     for leg, ranked in (("original", ranked_original), ("alt", ranked_alt)):
-        for position, (score, card) in enumerate(ranked, start=1):
+        for position, (score, card, meta) in enumerate(ranked, start=1):
             entry = details.setdefault(
-                card["id"], {"card": card, "ranks": {}, "scores": {}}
+                card["id"], {"card": card, "ranks": {}, "scores": {}, "meta": {}}
             )
             entry["ranks"][leg] = position
             entry["scores"][leg] = score
+            entry["meta"][leg] = meta
     ordered: list[dict[str, Any]] = []
     included: set[str] = set()
     for position in range(max(len(ranked_original), len(ranked_alt))):
@@ -644,6 +742,7 @@ def result_entry(
     card: dict,
     root: Path,
     args: argparse.Namespace,
+    match_meta: dict | None = None,
 ) -> dict[str, Any]:
     metadata = card["fm"]
     local_path = root / card["rel_path"]
@@ -651,10 +750,12 @@ def result_entry(
         card_lines = len(local_path.read_text(encoding="utf-8").splitlines())
     except OSError:
         card_lines = len(card["body"].splitlines()) + 2
+    meta = match_meta or {}
     result = {
         "rank": rank,
-        "score": round(score, 3),
-        "match_basis": args.match,
+        "score": round(max(0.0, min(1.0, float(score))), 4),
+        "match_basis": list(meta.get("match_basis") or [args.match]),
+        "match_level": meta.get("match_level"),
         "path": card["id"],
         "local_path": str(local_path),
         "card_lines": card_lines,
@@ -671,6 +772,8 @@ def result_entry(
             "local_only" if metadata.get("local_only") is True else "normal"
         ),
         "trust_tier": trust_tier(metadata),
+        "verification_level": card_verification_level(metadata),
+        "unverified": card_verification_level(metadata) == "unverified",
         "platforms": metadata.get("platforms"),
         "tags": metadata.get("tags"),
         "sources": list(metadata.get("sources") or [])[:2],
@@ -734,6 +837,9 @@ def search_payload(
     cards: list[dict],
     meta: dict[str, Any],
     args: argparse.Namespace,
+    *,
+    plan_override=None,
+    plan_cls=None,
 ) -> dict[str, Any]:
     args.platform = [platform.lower() for platform in args.platform]
     values, routes, profiles = load_governance(root)
@@ -816,25 +922,31 @@ def search_payload(
         for rank, entry in enumerate(fused, start=1):
             card = entry["card"]
             best_leg = min(entry["ranks"], key=lambda leg: entry["ranks"][leg])
-            result = result_entry(rank, entry["scores"][best_leg], card, root, args)
+            result = result_entry(
+                rank, entry["scores"][best_leg], card, root, args,
+                match_meta=entry.get("meta", {}).get(best_leg),
+            )
             result["bilingual"] = {
                 "original_rank": entry["ranks"].get("original"),
                 "alt_rank": entry["ranks"].get("alt"),
                 "score_leg": best_leg,
                 "original_score": (
-                    round(entry["scores"]["original"], 3)
+                    round(entry["scores"]["original"], 4)
                     if "original" in entry["scores"] else None
                 ),
                 "alt_score": (
-                    round(entry["scores"]["alt"], 3)
+                    round(entry["scores"]["alt"], 4)
                     if "alt" in entry["scores"] else None
                 ),
             }
             results.append(result)
     else:
-        ranked = rank_cards(eligible, text_cache, normalized_query, args, raw_query=args.query)[: args.limit]
-        for rank, (score, card) in enumerate(ranked, start=1):
-            results.append(result_entry(rank, score, card, root, args))
+        ranked = rank_cards(
+            eligible, text_cache, normalized_query, args,
+            raw_query=args.query, plan_override=plan_override, plan_cls=plan_cls,
+        )[: args.limit]
+        for rank, (score, card, meta) in enumerate(ranked, start=1):
+            results.append(result_entry(rank, score, card, root, args, match_meta=meta))
     request = request_payload(args, mapped_task)
     provenance = compat.index_provenance(
         root, meta, include_current_repository=bool(args.receipt),
@@ -842,10 +954,50 @@ def search_payload(
     local_only_hit_ids = sorted(
         result["path"] for result in results if result.get("local_only")
     )
+    unverified_hit_ids = sorted(
+        result["path"] for result in results if result.get("unverified")
+    )
     warnings = (
         [f"{compat.LOCAL_ONLY_WARNING}: {', '.join(local_only_hit_ids)}"]
         if local_only_hit_ids else []
     )
+    if unverified_hit_ids:
+        warnings.append(f"{UNVERIFIED_WARNING}: {', '.join(unverified_hit_ids)}")
+    draft_hints: list[dict[str, Any]] = []
+    if (
+        args.status == "stable"
+        and normalized_query
+        and (not results or results[0]["score"] < DRAFT_HINT_TOP_SCORE)
+    ):
+        draft_args = argparse.Namespace(**vars(args))
+        draft_args.status = "draft"
+        draft_args.receipt = None
+        draft_args.limit = DRAFT_HINT_LIMIT
+        # Draft hints score against the draft subset; a stable-only plan would
+        # mark draft-only terms unknown and miscompute IDF/length statistics.
+        draft_args._query_plans = {}
+        draft_payload = search_payload(
+            root, cards, meta, draft_args,
+            plan_override=None,
+            plan_cls=_textmatch.QueryPlan,
+        )
+        for hit in draft_payload.get("results", []):
+            if hit.get("score", 0.0) < DRAFT_HINT_SCORE:
+                break
+            draft_hints.append({
+                "id": hit["path"],
+                "title": hit["title"],
+                "score": hit["score"],
+                "local_only": bool(hit.get("local_only", False)),
+            })
+            if len(draft_hints) >= DRAFT_HINT_LIMIT:
+                break
+        if draft_hints:
+            warnings.append(
+                "matching draft cards exist "
+                f"(top: {draft_hints[0]['id']}); re-run with --status draft "
+                "or --status all to inspect unverified drafts"
+            )
     payload = {
         "schema_version": BILINGUAL_SEARCH_SCHEMA if bilingual else SEARCH_SCHEMA,
         "request_sha256": compat.canonical_json_sha256(request),
@@ -859,6 +1011,8 @@ def search_payload(
         "results": results,
         "hits": results,
         "local_only_hit_ids": local_only_hit_ids,
+        "unverified_hit_ids": unverified_hit_ids,
+        "draft_hints": draft_hints,
         "warnings": warnings,
     }
     if bilingual:

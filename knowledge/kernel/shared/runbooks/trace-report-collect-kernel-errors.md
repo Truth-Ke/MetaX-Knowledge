@@ -194,7 +194,6 @@ docker exec <container> bash -lc 'mkdir -p <plugin-expected-mxgpu-llvm-bin-dir> 
 
 - 排错入口与错误族路由：[trace-report 排错入口](trace-report-troubleshooting.md)
 - 配置/SSH/目标环境错误：[trace-report 配置 / SSH / 目标环境错误](trace-report-config-ssh-target-errors.md)
-- 阶段码与报告质量门：[trace-report 阶段码与报告质量门](trace-report-workflow-report-errors.md)
 - CycleTrace 有效性、kernel filter 与 tools.json：[trace-report CycleTrace 有效性与 kernel filter](../guides/trace-report-cycletrace-validity-kernel-filter.md)
 - 单 kernel 过滤与 usecase 拆分：[trace-report-kernel-filter-and-usecase-split](../../../metax/maca/guides/trace-report-kernel-filter-and-usecase-split.md)
 - source-latency 归因（TR-COL-014/015 后处理区分）：[trace-report-source-latency-attribution](../../../metax/maca/guides/trace-report-source-latency-attribution.md)

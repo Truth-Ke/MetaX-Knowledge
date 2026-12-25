@@ -1,0 +1,83 @@
+source_id: deepep
+revision: 3885404ffb31a3d9cbd238aa1a366408881bb069
+ref: main
+retrieval_status: verified
+local_status: available
+recorded_at: '2026-12-24'
+retrieved_at: '2026-12-24'
+note: Pinned local checkout at fixed commit; blob sha1, sha256 and line counts computed
+  offline from the fixed checkout for Task-2 Phase-2 deep-dive citations. No runtime
+  execution is claimed.
+files:
+- path: README.md
+  blob: 5a0a62cac821444cb87d5ba4aa79b7b6f7ab511c
+  sha256: 94147964390f65ecf90ef99c5ffd4729fe70514f9428f2d51183bc12e3d57480
+  lines: 304
+- path: csrc/CMakeLists.txt
+  blob: db1f0b2256e90450010b2d40f54b3750a859f2eb
+  sha256: 677175e3894e3306be1d586467c32954072b68e7665ae8d811a2de7c203b87cb
+  lines: 33
+- path: csrc/config.hpp
+  blob: 07d4ca4ed96eba6727d4c0d858e381124b192ff4
+  sha256: ca3512e7335e00aceb113892366a1d97db25dd70e8087e05f68164618f503f54
+  lines: 177
+- path: csrc/deep_ep.cpp
+  blob: 5b992f7196615dffe7828fb3eed545b63ce4f167
+  sha256: 09bb62fce9b3f3153f5010ec44fcfa9afdfa7fe8685271dcac769d84fade9cc9
+  lines: 1208
+- path: csrc/kernels/CMakeLists.txt
+  blob: 31e05cefedc25ad17b37c2c06b09251f419c100f
+  sha256: 8cfc07a0cd22b3d33ca9ff666573dbdb05eae5e34a92a8e26b5f065bdfe69d77
+  lines: 20
+- path: csrc/kernels/configs.cuh
+  blob: 757e8a388fe41b34b4fe37bc8ea4e307760a01c1
+  sha256: bbf4b26eeb5d1424fde2c5385a9e8a5f1d0805392a67a363331243e1ee94b332
+  lines: 50
+- path: csrc/kernels/ibgda_device.cuh
+  blob: f2ac147cccd6943071ddca62d52f299f13a0b686
+  sha256: feff36dbc8cac43497a34e74957867310782d7ea7498becc62332ef4ccc59e50
+  lines: 423
+- path: csrc/kernels/internode.cu
+  blob: be7c62ca93788cd0415324bbd2411d232c94519a
+  sha256: c3303c966b3d4e44f056c21dcd80eb9c94f07cb03257f222b0026d80fca946b8
+  lines: 1720
+- path: csrc/kernels/internode_ll.cu
+  blob: 95718822e80f84d1a210630fe7f0c93ab1797079
+  sha256: d773ce23a16b24f559b570ff7b511f0d423ded14d31cb6456b3e0b05fcd73537
+  lines: 533
+- path: csrc/kernels/intranode.cu
+  blob: f8e69c786d903ac3eafeffb50db811431b978a35
+  sha256: 354ff1f7d72dcd54fac09d73927adeb4435a0c9aedc2ce9173821837051bafa5
+  lines: 803
+- path: csrc/kernels/launch.cuh
+  blob: 8dc5ffd837f034b48eb906307874838c7f44647e
+  sha256: 4d1a9d666c05bdc60bfbd5bd19ad872e41c9490fe34e272dfe696c3350ee4895
+  lines: 60
+- path: csrc/kernels/runtime.cu
+  blob: 9519c03377113d757b6cf3d1130b570fc22800e1
+  sha256: eec7706ddf29d05bc400a01de425f94cb3dae0a13ec642509e63854632d1217d
+  lines: 119
+- path: csrc/kernels/utils.cuh
+  blob: 23c52f33bccb9c9677c033b493be225c56ad03b0
+  sha256: a3a0f287da90382560156406c3c19cef38c4cc6ffc3bce4fd57f1c1837648d91
+  lines: 381
+- path: deep_ep/buffer.py
+  blob: c0e0a62069ee744d4ae3d3dbd3d6da4aaae2e8d9
+  sha256: d9fd321d2990a27cec8d35c0da1219fb9e99236dd5d435b540011a4379663ca4
+  lines: 537
+- path: deep_ep/utils.py
+  blob: 009aa2a8e3d668ce7d53505496c13301ba895de9
+  sha256: 6e12dc5761e751ee33befda756ef6fda35cece82d468e1dc4b1ffdb5c2c18fd7
+  lines: 60
+- path: setup.py
+  blob: f9df91736a17797366e621dc0182486c3aaeb9ea
+  sha256: c1362fc7b0859af0836c45bb323d8a63734edb5ac02750e3ddad9e8d80623cd7
+  lines: 63
+- path: tests/test_low_latency.py
+  blob: 0b50c163799aed38821a4a971441684ebcea385e
+  sha256: ee9f082b76f6156335eba5383c4c40913e41b5cb1346270346886e26761a9eb2
+  lines: 160
+- path: third-party/README.md
+  blob: 87b904c867d9efb45fe3ff65668f24be5d152471
+  sha256: b10541418913cd075c8b1ec0d865f823512790d07703b05d1947b7810ba4e4be
+  lines: 129

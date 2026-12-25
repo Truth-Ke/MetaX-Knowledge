@@ -1,0 +1,107 @@
+source_id: maca-samples
+revision: e6de14cc4d9248768d066a1475450ed7705fd766
+ref: main
+retrieval_status: verified
+local_status: available
+recorded_at: '2026-12-24'
+retrieved_at: '2026-12-24'
+note: Pinned local checkout at fixed commit; blob sha1, sha256 and line counts computed
+  offline from the fixed checkout for Task-2 Phase-2 deep-dive citations. No runtime
+  execution is claimed.
+files:
+- path: 0_Introduction/README.md
+  blob: 91eb44986ccffd3fb295160d9c3d480eee75d1c4
+  sha256: 5339e4c2d2654e5ee06e0e2068f599e212c600e9ff2a4abdf239b7e728bfe836
+  lines: 49
+- path: 0_Introduction/asyncExec/asyncExec.cpp
+  blob: a9fd0d8e967f663f13cf60dcdb37bd379ea00ce7
+  sha256: 19c744c755682f68e0532f488e72eaa8f50bac847923eb2b6251324feee4be9a
+  lines: 77
+- path: 0_Introduction/asyncMemcpy/asyncMemcpy.cpp
+  blob: ff77cd3d042da577c660b5ede2b253b9641e9bd2
+  sha256: f8b922aa9b3d9f91d45e97ae03079376967031c17d7c2115a2d19853eb6a3bdd
+  lines: 90
+- path: 0_Introduction/asyncMemset/asyncMemset.cpp
+  blob: 42d54ad411a72cd6e0263bd29b8c1f618999930c
+  sha256: c747d59047cdfcf467deef8f6fe9c34e44527173b420b93296f379e0d842ae7b
+  lines: 106
+- path: 0_Introduction/dynamicParallelism/Makefile
+  blob: d5afdd9f3c141420180bef5ab507e2e55e09d17c
+  sha256: 4292ac6e9d8e753ba494fad7a5cdc0b4b1c05e0b59e9ac5d997e03a9a0e7d8df
+  lines: 48
+- path: 0_Introduction/dynamicParallelism/dynamicParallelism.cpp
+  blob: ae8132f5920688ad977c97d554ce7347adf1a888
+  sha256: cfdda88760006d6ba97e027f70c8bc2ce4b3ca266641fad94d83da257b849b46
+  lines: 114
+- path: 0_Introduction/graph/UseGraphApi/vectorAddGraphFromScratch.cpp
+  blob: ba99dc08d0f711c3c1281193969556d63f52e37b
+  sha256: c82ee2d3a5f5fc6bbd3a77191bc35b05855a0a8456e5654adb253e7940379cb7
+  lines: 195
+- path: 0_Introduction/graph/UseStreamCapture/README.md
+  blob: 90d84e15eaade6230010d959c9bfc5fd0489d194
+  sha256: 35e64b53ded85b16a1e9c7c86e28935831f520a3a0259b398bb12e8853ef9544
+  lines: 44
+- path: 0_Introduction/graph/UseStreamCapture/vectorAddGraphOnExistingCode.cpp
+  blob: a004ebce39cace913e3a12927f4c10a356fad7d0
+  sha256: 8ecd6d1efc628f87d738c6cf404e5a4068b5c51fc8753ac287f8d43afa677b4e
+  lines: 194
+- path: 0_Introduction/pinnedMemory/pinnedMemory.cpp
+  blob: 41ad658117fddcddb49bdc5c8aafcd0127765d3c
+  sha256: 94ce6d5b31559c8db3dd18c06a500f7ef5695c57c51558093e91bc346349f412
+  lines: 130
+- path: 0_Introduction/profilerScope/mcProfiler.json
+  blob: 48a3873120db238381a35bc370137d48c7d360a4
+  sha256: 07be474a13d7f0a8a757473405d9428abb7fc9c7880ee26623085909f692d50f
+  lines: 36
+- path: 0_Introduction/profilerScope/profilerScope.cpp
+  blob: b99a0ea4da3e59390add559ba93abe8f8d171deb
+  sha256: 70c0007da454ae1f26a4329366665edbc79fd781b904992211c781421de5914f
+  lines: 91
+- path: 0_Introduction/sharedMemory/sharedMemory.cpp
+  blob: aeb4249c1278757a77442fc6dd8fb3396057812f
+  sha256: 7027bcee24bf1ba3b99e81d22d7a0912b452487ed50b86f7da68526ec9147bda
+  lines: 201
+- path: 0_Introduction/simpleIPC/simpleIPC.cpp
+  blob: 0277181e9d42caa94ad6da729e72e0a7f8a3a8d8
+  sha256: 027198178c07ebf393a9cb3a9e5a72010936a9f76d7214c01e9d0307fa46cca5
+  lines: 365
+- path: 0_Introduction/simpleMultiGpusProcess/simpleMultiGpusProcess.cpp
+  blob: 8c88ee49d063052a33fce79230b4235b68e289e0
+  sha256: ae0e539873f4cd842329e25f631375c228d1f33b00b33d5a1a8916f9fcd60f5e
+  lines: 170
+- path: 0_Introduction/singleProcessMultiGpus/singleProcessMultiGpus.cpp
+  blob: cd6cb48ba25c43c9609ce98d1cc6bc542b238371
+  sha256: c9317c5393a87ac821df80d4ea6906dcf2e96719756b988c33c82b3856c29642
+  lines: 385
+- path: 0_Introduction/soma/soma.cpp
+  blob: 5df5058491de42e0551317549edbd771c92b0f09
+  sha256: f0d73be5c2d9266328e01a3eeadfc7c56030615f4aaf7940b0a8aa910396b319
+  lines: 151
+- path: 0_Introduction/unifiedMemory/unifiedMemory.cpp
+  blob: b1dc6aad2fb24477bb64bfc20006e7de60b80d55
+  sha256: 01b2374b35b3eb54e751fdd79f8874cf02498d006867315558fc514ab1e60ca3
+  lines: 150
+- path: 0_Introduction/vectorAdd/vectorAdd.cpp
+  blob: 3c9a2bee7b179200f9ebcc933062d4fe92a71446
+  sha256: 64d6b118a978d9421cf3804d12b701a6a9b9c3143db12e1fc659bcbfddb5c31a
+  lines: 209
+- path: 0_Introduction/vectorAdd_mcrtc/README.md
+  blob: 72af8167c0ace0b13bd810f384aed8961b880862
+  sha256: 30a1772efcbe492990a55409e670c10a65b1db2b74475aafb51fc9572907a139
+  lines: 40
+- path: 0_Introduction/vectorAdd_mcrtc/vectorAdd_kernel.maca
+  blob: f29d5ffa2e779016a212cb1aeaf2011359f24ecd
+  sha256: e56facee1b4efc0e48027ac390e297fb7558826598fbbb3ff733479ba7ef7726
+  lines: 36
+- path: 0_Introduction/vectorAdd_mcrtc/vectorAdd_mcrtc.cpp
+  blob: 1860112c4026305cf8f964f9efe12e076486e7ee
+  sha256: 349bd366036ac0b5f786f28e1778efcb6ad2637c6bfa289de952aca87f1494b3
+  lines: 147
+- path: Common/mcrtc_helper.h
+  blob: 027b86fccba1d57df334dfb2dd5db380bd358929
+  sha256: e960214f9f3439ac8b95acdd28d04bd4fb08dc091fa2248c7bc20eb2af403576
+  lines: 162
+- path: README.md
+  blob: cbc4064612ffd692ccfc156c52e0bee975f0e113
+  sha256: f5465716414d61cab3af2eac0bb2582bfd14e79684c6b1638e9af4b5142b9736
+  lines: 103

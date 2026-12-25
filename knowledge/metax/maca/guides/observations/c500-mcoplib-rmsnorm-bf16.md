@@ -5,6 +5,13 @@ description: 在单张 MetaX C500 上对已安装二进制 mcoplib 0.4.13+g7419a
 tags:
 - task.validation
 - topic.precision
+aliases:
+- g7419a0a-sha256
+- e645d538-sha256
+- cos-sim-check
+- binary-digest-check
+- atol-rtol-band
+- 20261218-obs
 status: stable
 created_at: '2026-12-18'
 updated_at: '2026-12-18'

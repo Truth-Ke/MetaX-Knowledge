@@ -1,0 +1,6 @@
+kind: repo
+canonical_uri: https://github.com/MetaX-MACA/mccl-nccl
+owner: MetaX-MACA
+access: public
+license: BSD-3-Clause
+license_note: Fixed tree has no LICENSE.txt file; source headers reference LICENSE.txt with NVIDIA/AMD BSD-style notices and Microsoft MIT modifications. Recorded as BSD-3-Clause pending upstream license file confirmation.

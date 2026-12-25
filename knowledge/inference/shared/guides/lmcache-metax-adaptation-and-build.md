@@ -168,7 +168,7 @@ claims:
 
 本卡整理 `lmcache-source-adapt` 与 `lmcache-build-verify` 两个 skill 的规则/契约：前者把历史上归纳出的 7 类源码适配规则应用到已克隆的 LMCache checkout 并产出 plan/apply 与未决项，后者在目标环境验证 env.sh、构建 wheel、安装并核对包版本与原生扩展同源。它们是源仓脚本与文档级知识，未在真实 LMCache 版本上复跑。
 
-**结论与跳转**：适配与构建验证都应先产证据、保留未决项再写入；若你要排查的是通用 Python 原生扩展 wheel 的 METADATA、扩展摘要或旧安装残留，或要把同一检查链用于非 LMCache 包，跳到 [Python wheel 产物与加载溯源校验](wheel-artifact-provenance-checks.md)；若你只需确认 MACA/cu-bridge 环境变量或容器设备 flags，跳到 [MACA 构建环境变量、cu-bridge 工具链与容器设备注入](../../../kernel/shared/guides/maca-environment-and-build-vars.md)。
+**结论与跳转**：适配与构建验证都应先产证据、保留未决项再写入；若你只需确认 MACA/cu-bridge 环境变量或容器设备 flags，跳到 [MACA 构建环境变量、cu-bridge 工具链与容器设备注入](../../../kernel/shared/guides/maca-environment-and-build-vars.md)。
 
 ## 七类适配规则与漂移处理
 
@@ -253,11 +253,10 @@ export BUILD_WITH_CUDA=1
 - **自述证据**：13 次 Adapt version 提交与 0.3.11→0.5.2 范围来自 `patterns.py` docstring 自述，本卡未在真实 LMCache 历史/提交对象上验证。
 - **漂移风险**：requirements 规则随上游依赖演进可能失效（脚本用 uncertain 与 DRIFT_HINTS 兜底转人工）；env.sh 的 `CUDA_PATH=${CUCC_PATH}` 与 vLLM/SGLang 构建脚本默认值不同；嵌套 CUDA guard 需人工处理。
 - **未实测**：本卡没有克隆或修改 LMCache，也没有构建 wheel、加载扩展或运行 torch 设备检查；因此不声明任何 LMCache 版本已适配，也不声明 C500/C550/C600-U 实测或支持（平台字段仅为软件栈通用背景）。
-- **通用化**：当你需要把同一检查链用于非 LMCache 包，或排查 wheel METADATA、扩展摘要、旧安装残留时，跳转到 [Python wheel 产物与加载溯源校验](wheel-artifact-provenance-checks.md)；本卡保留 LMCache 与 MACA_AI_VERSION/+maca 的具体规则。
+- **构建注记**：本卡保留 LMCache 与 MACA_AI_VERSION/+maca 的具体构建与加载规则。
 
 ## 相关卡
 
-- [Python wheel 产物与加载溯源校验](wheel-artifact-provenance-checks.md)
 - [MACA 构建环境变量、cu-bridge 工具链与容器设备注入](../../../kernel/shared/guides/maca-environment-and-build-vars.md)
 - [PyTorch 自定义算子接入契约](torch-custom-op-contract.md)
 - [MACA 版本探测与依赖证据](../../../kernel/shared/guides/maca-version-evidence-and-alignment.md)

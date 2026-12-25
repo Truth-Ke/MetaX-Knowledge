@@ -10,7 +10,7 @@ tags:
 - topic.tooling
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-21'
+updated_at: '2026-12-24'
 sources:
 - key: src-obs-arch-bench
   resource: sources/evidence/agent4kernel-hw/manifest.tsv
@@ -207,6 +207,16 @@ sources:
   observation: obs-agent4kernel-hw-manifest-20261221
   locator: metax_kernelopt_wiki/wiki/code/2.reduction/roofline/README.md#L44-L46
   role: reference
+- key: tuner-bandwidth-ladder
+  snapshot: tuner-knowledge-47faf935
+  resource: https://github.com/wopeizl/knowledge/blob/47faf9358036fd01524cb544ad00fd7fec2eb6c1/all/metax-c500/c500-bandwidth-ladder.md
+  locator: all/metax-c500/c500-bandwidth-ladder.md
+  role: reference
+- key: tuner-vector-add-noise-floor
+  snapshot: tuner-knowledge-47faf935
+  resource: https://github.com/wopeizl/knowledge/blob/47faf9358036fd01524cb544ad00fd7fec2eb6c1/all/metax-c500/metax-c500-vector-add-noise-floor.md
+  locator: all/metax-c500/metax-c500-vector-add-noise-floor.md
+  role: reference
 aliases:
 - C500 measured observations
 - C500 参考值口径
@@ -309,6 +319,26 @@ claims:
   - src-obs-index
   locator: metax_kernelopt_wiki/wiki/arch/c500-architecture.md#L144-L165
   note: 反例：把 arch 页参考表当成本套件实测；把 1843 B/cycle 当 GB/s 或与 ~1843GB/s 混用；用 955/1125/1410MHz 任一值做未标口径的周期↔时间换算；把 maca_c500.json 的 16KB/block 与文档 64KB/AP、64K 32-bit 与 MTREG 2048+STREG 3200 之间的冲突当已解决；把源仓 README 的另一平台输出写成 C500；把 C550 继承值写成 C500/C550 实测。所有冲突见 hardware-conflict-register-and-verification-plan；C550 见 c550 与 c500-to-c550。
+- id: measured-bandwidth-ladder
+  kind: doc
+  section: 带宽微测阶梯与 GEMV 字节口径
+  scope:
+    platforms:
+    - c500
+  evidence:
+  - tuner-bandwidth-ladder
+  locator: all/metax-c500/c500-bandwidth-ladder.md#L1-L10
+  note: 共享知识复核（固定 commit 47faf935）：先用两读一写的向量加估计有效带宽，再依次测归约的交错寻址、连续活跃线程、递减步长、读入合并、多项累加与波内 shuffle，保持 N 和计时区间不变。矩阵向量乘用矩阵读取字节估算主要流量，并另算向量复用与输出。参考样例 N=1048576 的 FP32 向量加耗时 12 μs 时有效带宽约 1048.576 GB/s；矩阵 [1024,1024] 乘向量仅矩阵就有 4194304 B，向量和输出不能当作第二份矩阵计入。
+- id: measured-vector-add-noise-floor
+  kind: doc
+  section: VectorAdd 操作数交换与噪声底筛查
+  scope:
+    platforms:
+    - c500
+  evidence:
+  - tuner-vector-add-noise-floor
+  locator: all/metax-c500/metax-c500-vector-add-noise-floor.md#L1-L11
+  note: 共享知识复核（固定 commit 47faf935）：FP32 向量长 1048576，交换 add_f32 源操作数；各做 31 对 A/A 与 A/B 交错测量，并按 AB、BA 拆分检查顺序偏差。历史汇总 A/A -0.275%、A/B +0.026%、95% bootstrap 区间 [-0.234%, +0.172%]（包含 0）、AB -0.086%、BA +0.065%；方向不稳定，仅 14/31 对更快，该负例说明操作数交换无稳定收益。缺逐对时长，不能重算区间。离线核对构造 x[i]=i%8、y[i]=1-x[i]，交换前后每项精确为 1。
 ---
 # C500 源仓参考值、微基准缺陷历史与复测边界（不把文档表当实测）
 
@@ -382,6 +412,18 @@ claims:
 - **不能混用频率/寄存器/shared 口径**：955 MHz（`maca_c500.json`、`maca-hw-limitations`）、1125 MHz（`SUMMARY` 峰值公式、`cudaDeviceQuery.h` 硬编码/注释）、1410 MHz（l2 局部头）并存；`maca_operator_skill/.../c500.md:22` 的 64K 32-bit 与 `maca_c500.json:19` 的 16KB/block，而架构页 `c500-architecture.md:79,91-95` 的 shared 64KB/AP、MTREG 2048（2048-bit/MTREG）+STREG 3200/AP（按位宽折算 MTREG 为 131072×32-bit/AP）均未在源仓对账。旧 Wiki 运行时记录的 65536 B AP/block、131072 寄存器只作既有 [c500](c500.md) 来源对照，不是本源仓证据。
 - **不能把 C500 口径外推到 C550/C600-U**：源仓没有 C550 架构页或任何主机实测，C600-U 更无证据；C550 仅看 [c550](c550.md) 与 [c500-to-c550](../../../kernel/shared/interoperability/c500-to-c550.md) 的继承/验证边界。
 - **不能把工具/参考实现替成知识结论**：profiling 工具输出是指标信号，不是根因；`README.md` 的示例输出、源仓脚本常量与 `maca_operator_skill` 的经验页都不能替代带环境的测量记录。
+
+## 带宽微测阶梯与 GEMV 字节口径
+
+- 带宽微测阶梯：先用两读一写的向量加估计有效带宽，再依次测归约的交错寻址、连续活跃线程、递减步长、读入合并、多项累加与波内 shuffle；保持 N 和计时区间不变。
+- 矩阵向量乘（GEMV）用矩阵读取字节估算主要流量，并另算向量复用与输出；向量和输出不能当作第二份矩阵计入。
+- 参考样例（共享知识，固定 commit 47faf935）：N=1048576 的 FP32 向量加若耗时 12 μs，有效带宽约 1048.576 GB/s；矩阵 [1024,1024] 乘向量仅矩阵就有 4194304 B（来源：`all/metax-c500/c500-bandwidth-ladder.md`）。
+
+## VectorAdd 操作数交换与噪声底筛查
+
+- FP32 向量长 1048576，交换 `add_f32` 的源操作数；各做 31 对 A/A 与 A/B 交错测量，并按 AB、BA 拆分检查顺序偏差。
+- 历史汇总：A/A 为 -0.275%，A/B 为 +0.026%，95% bootstrap 区间 [-0.234%, +0.172%]（包含 0），AB 为 -0.086%，BA 为 +0.065%；方向不稳定，仅 14/31 对更快，该负例不支持继续投入操作数交换优化。缺逐对时长，不能重算区间。
+- 离线核对构造 `x[i]=i%8`、`y[i]=1-x[i]`，交换前后每项应精确为 1。该负例说明操作数交换不值得进一步优化（来源：`all/metax-c500/metax-c500-vector-add-noise-floor.md`）。
 
 ## 证据与验证边界
 

@@ -20,6 +20,7 @@ from .loader import (
 )
 from .online import get_entry, list_offline_exclusions
 from .scope import canonical_scope_value
+from .scope_gate import evaluate_card_scope
 
 _PROMOTION_TAGS = {
     "optimization": ["task.optimization", "topic.performance"],
@@ -152,7 +153,10 @@ def _promotion_claim_scope(entry: dict, gov: dict) -> dict:
 
 
 def _promotion_tags(kind: str) -> list[str]:
-    return list(_PROMOTION_TAGS.get(kind, ["task.validation", "topic.performance"]))
+    tags = list(_PROMOTION_TAGS.get(kind, ["task.validation", "topic.performance"]))
+    if not any(t.startswith("verify.") for t in tags):
+        tags.append("verify.unverified")
+    return tags
 
 
 def _unique_observation_id(root: Path, entry_id: str, revision) -> str:
@@ -357,6 +361,15 @@ def promote_online_to_offline_draft(
         fm[field] = default_profile_values.get(field, "")
     if local_only:
         fm["local_only"] = True
+    scope_res = evaluate_card_scope(fm, body, rel_card)
+    if not scope_res["ok"]:
+        first_v = scope_res["violations"][0]
+        raise KnowledgeError(
+            "promotion.out_of_scope",
+            f"entry rejected by Domain Scope Gate ({first_v['rule']}): {first_v['message']}",
+            hint="MetaX-Knowledge 仅收录芯片/硬件/运行时、算子/Kernel、推理框架相关技术知识",
+            exit_code=2,
+        )
     card_text = (
         "---\n"
         + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, width=1000).strip()

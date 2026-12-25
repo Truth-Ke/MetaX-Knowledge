@@ -362,4 +362,3 @@ Occupancy 反映每个 AP 上能同时驻留的 wave/block 数量。低 occupanc
 - 瓶颈分诊：[profiling-bottleneck-triage](../runbooks/profiling-bottleneck-triage.md)
 - 阶段计时分析：[stage-timing-analysis](stage-timing-analysis.md)
 - C500 GEMM 硬件包络：[c500-gemm-hardware-envelope](../../../metax/hardware/guides/c500-gemm-hardware-envelope.md)
-- 报告证据契约：[profiling-report-evidence-contract](profiling-report-evidence-contract.md)

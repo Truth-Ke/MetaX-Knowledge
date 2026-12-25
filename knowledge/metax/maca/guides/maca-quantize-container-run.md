@@ -152,7 +152,7 @@ docker exec -d <QUANT_CONTAINER_NAME> bash -l -c '
 
 - `bash -l` 是为了加载登录 shell 的 conda PATH；`docker exec` 默认 PATH 不含 `/opt/conda/bin`。
 - `docker exec -d` 的返回码只反映“是否成功发起”，**即使容器内命令不存在也返回 0**；量化真实退出码由任务包装器写入 `job.status.json`。因此不能用 `exec -d` 返回 0 判成功。
-- 提交后立即落盘 `WAITING_ASYNC` 检查点（远端日志路径、容器、job 元数据），消除重入双启动窗口；启动验证按状态文件 + `/proc` PID 存活，**禁用固定 `sleep 3` 窗口**判定启动成败。
+- 提交后立即落盘 异步等待态 检查点（远端日志路径、容器、job 元数据），消除重入双启动窗口；启动验证按状态文件 + `/proc` PID 存活，**禁用固定 `sleep 3` 窗口**判定启动成败。
 - 终态确定后立即 `cat` 拉取完整日志到本地 attempt 文件（容器可能被回收，不可跳过）；轮询 `tail -n 20` 只作进度观察，不能作为终态依据，因为早期成功标志可能滚出窗口。
 
 环境边界：量化负载占用授权 GPU（敏感动作）；容器内**不安装或升级任何依赖**；不得干预容器外宿主进程或其他任务；`lightcompress-w8a8-model-quantization` 契约还要求拒绝预量化输入（`PREQUANTIZED_INPUT`）、非空输出目录（`OUTPUT_NOT_EMPTY`）与不可安全使用的 GPU（`GPU_UNAVAILABLE`），并且“退出码为零不是成功的充分条件”。（`lightcompress-w8a8-model-quantization/SKILL.md#L1-L35`）
@@ -213,7 +213,7 @@ docker exec -d <QUANT_CONTAINER_NAME> bash -l -c '
 - 通过验证的候选按 `config.json` mtime 最新优先，mtime 相同取路径字典序最小；禁止 `find | head -1`。所有候选以 `{path, mtime, integrity_ok, selected}` 全列回传。
 - 无候选或全部未过验证 → `QUANT_OUTPUT_INVALID`（FAIL，计入 attempts）；5 个标志齐全也不例外，不得判 `SUCCESS`。
 
-**时长与续跑**：优先从完整日志结构化解析 `llmc_duration_time`（容忍冒号全半角、空白、整数/小数、`s`/`秒` 变体，取值须为非负有限数）→ `duration_source=llmc_log`；失败回退 `job` 元数据的 `started_at→completed_at` 差值并标 `wall_clock`；两者皆无则 `null`，禁用 `-1` 哨兵。续跑见 `WAITING_ASYNC` 检查点则跳过启动直接终态判定；仅当输出目录下存在通过完整性验证的候选才返回 `SKIPPED`（目录非空 ≠ 可跳过）。（`quantize-run.md#L168-L178`、`#L211-L216`）
+**时长与续跑**：优先从完整日志结构化解析 `llmc_duration_time`（容忍冒号全半角、空白、整数/小数、`s`/`秒` 变体，取值须为非负有限数）→ `duration_source=llmc_log`；失败回退 `job` 元数据的 `started_at→completed_at` 差值并标 `wall_clock`；两者皆无则 `null`，禁用 `-1` 哨兵。续跑见 异步等待态 检查点则跳过启动直接终态判定；仅当输出目录下存在通过完整性验证的候选才返回 `SKIPPED`（目录非空 ≠ 可跳过）。（`quantize-run.md#L168-L178`、`#L211-L216`）
 
 ## 适用范围、失败模式与未决条件
 

@@ -46,6 +46,13 @@ required_stable_ids:
   - inference/vllm/guides/torch-compile
   - inference/sglang/guides/torch-compile
   - inference/sglang/guides/offload-memory-saver
+  - inference/vllm/guides/c500-serving-tuning-recipes
+  - inference/vllm/guides/c500-model-porting-baselines
+  - inference/vllm/guides/c500-cross-chip-kv-transfer
+  - kernel/shared/optimizations/c500-whole-model-kernel-fusion
+  - kernel/shared/optimizations/c500-operator-micro-patterns
+  - kernel/shared/guides/c500-llm-operator-build-probes
+  - metax/maca/guides/observations/c500-knowledge-merge-verification-20261224
 cases:
   - id: stable_deepep_w4a8_en
     category: stable_sglang
@@ -1233,8 +1240,8 @@ cases:
       - runtime/maca/apis/event
       - runtime/maca/apis/launch
       - runtime/maca/apis/stream-callback
-      - runtime/maca/apis/device-stream-copy-event-smoke
-      - runtime/maca/apis/runtime-api-overview
+      - runtime/maca/examples/device-stream-copy-event-smoke
+      - runtime/maca/guides/runtime-api-overview
 
   - id: m9_runtime_unknown_sdk_error
     category: runtime_boundary
@@ -1532,16 +1539,16 @@ cases:
   - id: m9_serving_benchmark_original_p10
     category: perf_serving_precision
     language: zh
-    question: benchmark 的预热、资格过滤、七场景主指标与报告对账口径。
-    query: benchmark 的测量流程、资格过滤与报告对账
+    question: benchmark 的预热、资格过滤、七场景主指标与结果比较口径。
+    query: benchmark 的测量流程、资格过滤与结果比较口径
     filters:
       platform: c500
     expected_ids:
       - inference/shared/guides/serving-benchmark-methodology
     required_claims:
-      inference/shared/guides/serving-benchmark-methodology: [warmup-and-qualification, scenario-metrics, report-reconcile]
+      inference/shared/guides/serving-benchmark-methodology: [warmup-and-qualification, scenario-metrics, result-compare]
     required_evidence_keys:
-      inference/shared/guides/serving-benchmark-methodology: [sweep-csv, summary-scenarios, report-verify-code]
+      inference/shared/guides/serving-benchmark-methodology: [sweep-csv, summary-scenarios, result-compare]
 
   - id: m9_serving_oom_original_e07
     category: perf_serving_precision
@@ -1647,20 +1654,6 @@ cases:
     required_evidence_keys:
       kernel/shared/runbooks/trace-report-config-ssh-target-errors: [errors-pf-tail, env-config-parse]
 
-  - id: m9_split_error_code_workflow_report
-    category: split_trace_report_error
-    language: zh
-    question: trace-report 报告质量门报 TR-REP-005 时直达阶段码与报告质量门卡。
-    query: trace-report 报 TR-REP-005 怎么解决
-    filters:
-      platform: c500
-    expected_ids:
-      - kernel/shared/runbooks/trace-report-workflow-report-errors
-    required_claims:
-      kernel/shared/runbooks/trace-report-workflow-report-errors: [tr-ana-rep-art-usc-cmp-llm]
-    required_evidence_keys:
-      kernel/shared/runbooks/trace-report-workflow-report-errors: [errors-late, report-check]
-
   - id: m9_split_profiling_tool_params
     category: split_profiling_tools
     language: zh
@@ -1702,3 +1695,234 @@ cases:
       metax/maca/guides/c500-mctracer-fields-and-occupancy: [mctracer-fields-derivations]
     required_evidence_keys:
       metax/maca/guides/c500-mctracer-fields-and-occupancy: [parsers-tracer, metric-names-core]
+
+  - id: stable_c500_serving_recipes_en
+    category: stable_vllm
+    language: en
+    question: English query for C500 vLLM historical tuning recipes, concurrency ladder and scheduler token-budget scans.
+    query: C500 vLLM tuning recipes GLM-5.3-Flash FP8 DeepSeek-V4.1 concurrency scheduler
+    filters:
+      platform: c500
+      framework: vllm
+    expected_ids:
+      - inference/vllm/guides/c500-serving-tuning-recipes
+    required_claims:
+      inference/vllm/guides/c500-serving-tuning-recipes: [tuning-snapshot-boundary, deepseek-v4-1-w4a8-tp8, concurrency-ladder, scheduler-token-budget]
+    required_evidence_keys:
+      inference/vllm/guides/c500-serving-tuning-recipes: [tune-deepseek-v4-1, tune-glm-5-3, tune-concurrency, tune-scheduler]
+
+  - id: stable_c500_porting_baselines_zh
+    category: stable_vllm
+    language: zh
+    question: 中文问法命中 C500 vLLM 模型迁移基线、独立参考核对与共享镜像补丁边界。
+    query: C500 vLLM 模型迁移基线 独立参考核对 共享镜像补丁 配方叠加差分
+    filters:
+      platform: c500
+      framework: vllm
+    expected_ids:
+      - inference/vllm/guides/c500-model-porting-baselines
+    required_claims:
+      inference/vllm/guides/c500-model-porting-baselines: [porting-matrix-c500, independent-reference-check, runtime-stack-and-shared-patch, recipes-overlay-diff]
+    required_evidence_keys:
+      inference/vllm/guides/c500-model-porting-baselines: [port-deepseek-v4-1-tp8, guide-port, ref-metax-vllm-readme, ref-vllm-recipes]
+
+  - id: stable_c500_cross_chip_kv_transfer_en
+    category: stable_vllm
+    language: en
+    question: English query for C500 heterogeneous PD KV-cache transfer, connector patch and physical page remap.
+    query: C500 cross-chip PD KV cache transfer physical page remap iluvatar to metax mooncake_tcp
+    filters:
+      platform: c500
+      framework: vllm
+    expected_ids:
+      - inference/vllm/guides/c500-cross-chip-kv-transfer
+    required_claims:
+      inference/vllm/guides/c500-cross-chip-kv-transfer: [cross-chip-pairs-and-byte-formula, connector-patch-and-control-plane, paged-remap-and-transfer-vs-accuracy]
+    required_evidence_keys:
+      inference/vllm/guides/c500-cross-chip-kv-transfer: [case-cross-qwen3-8b-ascend-to-metax, case-cross-llama-3-1-8b-iluvatar-to-metax, guide-cross, ref-pagedattention-paper]
+
+  - id: stable_c500_whole_model_fusion_zh
+    category: stable_kernel
+    language: zh
+    question: 中文问法命中 C500 整模型核融合 grid_barrier 64 块上限与分阶段单流发射。
+    query: C500 整模型核融合 grid_barrier 64 块 分阶段单流 291 次发射
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/optimizations/c500-whole-model-kernel-fusion
+    required_claims:
+      kernel/shared/optimizations/c500-whole-model-kernel-fusion: [qwen3-8b-staged-single-stream-fusion, mlp-batch-fusion-cases, fusion-verification-boundary]
+    required_evidence_keys:
+      kernel/shared/optimizations/c500-whole-model-kernel-fusion: [case-fusion-qwen3-8b, guide-fusion]
+
+  - id: stable_c500_operator_micro_patterns_zh
+    category: stable_kernel
+    language: zh
+    question: 中文问法命中 C500 算子微模式：BMM K=1、Split-KV LSE 合并、稀疏注意力 Wave64 与 LayerNorm/ReLU 网格。
+    query: C500 算子微模式 BMM K=1 Split-KV LSE 合并 稀疏注意力 Wave64 LayerNorm ReLU 网格
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/optimizations/c500-operator-micro-patterns
+    required_claims:
+      kernel/shared/optimizations/c500-operator-micro-patterns: [bmm-k1-broadcast-boundary, split-kv-lse-merge, sparse-attention-wave64, layernorm-relu-wave-grid]
+    required_evidence_keys:
+      kernel/shared/optimizations/c500-operator-micro-patterns: [c500-bmm-k1, split-kv-merge, c500-sparse-wave, c500-layernorm]
+
+  - id: stable_c500_build_probes_en
+    category: stable_kernel
+    language: en
+    question: English query for C500 LLM operator build probes, 38-operator matrix and MACA 3.10.2.6 toolchain boundary.
+    query: C500 LLM operator build probes 38 operator matrix MACA 3.10.2.6 PyTorch
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/guides/c500-llm-operator-build-probes
+    required_claims:
+      kernel/shared/guides/c500-llm-operator-build-probes: [build-probe-toolchain-and-boundary, build-probe-38-operator-matrix, build-probe-historical-exceptions]
+    required_evidence_keys:
+      kernel/shared/guides/c500-llm-operator-build-probes: [build-add-rms-norm, build-bf16-gemm, build-mla-yarn-rope-q, build-vector-add]
+
+  - id: stable_c500_hardware_verification_observation_en
+    category: stable_observation
+    language: en
+    question: English query for the real C500 hardware evidence card covering Wave64 ballot, vector_add noise floor and small-kernel latency distribution.
+    query: C500 real hardware observation Wave64 ballot vector_add noise floor small kernel latency
+    filters:
+      platform: c500
+    expected_ids:
+      - metax/maca/guides/observations/c500-knowledge-merge-verification-20261224
+    required_claims:
+      metax/maca/guides/observations/c500-knowledge-merge-verification-20261224: [c500-wave64-rope-bf16-20261224, c500-vector-add-noise-floor-20261224, c500-small-kernel-distribution-20261224]
+    required_evidence_keys:
+      metax/maca/guides/observations/c500-knowledge-merge-verification-20261224: [obs]
+
+  - id: stable_rope_wave64_updated_claims_zh
+    category: stable_kernel
+    language: zh
+    question: 中文问法命中更新后的 RoPE 配对/FMA 舍入声明与 Wave64 ballot/shuffle 偏移声明。
+    query: RoPE mul_rn add_rn FMA 收缩 Wave64 64-bit ballot 6 步 shuffle 掩码
+    filters:
+      platform: c500
+    expected_ids:
+      - kernel/shared/operators/rope
+      - kernel/shared/runbooks/wave64-partial-mask
+    required_claims:
+      kernel/shared/operators/rope: [rope-pairing-and-fma-rounding]
+      kernel/shared/runbooks/wave64-partial-mask: [wave64-ballot-and-shuffle-offsets]
+    required_evidence_keys:
+      kernel/shared/operators/rope: [tuner-rotary-round]
+      kernel/shared/runbooks/wave64-partial-mask: [tuner-wave-vote]
+
+  # --- Phase 1 query overhaul: hard-negative / no-answer / cross-stack cases ---
+  - id: hard_neg_ascend_950_ub
+    category: hard_negative
+    language: zh
+    question: Cross-stack Ascend 950 UB capacity query must be rejected.
+    query: Ascend 950 UB 容量是多少
+    filters:
+      platform: c500
+    expect_empty: true
+
+  - id: hard_neg_triton_ascend_limits
+    category: hard_negative
+    language: zh
+    question: Cross-stack Triton-Ascend compile limits query must be rejected.
+    query: Triton-Ascend 编译限制
+    filters:
+      platform: c500
+    expect_empty: true
+
+  - id: hard_neg_hyperloom_orchestrator
+    category: hard_negative
+    language: zh
+    question: Out-of-scope Hyperloom tuning orchestrator query must be rejected.
+    query: Hyperloom coordinator.py 调优编排
+    filters:
+      platform: c500
+    expect_empty: true
+
+  - id: hard_neg_quantum_flux_capacitor
+    category: hard_negative
+    language: en
+    question: Fabricated operator query must return zero hits.
+    query: quantum flux capacitor operator
+    filters:
+      platform: c500
+    expect_empty: true
+
+  - id: hard_neg_mctlass_unknown_api
+    category: hard_negative
+    language: zh
+    question: Unknown mctlass API identifier query must return zero hits.
+    query: mctlass::gemm_unified_v9 API 用法
+    filters:
+      platform: c500
+    expect_empty: true
+
+  - id: hard_neg_braised_pork_recipe
+    category: hard_negative
+    language: zh
+    question: Unrelated cooking recipe query must return zero hits.
+    query: 红烧肉烹饪菜谱
+    filters:
+      platform: c500
+    expect_empty: true
+
+  # --- Phase 1 query overhaul: operator / contract cases ---
+  - id: stable_contract_grouped_gemm_contiguous_int8
+    category: stable_contract
+    language: en
+    question: Operator contract query for grouped-gemm contiguous int8 must hit the stable grouped-gemm card.
+    filters:
+      operator: grouped-gemm
+      contract:
+        grouping: contiguous
+        dtype: int8
+    expected_ids:
+      - kernel/shared/operators/grouped-gemm
+
+  - id: stable_contract_masked_grouped_gemm
+    category: stable_contract
+    language: en
+    question: Operator contract query for masked-grouped-gemm grouping=masked must hit stable masked grouped GEMM cards.
+    filters:
+      operator: masked-grouped-gemm
+      contract:
+        grouping: masked
+    expected_ids:
+      - kernel/shared/operators/grouped-gemm
+      - kernel/mctlass/apis/mctlass-ex-masked-grouped-gemm
+
+  - id: stable_contract_scaled_gemm_tnt
+    category: stable_contract
+    language: en
+    question: Operator contract query for scaled-gemm-w8a8 layout=TNT must hit the stable scaled GEMM card.
+    filters:
+      operator: scaled-gemm-w8a8
+      contract:
+        layout: TNT
+    expected_ids:
+      - kernel/mctlass/apis/mctlass-ex-scaled-gemm
+
+  - id: stable_contract_layernorm_fused_add
+    category: stable_contract
+    language: en
+    question: Operator contract query for layernorm-fused-add fused_add=true must hit the stable layernorm card.
+    filters:
+      operator: layernorm-fused-add
+      contract:
+        fused_add: "true"
+    expected_ids:
+      - kernel/shared/operators/layernorm
+
+  - id: stable_contract_gemm_bf16
+    category: stable_contract
+    language: en
+    question: Operator contract query for gemm dtype=bf16 must hit the stable dense GEMM card.
+    filters:
+      operator: gemm
+      contract:
+        dtype: bf16
+    expected_ids:
+      - kernel/shared/operators/dense-gemm

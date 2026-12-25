@@ -1,7 +1,7 @@
 ---
 type: Concept
-title: 模型优化方向目录：12 个性能 PR 方向族与 vLLM torch.compile 融合 pass/pattern 清单
-description: 基于所引来源材料的模型 PR 优化史与 vLLM torch.compile 资料，汇总 663 张性能 PR 卡/52 个模型族的 12 个优化方向族、quick mapping、op_plan 字段枚举、vLLM compile fusion pass/pattern 与“先查已有家族”原则；同时给出代表 PR 审计卡样例与证据边界（上游 PR 启发式、非 MACA 实测）。
+title: 模型优化方向目录：12 个优化方向族与 vLLM torch.compile 融合 pass/pattern 清单
+description: 基于所引来源材料的模型优化史与 vLLM torch.compile 资料，汇总 12 个优化方向族、quick mapping、vLLM compile fusion pass/pattern 与“先查已有家族”原则；同时给出证据边界（上游 PR 启发式、非 MACA 实测）。
 tags:
 - task.optimization
 - task.lookup
@@ -11,7 +11,7 @@ tags:
 - topic.model_architecture
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-21'
+updated_at: '2026-12-24'
 sources:
 - key: a4k-directions-overview
   role: primary
@@ -43,11 +43,6 @@ sources:
   resource: sources/evidence/agent4kernel-kernel/manifest.tsv
   observation: obs-agent4kernel-kernel-manifest-20261221
   locator: vllm_opt_skill/skills/vllm-baseline-hotspot-analysis/references/model-pr-performance-directions.md#L395-L489
-- key: a4k-dir-op-plan
-  role: primary
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-baseline-hotspot-analysis/references/model-pr-performance-directions.md#L492-L526
 - key: a4k-compile-fusions
   role: primary
   resource: sources/evidence/agent4kernel-kernel/manifest.tsv
@@ -63,80 +58,15 @@ sources:
   resource: sources/evidence/agent4kernel-kernel/manifest.tsv
   observation: obs-agent4kernel-kernel-manifest-20261221
   locator: vllm_opt_skill/skills/vllm-baseline-hotspot-analysis/references/overlap-catalog.md#L1-L39
-- key: a4k-metax-themes
-  role: supporting
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-metax-model-optimization-guide/SKILL.md#L141-L152
-- key: a4k-pr-watch-sglang
-  role: reference
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/README.md#L39-L55
-- key: a4k-pr-watch-vllm
-  role: reference
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/vllm/README.md#L39-L55
-- key: a4k-pr-dsv3-mla
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/deepseek-v3-r1/README.zh.md#L574-L599
-- key: a4k-pr-dsv3-mtp
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/deepseek-v3-r1/README.zh.md#L601-L626
-- key: a4k-pr-dsv4-topk
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/vllm/deepseek-v4/README.zh.md#L96-L136
-- key: a4k-pr-dsv4-tile
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/vllm/deepseek-v4/README.zh.md#L560-L590
-- key: a4k-pr-kimi-gate
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/kimi/README.zh.md#L155-L195
-- key: a4k-pr-kimi-topk
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/kimi/README.zh.md#L728-L753
-- key: a4k-pr-qwen-gdn
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/qwen3-next/README.zh.md#L489-L517
-- key: a4k-pr-qwen-graph
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/sglang/qwen3-next/README.zh.md#L592-L617
-- key: a4k-pr-vlm-memcpy
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/vllm/qwen-vlm-omni-asr/README.zh.md#L768-L798
-- key: a4k-pr-vlm-rope
-  role: evidence
-  resource: sources/evidence/agent4kernel-kernel/manifest.tsv
-  observation: obs-agent4kernel-kernel-manifest-20261221
-  locator: vllm_opt_skill/skills/model-pr-optimization-history/vllm/qwen-vlm-omni-asr/README.zh.md#L1079-L1104
 aliases:
 - 模型优化方向目录
-- 12 个性能 PR 方向族
+- 12 个优化方向族
 - model-pr-performance-directions
 - vLLM compile fusion pass 清单
 platforms:
 - unknown
 claims:
-- id: catalog-scope-and-density
+- id: catalog-scope
   kind: doc
   section: 方向目录与使用边界
   scope:
@@ -144,7 +74,7 @@ claims:
   evidence:
   - a4k-directions-overview
   - a4k-directions-quickmap
-  note: 目录来自本地 model-pr-optimization-history 快照，聚焦标记为性能/后端优化的 PR 卡：663 张性能卡、52 个模型族；密度最高为 sglang/deepseek-v3-r1 121、sglang/deepseek-v32 77、vllm/mixtral-quark-int4fp8-moe 70、sglang/kimi 35、sglang/qwen3-core 32。使用顺序是 hotspot→映射方向族→先复用已有 PR 思路→只有不匹配才称新方向；它是方向先验不是 changelog，也不是 recipe。
+  note: 目录来自本地 model-pr-optimization-history 快照，聚焦标记为性能/后端优化的模型记录并聚合为方向族，各模型族记录深度不均。使用顺序是 hotspot→映射方向族→先复用已有方向思路→只有不匹配才称新方向；它是方向先验不是 changelog，也不是 recipe。
 - id: twelve-direction-families
   kind: doc
   section: 12 个方向族与典型动作
@@ -164,7 +94,7 @@ claims:
   evidence:
   - a4k-directions-quickmap
   - a4k-directions-overview
-  note: Quick Mapping 将 12 类热点形态映射到方向族（如 norm/rope/cache write 小核 → 族 1；router/topk/shared experts → 族 2；FP8/MXFP4/NVFP4/W4A16/scales → 族 3；allreduce/DeepEP/EP/TP/CP → 族 4；MLA/sparse MLA 后端 → 族 5；metadata/page table/KV gather-store → 族 7；ViT/video → 族 8；MTP/Eagle → 族 9；PP/PD/scheduler/offload/warmup → 族 12）。目录要求先由 Kernel Table/adjacency/metax-status 确认热点，再映射方向；未映射前不要把候选视为结论。
+  note: Quick Mapping 将 12 类热点形态映射到方向族（如 norm/rope/cache write 小核 → 族 1；router/topk/shared experts → 族 2；FP8/MXFP4/NVFP4/W4A16/scales → 族 3；allreduce/DeepEP/EP/TP/CP → 族 4；MLA/sparse MLA 后端 → 族 5；metadata/page table/KV gather-store → 族 7；ViT/video → 族 8；MTP/Eagle → 族 9；PP/PD/scheduler/offload/warmup → 族 12）。先由 Kernel Table/adjacency/metax-status 确认热点，再映射方向；未映射前不要把候选视为结论。
 - id: torch-compile-fusion-catalog
   kind: doc
   section: vLLM torch.compile 融合 pass 与 pattern 清单
@@ -183,34 +113,6 @@ claims:
   - a4k-fuse-catalog-intro
   - a4k-overlap-catalog-intro
   note: fuse-overlap-catalog 与 overlap-catalog 只收录可映射到单个融合内核家族、融合 collective+kernel 家族或 profiler 可见 stream 重叠的条目；host-only scheduler/event-loop/executor/offload/load-path 模式被有意排除。流程是先匹配 triage 表与 Trace keywords/Primary code；命中已有行则报告为“已有路径缺失/禁用/回归/后端不支持/可复用到当前 shape”，命中 PR-backed/in-flight 行也按上游或进行中模式报告，只有不匹配任何行才称 novel；vLLM-origin 段作为上游同类参考，不代表当前 checkout 一定有。
-- id: pr-audit-cards-examples
-  kind: doc
-  section: 模型审计卡与代表 PR 样例
-  scope:
-    platforms: any
-  evidence:
-  - a4k-pr-watch-sglang
-  - a4k-pr-watch-vllm
-  - a4k-pr-dsv3-mla
-  - a4k-pr-dsv3-mtp
-  - a4k-pr-dsv4-topk
-  - a4k-pr-dsv4-tile
-  - a4k-pr-kimi-gate
-  - a4k-pr-kimi-topk
-  - a4k-pr-qwen-gdn
-  - a4k-pr-qwen-graph
-  - a4k-pr-vlm-memcpy
-  - a4k-pr-vlm-rope
-  note: 'sglang/vllm README 的 watch 表（refresh 2026-05-26）提供跨模型导航（如 rebase 跟踪、NVFP4 MoE、NSA top-k、PDL、batched GPU-to-CPU sync）；逐 PR 审计卡含链接、状态/时间、反查来源、diff 已读范围、动机/类别（性能/后端优化、缺陷修复等）、实现要点、关键 diff 摘录、已读文件与验证风险。代表：sglang/deepseek-v3-r1 PR #3550（FlashInfer MLA attention）与 #3582（NextN MTP，+437/-7 7 文件）；vllm/deepseek-v4 PR #40811（persistent topK BF16 输入，+777/-347 5 文件）与 #41255（Tile Kernels head_compute_mix_kernel，+153/-9 2 文件）；sglang/kimi PR #5440（fused_moe_gate 支持 n_shared_experts，+140/-38 5 文件）与 #13150（biased topk，+71/-14）；sglang/qwen3-next PR #12508（GDN 融合，标题自报最高 0.85% e2e）与 #13081（piecewise CUDA Graph，+112/-3 6 文件）；vllm/qwen-vlm-omni-asr PR #14377（减少 cudaMemcpyAsync）与 #17973（rotary 加速，+121/-83）。这些是历史审计卡，不是在本仓库复现的性能结果。'
-- id: op-plan-fields-and-themes
-  kind: doc
-  section: op_plan 映射字段与常见性能主题
-  scope:
-    platforms: any
-  evidence:
-  - a4k-dir-op-plan
-  - a4k-metax-themes
-  note: op_plan 建议字段：direction_family（12 族之一）、evidence_type（kernel-share / adjacency / metax pass-through / backend mismatch / quant path / topology / recipe）、expected_patch_shape（fuse existing kernels / switch backend / enable existing fast path / retune kernel config / fix graph safety / reduce launch glue / adjust runtime topology）；无法映射说明候选仍太模糊。cautions：并非所有性能 PR 都是 kernel PR；热点必须由 trace 验证；模型专属方向（DeepSeek MLA、Qwen3 GDN、Kimi fused gate、VLM ViT）不要过早折叠为通用桶；trace 已显示 hidden 时不因历史 PR 多就提升方向。明确 MetaX 工作台的 8 条常见性能主题速查（attention backend/decode path、KV cache glue/format/update、scheduler/batch reorder/decode-prefill 分流、W8A8/FP8/int4 quant path、layout/contiguity/materialization、MoE router/fused moe/expert dispatch、model wiring/packed module/冗余 all-reduce、runtime sync removal/sampler warmup/benchmark hygiene）。
 - id: catalog-boundaries
   kind: doc
   section: 证据边界与局限
@@ -218,17 +120,16 @@ claims:
     platforms: any
   evidence:
   - a4k-directions-overview
-  - a4k-dir-op-plan
   - a4k-compile-fusions
-  note: 全部为所引来源材料的上游 PR 历史与文档摘录：PR 计数与方向族归类来自标题/类别标签的启发式汇总，可能误分类；不含 MACA 实测、收益数据或可运行 recipe；vLLM compile 清单是 2026-05-15 的 f3d536059 快照，不是当前 KB 固定 commit，也不代表 vLLM-MetaX fork 的实际启停；不得据此宣称某方向在 C500/C550/C600U 上已有性能收益。
+  note: 全部为所引来源材料的上游 PR 历史与文档摘录：方向族归类来自标题/类别标签的启发式汇总，可能误分类；不含 MACA 实测、收益数据或可运行 recipe；vLLM compile 清单是 2026-05-15 的 f3d536059 快照，不是当前 KB 固定 commit，也不代表 vLLM-MetaX fork 的实际启停；不得据此宣称某方向在 C500/C550/C600U 上已有性能收益。
 ---
-**直接结论**：先用当前模型的 trace 热点映射到 12 个方向族，回查该族已有 PR 与上游融合家族后再决定是否称“new”；本卡只提供方向先验，不证明任何方向在当前 checkout 或 MACA 上可用、更快。需要把方向候选落成可执行优化步骤与验收门禁时，跳转 [evidence-driven-optimization-loop](../../shared/guides/evidence-driven-optimization-loop.md)；需要继续追查 vLLM compile 融合 pass 的归属与模式时，跳转 [vllm-compile-fusion-passes](../../shared/concepts/graph-compile/vllm-compile-fusion-passes.md)。
+**直接结论**：先用当前模型的 trace 热点映射到 12 个方向族，回查该族已有 PR 与上游融合家族后再决定是否称“new”；本卡只提供方向先验，不证明任何方向在当前 checkout 或 MACA 上可用、更快。需要继续追查 vLLM compile 融合 pass 的归属与模式时，跳转 [vllm-compile-fusion-passes](../../shared/concepts/graph-compile/vllm-compile-fusion-passes.md)。
 
 ## 方向目录与使用边界
 
 本卡把所引来源材料里的模型 PR 优化史与 vLLM `torch.compile` 资料整理成“方向先验索引”，回答“看到这类热点时，历史上已经有哪些可复用的优化家族”。它不提供 recipe、不包含硬件实测，也不替代当前模型的 trace 证据。
 
-- 快照口径：`model-pr-performance-directions.md` 记录的本地快照含 **663 张性能 PR 卡、覆盖 52 个模型族**；密度最高为 `sglang/deepseek-v3-r1` 121、`sglang/deepseek-v32` 77、`vllm/mixtral-quark-int4fp8-moe` 70、`sglang/kimi` 35、`sglang/qwen3-core` 32。
+- 快照口径：`model-pr-performance-directions.md` 把本地快照中的性能/后端优化记录聚合为方向族；各模型族记录深度不均，只作方向先验，不作为覆盖率统计。
 - 使用顺序固定为：从 `Kernel Table`、adjacency 与 metax-status 取得热点证据 → 映射到 12 族之一 → 先复用该族已有 PR 思路 → 只有不匹配任何族/已有行时才称为“new”。
 - 该资料是 direction catalog，不是按时间排列的 changelog；它有意把大量 PR 聚合为可复用主题。
 - 本卡通过 `sources/evidence/agent4kernel-kernel/manifest.tsv` 记录来源；不复制源仓大表或源码。
@@ -254,7 +155,7 @@ claims:
 
 - **Quick Mapping（按热点形态查族）**：norm/rope/cache write 周边许多 tiny elementwise → 族 1；router/topk/shared experts/fused MoE 主导 → 族 2；FP8/MXFP4/NVFP4/W4A16/scale 主导 → 族 3；AllReduce/DeepEP/EP/TP/CP 开销主导 → 族 4；attention backend（尤其 MLA/sparse MLA）问题 → 族 5；graph capture 阻断 overlap 或 launch 过多 → 族 6；KV cache/metadata 核主导 → 族 7；ViT/video encoder 主导 → 族 8；spec decode/MTP/Eagle trace 主导 → 族 9；small-M decode/某后端性能悬崖 → 族 10；大 matmul/projection glue 碎片化 → 族 11；性能依赖 PP/PD/scheduler/offload/warmup → 族 12。
 - **先验证再归类**：热点仍必须由 trace 证据验证；一个热点可能同时像多个族（如 norm+quant 既像族 1 也像族 3），先查两个族已有的 PR/目录行，仍不能解释再加入 watchlist 或写新方向。
-- **不要把模型专属方向过早通用化**：DeepSeek MLA、Qwen3 GDN、Kimi fused gate、VLM ViT 路径有强模型特征；先查模型专属审计卡，再考虑折叠进通用族。
+- **不要把模型专属方向过早通用化**：DeepSeek MLA、Qwen3 GDN、Kimi fused gate、VLM ViT 路径有强模型特征；先查模型专属记录，再考虑折叠进通用族。
 - **hidden 不因历史多而升级**：如果 trace 显示某操作已隐藏在 graph replay 或其他路径下，不要仅因该族历史 PR 多就把它提升为候选。
 
 ## vLLM torch.compile 融合 pass 与 pattern 清单
@@ -301,39 +202,9 @@ Triage 规则（来自同一文件）：
 
 `overlap-catalog.md` 的 2026-04-22 刷新记录还提到：关闭未合并的参考 PR 会从 PR-backed 区移除，因此“目录里没有”不等于历史上从未出现，需按当前刷新状态理解。
 
-## 模型审计卡与代表 PR 样例
-
-- `sglang/README.md` 与 `vllm/README.md` 的 watch 表（refresh `2026-05-26`）是跨模型导航提示：例如 rebase 跟踪、NVFP4 CUTLASS MoE 的 fused SiLU+Mul 量化、NSA top-k 后端选择、skip redundant TileLang decode cat/copy、torch.compile local compilation、PDL for selected kernels、batched GPU-to-CPU sync 等。表内状态/信号只是“先检查”，不是性能保证。
-- 逐 PR 审计卡结构一致：标题含 PR 编号；字段包括链接、状态/时间、反查来源、代码 diff 已读范围（文件数/增删/可读 patch 行数）、动机（标题、模型线、类别、主要 diff、技术摘要）、实现要点（文件级 hunk/符号）、关键 diff 摘录、已读文件、验证与风险。类别除“性能/后端优化”外还有缺陷修复、模型支持/运行时入口、文档/测试/CI 等，需要按类别过滤。
-- 代表样例（均可回查上面的 source locator）：
-  - `sglang/deepseek-v3-r1` PR `#3550`（FlashInfer MLA attention，merged 2025-02-14，12 文件 +296/-132）与 PR `#3582`（NextN MTP speculative decoding，merged 2025-02-14，7 文件 +437/-7，引入 `is_nextn` 并在 forward 增加 `is_target_verify`/`is_draft_extend` 条件）。
-  - `vllm/deepseek-v4` PR `#40811`（persistent topK BF16 输入，open 2026-04-24，5 文件 +777/-347；`sparse_attn_indexer` 增加 `use_bf16_scores`、`logits_dtype` 在 bfloat16/float32 间选择）与 PR `#41255`（Tile Kernels `head_compute_mix_kernel`，merged 2026-05-01，2 文件 +153/-9；`hc_head` 与 `mhc.py` 的 `tilelang.jit`）。
-  - `sglang/kimi` PR `#5440`（`fused_moe_gate` 支持 `n_shared_experts`，merged 2025-04-18，5 文件 +140/-38，测试参数化 `[0,1,8,16]`）与 PR `#13150`（`kimi_k2_thinking` biased topk，+71/-14，`kimi_k2_biased_topk_impl` 使用 `torch.compile(dynamic=True)`）。
-  - `sglang/qwen3-next` PR `#12508`（把 `b.sigmoid()`、`fused_gdn_gating`、unsqueeze 融合为一个 kernel，标题自报最高 0.85% e2e，3 文件 +71/-51）与 PR `#13081`（piecewise CUDA Graph，6 文件 +112/-3）。
-  - `vllm/qwen-vlm-omni-asr` PR `#14377`（减少 `cudaMemcpyAsync`，2 文件 +70/-24）与 PR `#17973`（rotary position embedding 加速，1 文件 +121/-83，含 `lru_cache`）。
-- **反例**：只按 PR 标题关键词统计热点、不看逐 PR diff/风险字段；或者把某模型审计卡里的一条改动当成通用规则（每张卡的“验证与风险”都指出需要 checkpoint/mock smoke 与准确/数值回归）。
-
-## op_plan 映射字段与常见性能主题
-
-`model-pr-performance-directions.md` 建议每个 shortlist 候选先回答：
-
-- `direction_family`：上面 12 族之一。
-- `evidence_type`：`kernel-share`、`adjacency`、`metax pass-through`、`backend mismatch`、`quant path`、`topology / recipe`。
-- `expected_patch_shape`：`fuse existing kernels`、`switch backend`、`enable existing fast path`、`retune kernel config`、`fix graph safety`、`reduce launch glue`、`adjust runtime topology`。
-- 若候选无法映射到这些字段，说明它仍太模糊，不应进入实现。
-
-同一文件的 Important Cautions：
-
-- 不是所有性能 PR 都是 kernel PR；有些是部署 recipe、分布式 topology 或 graph-safety 修复。
-- 热点必须由 trace 证据验证；方向目录只是先验。
-- 模型专属方向（DeepSeek MLA、Qwen3 GDN、Kimi fused gate、VLM ViT）不要过早折叠进通用桶。
-- trace 显示 “already hidden” 时，不要因为历史 PR 多就提升该方向。
-
-`vllm-metax-model-optimization-guide` 的 8 条常见性能主题速查（作为方向类别而非具体 patch 结论）：1 attention backend/decode path；2 KV cache glue/format/update；3 scheduler/batch reorder/decode-prefill 分流；4 W8A8/FP8/int4 quant path；5 layout/contiguity/materialization；6 MoE router/fused moe/expert dispatch；7 model wiring/packed module/冗余 all-reduce 移除；8 runtime sync removal/sampler warmup/benchmark hygiene。
-
 ## 证据边界与局限
 
-- **数据是启发式汇总**：663 卡/52 族与方向族归类来自性能 PR 卡的标题/类别标签聚合；同一 PR 可能落在多个族或误分类，计数只用于判断“哪类问题历史上反复出现”，不能当覆盖率或收益估计。
+- **数据是启发式汇总**：方向族归类来自 PR 的标题/类别标签聚合；同一 PR 可能落在多个族或误分类，只用于判断“哪类问题历史上反复出现”，不能当覆盖率或收益估计。
 - **非 MACA 实测**：全部资料是上游 vLLM/SGLang 等框架的 PR 历史与文档摘录，不含 MACA/C500/C550/C600U 实测、吞吐/延迟收益或可运行配方；引用到 MetaX 前必须在目标环境用 trace 复核。
 - **版本快照**：方向目录的 watch 表是 2026-05-26，vLLM compile fusion 清单是 2026-05-15 的 `f3d536059`，均非知识仓固定 Git revision；后续源码可能已变化。
 - **与家族历史卡的关系**：本卡只作“跨模型方向索引”，具体 Qwen/GLM/Kimi/DeepSeek 等家族历史卡若仓内已有，应与本目录联动查阅；不要把本目录当作某家族的完整 PR 清单。

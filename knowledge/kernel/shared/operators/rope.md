@@ -9,7 +9,7 @@ tags:
 - topic.precision
 status: stable
 created_at: '2026-12-17'
-updated_at: '2026-12-18'
+updated_at: '2026-12-24'
 sources:
 - key: wiki
   snapshot: kernel-kernelwiki-738a1268
@@ -79,6 +79,11 @@ sources:
   resource: https://github.com/MetaX-MACA/McFlashInfer/blob/4d23f89fab846c48f40dc096a90fcb2b3ea3e006/csrc/rope.cu#L1-L247
   locator: csrc/rope.cu
   role: implementation
+- key: tuner-rotary-round
+  snapshot: tuner-knowledge-47faf935
+  resource: https://github.com/wopeizl/knowledge/blob/47faf9358036fd01524cb544ad00fd7fec2eb6c1/all/metax-c500/c500-rotary-round.md
+  locator: all/metax-c500/c500-rotary-round.md
+  role: reference
 aliases:
 - kernel-rope
 - rope
@@ -340,6 +345,16 @@ claims:
   - local-rope-mcoplib-vllm
   locator: wiki/kernels/rope.md#L307-L325
   note: test_rope.py 仅计时无数值断言，cos/sin 宽度用 head_dim 而 manual 要求 head_dim/2；host 不校验 head_dim==2*cos.size(1)；force_bf16_attn 重解释存储而非数值 cast；fused 是 packed in-place，vLLM 是独立 q/k，入口不可互换；C600U 未见 fused manual 页但编译 xcore1600，未验证。
+- id: rope-pairing-and-fma-rounding
+  kind: doc
+  section: 旋转配对与逐位舍入边界
+  scope:
+    platforms:
+    - c500
+  evidence:
+  - tuner-rotary-round
+  locator: all/metax-c500/c500-rotary-round.md#L1-L21
+  note: 共享知识复核（固定 commit 47faf935）：偶数维按前半/后半对应位置配对，前半取后半的负值、后半取前半的正值；Q 与 K 分别使用原数据，不能边写边读。逐位一致时两个乘积须分别 mul_rn 舍入再 add_rn，不能只依赖编译开关。离线参考样例 [1,2,3,4] 在 cos=0、sin=1 下输出 [-3,-4,1,2]；FP32 乘加收缩反例 a=1+2^-13、b=1-2^-13 中 f(f(a*b)-1)==0 而 f(a*b-1)==-2^-26。
 ---
 # Rotary Position Embedding (RoPE) on MACA
 
@@ -357,6 +372,12 @@ claims:
 - 使用 `rope-mcoplib-fused` 时必须保证 packed in-place QKV 布局、cos/sin 精确 half width= head_dim/2、int64 indexes；不要依赖 test_rope.py 计时脚本作正确性证据，也不要使用 force_bf16_attn 作为数值转换。
 - `rope-mcoplib-vllm` 用于分离 q/k + vLLM cos_sin_cache；TileOPs 才提供 YaRN/LongRoPE/Llama-3.1 等频率方案；McFlashInfer 仅适合其 AOT 栈且无测试。
 - 安装二进制观测只覆盖 3 个 BF16 packed NeoX 配置与指定 shape；未覆盖 fp16/fp32、interleaved、非连续输入、fused_rope、SGLang/KV cache/MTP、C550/C600U 或性能。
+
+## 旋转配对与逐位舍入边界
+
+- 偶数维旋转按前半/后半对应位置配对：前半取后半的负值，后半取前半的正值；Q 与 K 分别使用原数据，不能边写边读。
+- 要求逐位一致时，两个乘积分别以 `mul_rn` 舍入后再用 `add_rn`，不能只依赖编译开关。FP32 乘加收缩反例：`a=1+2^-13`、`b=1-2^-13` 时 `f(f(a*b)-1)==0`，而 `f(a*b-1)==-2^-26`。
+- 离线参考样例：输入 `[1,2,3,4]`、余弦 0、正弦 1 时输出 `[-3,-4,1,2]`（来源：`all/metax-c500/c500-rotary-round.md`）。
 
 ## 契约与变体核对
 

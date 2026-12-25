@@ -5,6 +5,11 @@ description: 在单张 MetaX C500 容器内对已安装 SGLang 0.5.19+512ddff883
 tags:
 - task.validation
 - topic.precision
+aliases:
+- sampling-params-cpu
+- softmax-fallback-check
+- cpu-python-check
+- 37-case-check
 status: stable
 created_at: '2026-12-18'
 updated_at: '2026-12-18'

@@ -8,10 +8,19 @@ import re
 from .loader import REPO_ROOT, KnowledgeError, load_governance, normalize_branch
 
 SCOPE_FIELDS = ("platform", "sdk", "framework", "branch")
+QUERY_SCOPE_DIMS = ("platform", "sdk", "framework", "branch", "commit")
 ALLOWED_SCOPE_DIMS = ("platform", "sdk", "framework", "branch", "workload", "commit")
 GENERIC_SCOPE_VALUES = ("", "unknown", "any", "all", "none")
+WILDCARD_SCOPE_DIMS = frozenset({"platform", "framework", "sdk"})
 STRICT_SCOPE_KINDS = frozenset({"optimization", "hardware_fact"})
 STRICT_SCOPE_FIELDS = frozenset({"framework", "branch"})
+_QUERY_KEY_ALIASES = {
+    "platform": ("platform", "platforms", "chip", "chips"),
+    "sdk": ("sdk", "sdks"),
+    "framework": ("framework", "frameworks"),
+    "branch": ("branch", "branches"),
+    "commit": ("commit", "commits"),
+}
 
 _KEY_ALIASES = {
     "platform": "platform",
@@ -177,6 +186,108 @@ def scope_applies(
     return True
 
 
+def evaluate_scope_states(
+    source_scope,
+    query_scope: dict,
+    *,
+    gov: dict | None = None,
+    dims: tuple[str, ...] | None = None,
+    allow_approximate: bool = False,
+    contribution_kind: str | None = None,
+) -> dict:
+    """Evaluate one source scope against explicit query filters as match/conflict/unknown.
+
+    Supports ``platform``, ``sdk``, ``framework``, ``branch`` and ``commit``
+    identically.  A dimension is:
+
+    * ``match`` when the source explicitly covers the requested value (or carries
+      a wildcard ``any``/``agnostic`` for platform/framework/sdk, or a commit
+      prefix overlap);
+    * ``conflict`` when the source declares concrete values that exclude the
+      request;
+    * ``unknown`` when the source is missing, ``unknown`` or only generic
+      (``all``/``none``, plus ``any`` for non-wildcard dimensions).
+
+    The overall state is ``conflict`` if any dimension conflicts, else
+    ``unknown`` if any requested dimension is unknown, else ``match``.
+    """
+    allowed_dims = tuple(dims or QUERY_SCOPE_DIMS)
+    source = scope_values(source_scope, gov=gov, dims=allowed_dims)
+    query_norm = scope_values(query_scope, gov=gov, dims=allowed_dims)
+    dimensions: dict[str, dict] = {}
+    difference: dict[str, dict] = {}
+    missing: list[str] = []
+    exact_hits = 0
+    checks = 0
+    for dim in allowed_dims:
+        if dim not in query_norm:
+            continue
+        checks += 1
+        raw_requested = None
+        for key in _QUERY_KEY_ALIASES.get(dim, (dim,)):
+            if key in query_scope:
+                raw_requested = query_scope.get(key)
+                break
+        if raw_requested is None:
+            raw_requested = ",".join(query_norm[dim])
+        target_vals = query_norm[dim]
+        source_vals = source.get(dim, [])
+        text_vals = [v for v in source_vals if v]
+        state = "match"
+        wildcard = False
+        if not text_vals or any(v == "unknown" for v in text_vals):
+            state = "unknown"
+        elif all(v in {"", "unknown", "all", "none"} for v in text_vals):
+            state = "unknown"
+        elif dim in WILDCARD_SCOPE_DIMS and any(v in {"any", "agnostic"} for v in text_vals):
+            wildcard = True
+        elif dim not in WILDCARD_SCOPE_DIMS and any(v == "any" for v in text_vals):
+            state = "unknown"
+        elif dim == "commit":
+            if not any(
+                str(s) and (str(s).startswith(str(t)) or str(t).startswith(str(s)))
+                for s in text_vals
+                for t in target_vals
+            ):
+                state = "conflict"
+        else:
+            if not any(t in text_vals for t in target_vals):
+                state = "conflict"
+        if state == "unknown":
+            missing.append(dim)
+        elif state == "conflict":
+            difference[dim] = {
+                "requested": str(raw_requested),
+                "source": ",".join(sorted(set(text_vals))),
+            }
+        else:
+            exact_hits += 1
+        dimensions[dim] = {
+            "state": state,
+            "requested": str(raw_requested),
+            "source": text_vals,
+            "exact": state == "match" and not wildcard,
+            "wildcard": wildcard,
+        }
+    if difference:
+        overall = "conflict"
+    elif missing:
+        overall = "unknown"
+    else:
+        overall = "match"
+    return {
+        "state": overall,
+        "dimensions": dimensions,
+        "difference": difference,
+        "missing": missing,
+        "exact_hits": exact_hits,
+        "checks": checks,
+        "matched": overall == "match",
+        "allow_approximate": bool(allow_approximate),
+        "contribution_kind": contribution_kind,
+    }
+
+
 def query_scope_match(
     source_scope,
     query_scope: dict,
@@ -190,30 +301,32 @@ def query_scope_match(
     Returns (matched, scope_match, difference, missing, exact_hits).
     Strict kinds and framework/branch queries reject NULL/unknown scopes.
     """
-    source = scope_values(source_scope, gov=gov)
     strict_kind = str(contribution_kind or "").strip().lower() in STRICT_SCOPE_KINDS
-    exact_hits = 0
-    checks = 0
-    difference: dict[str, dict] = {}
+    states = evaluate_scope_states(
+        source_scope,
+        query_scope,
+        gov=gov,
+        dims=QUERY_SCOPE_DIMS,
+        allow_approximate=allow_approximate,
+        contribution_kind=contribution_kind,
+    )
     missing: list[str] = []
-    for field in SCOPE_FIELDS:
-        raw_target = query_scope.get(field)
-        if raw_target in (None, ""):
+    exact_hits = 0
+    for dim in QUERY_SCOPE_DIMS:
+        detail = states["dimensions"].get(dim)
+        if not detail:
             continue
-        checks += 1
-        target = canonical_scope_value(field, raw_target, gov=gov)
-        vals = source.get(field, [])
-        if not vals or all(v in GENERIC_SCOPE_VALUES for v in vals):
-            missing.append(field)
-            if not allow_approximate and (strict_kind or field in STRICT_SCOPE_FIELDS):
+        if detail["state"] == "unknown":
+            missing.append(dim)
+            if not allow_approximate and (strict_kind or dim in STRICT_SCOPE_FIELDS):
                 return False, "generic", {}, missing, exact_hits
             continue
-        if target in vals or "any" in vals:
+        if detail["state"] == "match":
             exact_hits += 1
-        else:
-            difference[field] = {"requested": str(raw_target), "source": ",".join(vals)}
+    difference = states["difference"]
     if difference and not allow_approximate:
         return False, "cross_scope", difference, missing, exact_hits
+    checks = states["checks"]
     if checks == 0:
         label = "unscoped"
     elif difference:

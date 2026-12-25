@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Serving 压测命令矩阵与参数预设：sglang.bench_serving / vllm bench serve 与 12/16 组负载网格
-description: 两引擎压测命令形态与参数口径：SGLang 矩阵 skill 用 python3 -m sglang.bench_serving --backend sglang + --dataset-name random-ids（避免会隐式下载 ShareGPT 的 random），plan 默认 --request-rate 5；bench-serving-run 脚本则用 --dataset-name random + 显式 --dataset-path，二者差异单独标注；vLLM 用 vllm bench serve --backend openai --ignore-eos --metric-percentiles 95,99；单配置必填字段与 tp_size<=可见卡数校验、visible_devices 逗号分隔；bench_default 12 组/bench_high 16 组（高并发 128/128，num_prompts=max_concurrency×5）与 106 模型映射快照（91 default/15 high，内部快照非规范）；匹配链 exact→去组织前缀→NEEDS_USER，默认预设不自动回退；CLI capability scan（--help=all 解析 options/option_names/aliases 三要素非空）；三个覆盖文件与 command_patch set/unset/unset-all 语义、FORBIDDEN={host,port,model} 双向拦截、served-model-name 允许、补丁 sha256 指纹与 PATCH_FINGERPRINT_MISMATCH、canonical 参数归一化。来源为本地内部 workflow 文档/脚本/JSON 清单。
+description: 两引擎压测命令形态与参数口径：SGLang 矩阵 skill 用 python3 -m sglang.bench_serving --backend sglang + --dataset-name random-ids（避免会隐式下载 ShareGPT 的 random），plan 默认 --request-rate 5；bench-serving-run 脚本则用 --dataset-name random + 显式 --dataset-path，二者差异单独标注；vLLM 用 vllm bench serve --backend openai --ignore-eos --metric-percentiles 95,99；单配置必填字段与 tp_size<=可见卡数校验、visible_devices 逗号分隔；bench_default 12 组/bench_high 16 组（高并发 128/128，num_prompts=max_concurrency×5）与 106 模型映射快照（91 default/15 high，内部快照非规范）；匹配链 exact→去组织前缀→NEEDS_USER，默认预设不自动回退；CLI capability scan（--help=all 解析 options/option_names/aliases 三要素非空）；三个覆盖文件与 command_patch set/unset/unset-all 语义、FORBIDDEN={host,port,model} 双向拦截、served-model-name 允许、补丁 sha256 指纹与 PATCH_FINGERPRINT_MISMATCH、canonical 参数归一化。来源为本地内部文档/脚本/JSON 清单。
 tags:
 - task.lookup
 - task.validation
@@ -177,13 +177,13 @@ claims:
   evidence:
   - manifest-obs
   locator: sources/evidence/agent4kernel-serve/manifest.tsv#L1-L91
-  note: 来源为本地只读工作区 metax_agent4kernel_all-master 的内部 workflow 文档/脚本/JSON 预设；manifest.tsv 只记录相对路径、原字节 SHA256 与行数。按来源类别区分 doc（命令矩阵/适配参考）、code（plan/normalize/run_bench_serving/vllm_param_utils/apply_command_patch）与 config（bench_default/bench_high/model_bench_params_mapping）；12/16 组网格与 106 条模型映射为内部快照非规范且会过期；random-ids 与 random+--dataset-path 的差异按实际 skill/脚本版本复核；不联网、无硬件实测或性能声明。
+  note: 来源为本地只读工作区 metax_agent4kernel_all-master 的内部文档/脚本/JSON 预设；manifest.tsv 只记录相对路径、原字节 SHA256 与行数。按来源类别区分 doc（命令矩阵/适配参考）、code（plan/normalize/run_bench_serving/vllm_param_utils/apply_command_patch）与 config（bench_default/bench_high/model_bench_params_mapping）；12/16 组网格与 106 条模型映射为内部快照非规范且会过期；random-ids 与 random+--dataset-path 的差异按实际 skill/脚本版本复核；不联网、无硬件实测或性能声明。
 ---
 ## 结论速览
 
 - **命令入口与默认值先分清**：`sglang.bench_serving` 命令矩阵用 `--dataset-name random-ids`，`bench-serving-run` 则用 `random` + 显式 `--dataset-path`；vLLM 用 `vllm bench serve --backend openai --ignore-eos --metric-percentiles 95,99`。SGLang plan 的 `--request-rate` 默认 5，输入检查失败走 `INVALID_INPUT`。
 - **模型映射与覆盖文件不能想当然**：106 条映射与 12/16 组网格是内部快照，无匹配必须 `NEEDS_USER`，不得自动回退 `bench_default`；`command_patch` 对 `host/port/model` 双向拦截，补丁或 capability 路径变化后必须重算指纹并重跑。
-- **何时跳转**：命令选好之后，测量资格/报告口径看[压测方法学](serving-benchmark-methodology.md)；实际受控执行看[参数扫描受控执行](benchmark-sweep-operations.md)；参数推导看[通用规划](vllm-serve-params-planning.md)与[MetaX companion](../../vllm/guides/serve-params-proposal.md)。
+- **何时跳转**：命令选好之后，测量资格/结果比较口径看[压测方法学](serving-benchmark-methodology.md)；实际受控执行看[参数扫描受控执行](benchmark-sweep-operations.md)；参数推导看[通用规划](vllm-serve-params-planning.md)与[MetaX companion](../../vllm/guides/serve-params-proposal.md)。
 
 ## 两引擎压测命令形态与差异
 
@@ -255,7 +255,7 @@ claims:
 
 ## 证据与适用范围
 
-- 来源为本地只读工作区 `metax_agent4kernel_all-master` 的内部 workflow 文档、脚本与 JSON 预设；`sources/evidence/agent4kernel-serve/manifest.tsv` 只记录相对路径、原字节 SHA-256 与行数，不复制原文源码/大表。
+- 来源为本地只读工作区 `metax_agent4kernel_all-master` 的内部文档、脚本与 JSON 预设；`sources/evidence/agent4kernel-serve/manifest.tsv` 只记录相对路径、原字节 SHA-256 与行数，不复制原文源码/大表。
 - 类别划分：命令矩阵/适配参考、`bench-params-resolve.md`、`command-plan.md`、`user-inputs-template-README.md`、`vllm-cli-capability-scan/SKILL.md`、`benchmark-command-plan/SKILL.md` 为内部规范（`doc`）；`plan.py`、`normalize_config.py`、`run_bench_serving.py`、`vllm_param_utils.py`、`apply_command_patch.py` 为脚本实现（`code`）；`bench_default.json`、`bench_high.json`、`model_bench_params_mapping.json` 为参数预设（`config`）。
 - 12/16 组网格与 106 条模型映射是内部快照**非规范**且会随模型库演进过期；`random-ids` 与 `random+--dataset-path` 的差异在来源中并存，复用前须按实际版本/脚本复核；`tp_size<=可见卡数`、`supports_false_flag`（metavar 非 None 恒 True）等为源实现现状，不保证跨版本一致；无联网、无硬件实测或性能声明。
-- 相关卡片：需要理解 warmup、资格过滤、7 场景主指标或报告对账时跳转到[压测方法学](serving-benchmark-methodology.md)；需要执行受控扫描（timeout/双 JSON/首组门禁/重试核查）时跳转到[参数扫描受控执行](benchmark-sweep-operations.md)；需要推导 `gpu_memory_utilization`/TP/PP/DP/`max_model_len` 或 MetaX 默认常量时跳转到[vLLM 服务参数推导](vllm-serve-params-planning.md)与[MetaX companion](../../vllm/guides/serve-params-proposal.md)；负载维度与指标定义见[负载维度](../concepts/observability/workload-dimensions.md)与[端到端指标](../concepts/observability/end-to-end-metrics.md)。
+- 相关卡片：需要理解 warmup、资格过滤、7 场景主指标或结果比较时跳转到[压测方法学](serving-benchmark-methodology.md)；需要执行受控扫描（24/21 列 CSV、首组健康门禁）时跳转到[参数扫描受控执行](benchmark-sweep-operations.md)；需要推导 `gpu_memory_utilization`/TP/PP/DP/`max_model_len` 或 MetaX 默认常量时跳转到[vLLM 服务参数推导](vllm-serve-params-planning.md)与[MetaX companion](../../vllm/guides/serve-params-proposal.md)；负载维度与指标定义见[负载维度](../concepts/observability/workload-dimensions.md)与[端到端指标](../concepts/observability/end-to-end-metrics.md)。

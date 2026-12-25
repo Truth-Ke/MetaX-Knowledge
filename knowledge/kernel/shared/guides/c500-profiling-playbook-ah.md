@@ -49,7 +49,7 @@ gaps: []
 
 ## 诊断手册 A–H：触发、排除与优先修改
 
-> 数据来源：`06-diagnosis-playbook` 的可支撑模式；只在 `metrics_all`/`REPORT` 真实字段能支撑时使用，否则写成风险/边界。优先选择实现简单、改动小的方向；每次只收敛一个 edit。
+> 数据来源：`06-diagnosis-playbook` 的可支撑模式；只在 `metrics_all` 真实字段能支撑时使用，否则写成风险/边界。优先选择实现简单、改动小的方向；每次只收敛一个 edit。
 
 ### A. WSM bank conflict（优先级 2）
 - 触发：确认有 shared 访问时 `0 < shared_memory_efficiency_pct < 80-85`；或 `avg_conflict_cycles_per_inst > 0.5`；辅助：`static_shared_bytes`/`dynamic_shared_bytes`/`shared_memory_occupancy_pct` 非零、`avg_cycles_per_load/store` 偏高、CycleTrace `BSM` share 偏高。
@@ -104,6 +104,6 @@ gaps: []
 - 分诊入口与优先级：[profiling-bottleneck-triage](../runbooks/profiling-bottleneck-triage.md)
 - 字段与阈值字典：[C500 profiling 六维度](c500-profiling-six-dimensions.md)
 - 指标字典入口：[c500-profiler-metrics](../../../metax/maca/guides/c500-profiler-metrics.md)
-- Tensor gate 与 Next Concrete Edit：[trace-report Tensor gate 与 Next Concrete Edit](trace-report-tensor-gate-and-next-edit.md)
+- Tensor gate 与编辑方向约束：[trace-report Tensor gate 与编辑方向约束](trace-report-tensor-gate-and-next-edit.md)
 - 自动 diagnose 子集：[C500 bound 阈值与自动 diagnose](../../../metax/maca/guides/c500-bound-thresholds-and-diagnose.md)
 - 已有瓶颈 runbook：[compute-bound](../runbooks/compute-bound.md)、[memory-bound](../runbooks/memory-bound.md)、[pipeline-stalls](../runbooks/pipeline-stalls.md)、[low-occupancy](../runbooks/low-occupancy.md)、[shared-memory-pressure](../runbooks/shared-memory-pressure.md)、[register-pressure](../runbooks/register-pressure.md)、[wave-tail](../runbooks/wave-tail.md)

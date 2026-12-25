@@ -9,7 +9,7 @@ tags:
 - topic.quantization
 status: stable
 created_at: '2026-12-17'
-updated_at: '2026-12-18'
+updated_at: '2026-12-24'
 sources:
 - key: wiki
   snapshot: kernel-kernelwiki-738a1268
@@ -196,6 +196,11 @@ sources:
   resource: https://github.com/MetaX-MACA/McFlashInfer/blob/4d23f89fab846c48f40dc096a90fcb2b3ea3e006/flashinfer/triton/kernels/activation.py#L1-L64
   locator: flashinfer/triton/kernels/activation.py
   role: implementation
+- key: tuner-gelu-erf
+  snapshot: tuner-knowledge-47faf935
+  resource: https://github.com/wopeizl/knowledge/blob/47faf9358036fd01524cb544ad00fd7fec2eb6c1/all/metax-c500/c500-gelu-erf.md
+  locator: all/metax-c500/c500-gelu-erf.md
+  role: reference
 aliases:
 - kernel-activation
 - activation
@@ -1302,6 +1307,16 @@ claims:
   - pub-mctlass-epilogue
   locator: wiki/kernels/activation.md#L912-L937
   note: 22 变体 performance 均 unmeasured，无 preferred；TileKernels/flashattn 本地 pin 缺失；TileOPs gated 为 xfail；mcTlass epilogue 为 header-only，public 与 SDK manifest hash 不同（epilogue 20/76 differ，67 SDK-only），未运行硬件。
+- id: activation-gelu-erf-order
+  kind: doc
+  section: 精确 GELU 的 FP32 运算次序
+  scope:
+    platforms:
+    - c500
+  evidence:
+  - tuner-gelu-erf
+  locator: all/metax-c500/c500-gelu-erf.md#L1-L21
+  note: 共享知识复核（固定 commit 47faf935）：FP32 非近似 GELU 依次计算 half=x*0.5、scaled=x*0.7071067811865476、erf(scaled)、1+erf 和最终乘积，每步按 FP32 最近偶数舍入；tanh 近似不满足相同契约。参考值 x=-1、0、1 分别约为 -0.158655、0、0.841345，绝对误差不超过 1e-6。CPU 模型只检验运算次序与近似值，不能证明目标数学库逐位等价。
 ---
 # Gated activations (SiLU/SwiGLU/GELU)
 
@@ -1319,6 +1334,12 @@ claims:
 - 输入约束必须按变体核对：如 `fused_bias_swiglu` 仅 contiguous [B,S,2d] 且 d%8 tail 被跳过；`fused_bias_gelu` 需要 bias [H] 且 H%4/H%8 对齐；nopack_quant 有 mask_size<=1024、quant_group==128、H%8==0；McFlashInfer CUDA 需 d>=vec_size。
 - 正确性状态多为 partial/unverified：测试大多只读未运行，TileOPs gated 已知失败；不能将已有测试文件当作已通过，也不能给全局 preferred。
 - C550 与 C600U/C600 差异：多个 mcoplib 测试头部写 C600-U，C500/C550 无运行；适用 chips 多为 source-reported/family-inherited，不得外推。
+
+## 精确 GELU 的 FP32 运算次序
+
+- FP32 非近似 GELU 依次计算 `half=x*0.5`、`scaled=x*0.7071067811865476`（即 `x*inv_sqrt2`）、`erf(scaled)`、`1+erf` 和最终乘积；每步按 FP32 最近偶数舍入。
+- `tanh` 近似不满足相同的 erf 契约，不能与精确 GELU 互换。
+- 参考核对值：`x=-1, 0, 1` 输出约为 `-0.158655, 0, 0.841345`，绝对误差不超过 `1e-6`。上述 CPU 模型只检验运算次序和近似值，不能证明目标数学库逐位等价（来源：`all/metax-c500/c500-gelu-erf.md`）。
 
 ## 契约与变体核对
 

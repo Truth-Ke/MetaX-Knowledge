@@ -1,0 +1,51 @@
+source_id: c550-operator-experience-20261224
+revision: a26cca3b476c2c5894040963cbd682f096accd95
+ref: local-dossier
+retrieval_status: verified
+recorded_at: '2026-12-25'
+retrieved_at: '2026-12-24'
+files:
+- path: 01_vllm_moe_sum_shared_epilogue.md
+  sha256: fe6cf888f76d11b965367bd1485a3de7f22c4345f336c530dfadb77673cf53b0
+  lines: 43
+  blob: f9f8362832bd2ffb2aa43b251df8180e4110c586
+- path: 02_vllm_shared_expert_gate_fusion.md
+  sha256: bd2cf9f5b55a43505209f6cdd65bd47d2c8741004aad7882bc97fb6e8d1f06c2
+  lines: 43
+  blob: 7eb3de12b463fb0badefa4f3b458bd97023b7b53
+- path: 03_extend_attention_long_p90.md
+  sha256: e173169b88ab68ae0ae7d216d570a4d5f20793e26c1cd17751df28468e59ae92
+  lines: 52
+  blob: b9aa7fdfa1cdbccdae037451272178e26fbbe8b7
+- path: 04_verify_splitkv.md
+  sha256: 3dca9bdab3b086a07046f760122fc1fcc411ce85303a00395721531e293ce63f
+  lines: 53
+  blob: 8824bd75d8066fdd2257073f41062b31a1d3412e
+- path: 05_extend_attention_long_prefix.md
+  sha256: e329c8b009b968a9a264fbbded503f844f0c883d7d2c43768963baeace134435
+  lines: 49
+  blob: 11df8fd07e0786b5f025e4570b6c4a116c36c62d
+- path: 06_verify_splitkv_weka.md
+  sha256: 6284908f9907521e4874e50c9d05d441c728b93682f4540b9146799886eaca4b
+  lines: 59
+  blob: ed78a2c017c8f96d6de90cebfc4994b711c5d744
+- path: 07_extend_attn_weka_long.md
+  sha256: 34388960d8a7093bf4d04a7343a5404bc305dbc30d11f66138622f61a64be385
+  lines: 54
+  blob: a318cabacb3df1194d05f5058de7b9f277ccf487
+- path: 08_moe_mega_large_t.md
+  sha256: 89f8837a1e9897f2234c510e8bef3a62aa8494a8f002def130f0bcd2af58a1dd
+  lines: 52
+  blob: 5ada6f90c11ff9d05548e58fbcfe80af79033173
+- path: 09_decode_metadata_fastpath.md
+  sha256: 15f9406d1333c2209b4ea4220e28a98e713f15d83a07049296ac65f50497b5ca
+  lines: 52
+  blob: 7449ef502554c942f3de6fdcd9a768adfe3d929b
+- path: 10_gdn_prefill_compact_grid.md
+  sha256: d082dcf387ea21ae38c7a5fab2ed5afd50b31ddf1fe1bbec558560c4220bfe38
+  lines: 55
+  blob: 4e7a668510df2891887a5f1f29356866f261e986
+- path: SUMMARY.md
+  sha256: fff96c2a3ea1803f3c39fe40a6a8ed45ae6e8dcec778c17544d19e4fcb148457
+  lines: 131
+  blob: 4e13a53ce5eddef26aab652da0ae7607cfb6480d

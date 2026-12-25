@@ -10,7 +10,7 @@ tags:
 - topic.hardware
 status: stable
 created_at: '2026-12-17'
-updated_at: '2026-12-18'
+updated_at: '2026-12-24'
 sources:
 - key: old-wiki
   role: reference
@@ -52,6 +52,11 @@ sources:
   snapshot: practice-kernelwiki-738a1268
   resource: https://github.com/Truth-Ke/MetaX-KernelWiki/blob/738a12684143734c19ebe749b4ee0990f82470ff/sources/experiments/exp-c500-device-query.md#L11-L35
   locator: sources/experiments/exp-c500-device-query.md#L11-L35
+- key: tuner-wave-vote
+  snapshot: tuner-knowledge-47faf935
+  resource: https://github.com/wopeizl/knowledge/blob/47faf9358036fd01524cb544ad00fd7fec2eb6c1/all/metax-c500/c500-wave-vote.md
+  locator: all/metax-c500/c500-wave-vote.md
+  role: reference
 aliases:
 - pattern-wave64-partial-mask
 - wave64-partial-mask
@@ -106,6 +111,17 @@ claims:
   - align-src
   locator: wiki/patterns/wave64-partial-mask.md; commits/mcoplib/8aada6c7bfcc.md; commits/moe_align_kernel.cu e80a8a19ca1d
   note: 旧 Wiki 记录 GLM MoE gate（8aada6c7bfcc）在 NUM_EXPERTS%64!=0 时全 64-lane 排序 + 0.0 sentinel 导致错误 expert/NaN/VGPR 垃圾或挂起；TileKernels 6de5ba78ca3c 有 32-lane mask 与 uint32 __match_any_sync；TileOPs 955cdbc1adf5 记录 sync_threads(3,RADIX) partial named barrier 在 MACA 为 no-op；align padding 尾部问题 e80a8a19ca1d 在本地 align 源码有显式向量边界修复。上述旧提交未本仓重跑。
+- id: wave64-ballot-and-shuffle-offsets
+  kind: doc
+  section: Wave64 投票掩码与树形归约偏移
+  scope:
+    platforms:
+    - c500
+    - c550
+  evidence:
+  - tuner-wave-vote
+  locator: all/metax-c500/c500-wave-vote.md#L1-L19
+  note: 共享知识复核（固定 commit 47faf935）：CUDA warp 的 32 位参与掩码须换为 64 位，检查移位常量与 ballot 结果类型；32 位截断会丢失 lane 32–63（参考掩码 0x8000000100000001 对 0xffffffff 取与仅剩 1）。整波同步参与 shuffle，无效 lane 提供幺元；每波处理一行时 lane j 读取 j、j+64 等列，64 项树形求和偏移为 32、16、8、4、2、1；跨波汇合仍需共享缓冲与同步。
 gaps: []
 ---
 # Wave-64 部分 mask、padding lane 与 sentinel 取值
@@ -125,6 +141,12 @@ gaps: []
   - TileKernels（`6de5ba78ca3c`）：32-lane mask 与 `uint32 __match_any_sync` 用在 64-lane wavefront。
   - TileOPs（`955cdbc1adf5`）：`sync_threads(3, RADIX)` partial named barrier 在 MACA 为 no-op。
   - MoE align padding：`e80a8a19ca1d` 与本地 `moe_align_kernel.cu:73-84` 显式 int4+标量 tail，避免 `max_num_tokens_padded%4!=0` 时写越界。
+
+## Wave64 投票掩码与树形归约偏移
+
+- CUDA warp 的 32 位参与掩码须换为 64 位，检查移位常量与 ballot 结果类型；32 位截断会丢失 lanes 32–63。参考样例的 64-bit 掩码为 `0x8000000100000001`，与 `0xffffffff` 相与仅剩 `1`。
+- 整波同步参与 shuffle，无效 lane 提供幺元（identity element）。每波处理一行时，lane `j` 读取 `j`、`j+64` 等列；64 项树形求和需要偏移 `32, 16, 8, 4, 2, 1`。
+- 跨波汇合仍需共享缓冲和同步（来源：`all/metax-c500/c500-wave-vote.md`）。
 
 ## 处置步骤
 

@@ -33,3 +33,7 @@ tags:
   topic.performance: {dimension: topic, description: 性能分析、基准与优化收益}
   topic.tooling: {dimension: topic, description: 工具链、脚本与开发流程}
   topic.deployment: {dimension: topic, description: 部署形态、配置与运维}
+
+  verify.unverified: {dimension: verification, description: 新知识或历史参考尚未经过独立交叉验证或上机实测，仅作待复验参考}
+  verify.cross_checked: {dimension: verification, description: 已由外部完整证据文档经独立 Agent 交叉验证（架构/源码/规范类）}
+  verify.hardware_tested: {dimension: verification, description: 已完成目标硬件上机实测或消融验证（算子/流水/框架优化类）}

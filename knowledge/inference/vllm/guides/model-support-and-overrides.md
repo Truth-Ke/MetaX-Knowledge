@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: vLLM-MetaX 参数覆盖（override）与源码判读速查（26 个模型族；v0.17.0 历史静态线索）
-description: 固定源仓静态分析：基于 vllm-metax-model-optimization-guide 的源码判读顺序与 vllm_metax 26 个模型族历史文档，整理 models/*.py、customized/layers、v1/attention/backends 的参数覆盖（模型级 override）与历史代码线索（DeepSeek/Qwen/Kimi/MiniMax/Step3.5/FM9G/MTP 等）、“透传 forward_oot=可编辑入口”判读法、PR 历史降权/fallback 规则与安全落地约定（envs.py 开关+白名单+shape/dtype/topology+回退）；仅覆盖 v0.17.0 邻近历史文档，不构成性能结论或设备支持承诺。
+description: 固定源仓静态分析：基于 vllm-metax-model-optimization-guide 的源码判读顺序与 vllm_metax 26 个模型族历史文档，整理 models/*.py、customized/layers、v1/attention/backends 的参数覆盖（模型级 override）与历史代码线索（DeepSeek/Qwen/Kimi/MiniMax/Step3.5/FM9G/MTP 等）、“透传 forward_oot=可编辑入口”判读法与安全落地约定（envs.py 开关+白名单+shape/dtype/topology+回退）；仅覆盖 v0.17.0 邻近历史文档，不构成性能结论或设备支持承诺。
 tags:
 - task.lookup
 - task.migration
@@ -15,7 +15,7 @@ tags:
 - topic.quantization
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-22'
+updated_at: '2026-12-24'
 sources:
 - key: local-manifest
   resource: sources/evidence/agent4kernel-models/manifest.tsv
@@ -26,11 +26,6 @@ sources:
   resource: sources/evidence/agent4kernel-models/manifest.tsv
   observation: obs-agent4kernel-models-manifest-20261221
   locator: vllm_opt_skill/skills/vllm-metax-model-optimization-guide/SKILL.md#L45-L63
-  role: reference
-- key: guide-pr-filter
-  resource: sources/evidence/agent4kernel-models/manifest.tsv
-  observation: obs-agent4kernel-models-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-metax-model-optimization-guide/SKILL.md#L80-L97
   role: reference
 - key: guide-priority
   resource: sources/evidence/agent4kernel-models/manifest.tsv
@@ -46,26 +41,6 @@ sources:
   resource: sources/evidence/agent4kernel-models/manifest.tsv
   observation: obs-agent4kernel-models-manifest-20261221
   locator: vllm_opt_skill/skills/vllm-metax-model-optimization-guide/SKILL.md#L154-L172
-  role: reference
-- key: guide-output
-  resource: sources/evidence/agent4kernel-models/manifest.tsv
-  observation: obs-agent4kernel-models-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-metax-model-optimization-guide/SKILL.md#L174-L199
-  role: reference
-- key: step1-rules
-  resource: sources/evidence/agent4kernel-models/manifest.tsv
-  observation: obs-agent4kernel-models-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-sota-humanize-loop/references/step1-ideas-template.md#L8-L37
-  role: reference
-- key: step1-template
-  resource: sources/evidence/agent4kernel-models/manifest.tsv
-  observation: obs-agent4kernel-models-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-sota-humanize-loop/references/step1-ideas-template.md#L46-L101
-  role: reference
-- key: perf-directions
-  resource: sources/evidence/agent4kernel-models/manifest.tsv
-  observation: obs-agent4kernel-models-manifest-20261221
-  locator: vllm_opt_skill/skills/vllm-baseline-hotspot-analysis/references/model-pr-performance-directions.md#L1-L47
   role: reference
 - key: compile-passes
   resource: sources/evidence/agent4kernel-models/manifest.tsv
@@ -231,8 +206,7 @@ claims:
   evidence:
   - local-manifest
   - mx-readme
-  - guide-output
-  locator: vllm_metax/README.md#L1-L39; vllm-metax-model-optimization-guide/SKILL.md#L174-L199
+  locator: vllm_metax/README.md#L1-L39
   note: vllm_metax 历史目录按本地仓库可见的模型族、模板、测试文件和 PR 线索整理，共 26 个模型族（README 列出 22 个主列表 + fm9g + fm9g7b + step35 + deepseek-v3-r1）；所有模型族 README 生成于 2026-05-31，基线是本地 v0.17.0 邻近历史。该卡是参数覆盖（模型级 override）与源码判读、历史线索速查，仅覆盖固定源仓的 v0.17.0 邻近历史静态材料，不构成性能结论或设备支持承诺。
 - id: param-override-src-order
   kind: doc
@@ -241,8 +215,7 @@ claims:
     platforms: any
   evidence:
   - guide-src-order
-  - step1-rules
-  locator: vllm-metax-model-optimization-guide/SKILL.md#L45-L63; vllm-sota-humanize-loop/references/step1-ideas-template.md#L8-L37
+  locator: vllm-metax-model-optimization-guide/SKILL.md#L45-L63
   note: 先看 vllm_metax 再查 PR 历史。源码判读顺序：__init__.py/pyproject.toml -> v1/attention/ -> model_executor/ -> patch/optimizations/ 与 patch/model_executor/ -> 量化目录（layers/quantization、quant_config/） -> customized/ops/ 与 customized/layers/ -> models/ -> envs.py。模型命中速断：models/<family>.py 不存在则走上游通用通路；customized/ops 中 forward_oot 若仅 return self.forward_cuda(...) 透传则为强可编辑入口；customized/layers 是否命中实际 layer；v1/attention/backends 与 ops 为 backend/decode 选择面；hotfix/patch 只在前四项都不提供入口时才看。
 - id: param-override-deepseek
   kind: doc
@@ -296,18 +269,6 @@ claims:
   - mx-weak-jina
   locator: vllm_metax/glm45/README.zh.md#L9-L22; vllm_metax/internvl35/README.zh.md#L9-L23; vllm_metax/mistral-small-4/README.zh.md#L9-L22; vllm_metax/llama4/README.zh.md#L9-L37; vllm_metax/gemma4/README.zh.md#L9-L36; vllm_metax/granite/README.zh.md#L10-L36; vllm_metax/smolvlm/README.zh.md#L10-L33; vllm_metax/florence2/README.zh.md#L10-L33; vllm_metax/h2ovl/README.zh.md#L10-L33; vllm_metax/whisper/README.zh.md#L10-L33; vllm_metax/maverick/README.zh.md#L10-L33; vllm_metax/nemotron-super/README.zh.md#L10-L33; vllm_metax/bge-gte-nomic/README.zh.md#L10-L36; vllm_metax/cohere/README.zh.md#L10-L40; vllm_metax/phi-vlm/README.zh.md#L1-L38; vllm_metax/jina-reranker-m0/README.zh.md#L1-L42
   note: '16 个模型族在 vllm_metax 文档中只有测试、模板或示例级线索：glm45（test_glm4_1v.py）、internvl35（test_internvl.py、test_intern_vit.py）、mistral-small-4（examples/offline_inference/mistral-small.py）、llama4（多模态生成/处理测试 + #181 batched chat templates）、gemma4（#112 gemma3 pythonic tool template 与生成/PPL/reranker 测试）、granite（tool_chat_template_granite*.jinja 与测试）、smolvlm/florence2/h2ovl/whisper/maverick/nemotron-super（各自 multimodal processing/generation 测试）、bge-gte-nomic（pooling/embedding 测试）、cohere（online_serving pooling 示例 #112 迁移与 #216）、phi-vlm（template_vlm2vec_phi3v.jinja 与 Phi 多模态生成/pooling 测试）、jina-reranker-m0（embedding/rerank 示例与测试）。这些记录不能证明存在独立 MetaX kernel patch 或已测性能；文档本身也说明后续需细读 git show 完整 hunk。'
-- id: param-override-pr-filter
-  kind: doc
-  section: PR 历史的提取、降权与 fallback 规则
-  scope:
-    platforms: any
-  evidence:
-  - guide-pr-filter
-  - step1-rules
-  - perf-directions
-  - step1-template
-  locator: vllm-metax-model-optimization-guide/SKILL.md#L80-L97; vllm-sota-humanize-loop/references/step1-ideas-template.md#L8-L37,L46-L101; vllm-baseline-hotspot-analysis/references/model-pr-performance-directions.md#L1-L47
-  note: 只把性能优化类 PR 当方向参考，优先：Performance/Kernel/backend optimization、attention backend/dual-chunk/split-forward/decode path、batch reorder/scheduler/spec decode、quantized linear/quant glue/kv-cache quant、MoE router/expert dispatch/fused moe、runtime sync removal/sampler warmup/graph 稳定化、消除 redundant all-reduce/materialization/layout repair；默认降权 Bugfix/Chore/纯模型接入/纯 loader 兼容，除非明显改变性能路径。exact family 不存在时 fallback 顺序：(a) 同结构 dense/MoE（如 Qwen2.5 dense -> qwen3-core），(b) 同 family 子型号（仅共享底层 op 的 PR），(c) 共享底层 op family；并显式标注 fallback 来源与理由。按 workload 排除不匹配主题（dense 排除 MoE/EP/EPLB，bf16 排除 quant，纯文本排除 VL/Omni/ASR，非 spec decode 排除 MTP/Eagle3，非 LoRA 排除 LoRA）。候选必须满足双锚点（vllm_metax 可编辑信号 + PR 历史/通用经验锚点），强度分强/中/弱。性能方向目录统计 663 张性能 PR 卡、52 个模型族，最高密度含 sglang/deepseek-v3-r1 121 张、sglang/deepseek-v32 77 张、vllm/mixtral-quark-int4fp8-moe 70 张、sglang/kimi 35 张、sglang/qwen3-core 32 张。
 - id: param-override-priority-themes
   kind: doc
   section: 目标导向的优先级与常见性能主题
@@ -323,15 +284,13 @@ claims:
     支持、dtype、token 数与可用性 guard，缺失融合可能是有意限制。
 - id: param-override-safe-landing
   kind: doc
-  section: 安全落地形态与输出约定
+  section: 安全落地形态（env 开关与回退）
   scope:
     platforms: any
   evidence:
   - guide-safety
-  - guide-output
-  - step1-template
-  locator: vllm-metax-model-optimization-guide/SKILL.md#L154-L199; vllm-sota-humanize-loop/references/step1-ideas-template.md#L46-L101
-  note: 模型专项优化默认在 vllm_metax/envs.py 增加显式开关（如 VLLM_METAX_ENABLE_<MODEL_OPT>）+ 模型白名单/模型判定 + shape/dtype/topology 条件 + 不满足条件完整回退。输出至少含 3–5 个方向、对应 vllm_metax 代码区域、对应性能 PR 主题、暂时不投入的方向；step1 idea mining 落盘 pr_history_notes.md、guide_notes.md、idea_pool.md 三个文件，idea_pool.md 每个候选附后续 profiling 验证点；ideas.md 模板要求填写模型与 vllm_metax 命中路径速断、PR History Notes、Guide Notes、Idea Pool 与至少 6 类显式排除。
+  locator: vllm-metax-model-optimization-guide/SKILL.md#L154-L172
+  note: 模型专项优化默认在 vllm_metax/envs.py 增加显式开关（如 VLLM_METAX_ENABLE_<MODEL_OPT>）+ 模型白名单/模型判定 + shape/dtype/topology 条件 + 不满足条件完整回退；占位 env 在源码 0 命中时不能视为已有 patch 面。
 - id: param-override-failures-boundaries
   kind: doc
   section: 失败模式、反例与证据边界
@@ -355,7 +314,7 @@ claims:
 ---
 ## 定位、基线与 26 个模型族
 
-> **结论**：排查模型参数覆盖（模型级 override）与优化方向时，先按固定顺序扫 `vllm_metax` 源码并确认模型命中路径，再用 PR 历史的降权/fallback 与性能主题选方向；26 个模型族中 16 个仅有测试/模板/示例级线索，全部是 v0.17.0 邻近历史，不代表设备支持或性能结论。
+> **结论**：排查模型参数覆盖（模型级 override）与优化方向时，先按固定顺序扫 `vllm_metax` 源码并确认模型命中路径，再用性能主题选方向；26 个模型族中 16 个仅有测试/模板/示例级线索，全部是 v0.17.0 邻近历史，不代表设备支持或性能结论。
 
 本卡汇总源仓 `vllm_opt_skill` 中的两类材料：一是 `vllm-metax-model-optimization-guide` 的源码判读与安全落地流程，二是 `model-pr-optimization-history/vllm_metax` 的 26 个模型族历史文档（生成于 2026-05-31，基线为本地 v0.17.0 邻近历史）。
 
@@ -441,18 +400,6 @@ claims:
 | phi-vlm | `examples/template_vlm2vec_phi3v.jinja`（#112，`0a392da`，要求 embedding 场景一次只处理一条 message、图片转为 `image_n` 占位符）+ PhiMoE/Phi4MM/Phi3V 生成与 pooling 测试（#216） |
 | jina-reranker-m0 | `examples/offline_inference/pooling/embed_jina_embeddings_v3.py` 与 `examples/online_serving/pooling/jinaai_rerank_client.py`（#112）+ Jina/JinaVL reranker 测试（#216） |
 
-## PR 历史的提取、降权与 fallback 规则
-
-- **只把性能优化类 PR 当方向参考**：保留 Performance/Kernel/backend optimization、attention backend/dual-chunk/split-forward/decode path、batch reorder/scheduler/spec decode、quantized linear/quant glue/kv-cache quant、MoE router/expert dispatch/fused moe、runtime sync removal/sampler warmup/graph 稳定化、消除 redundant all-reduce/materialization/layout repair。
-- **默认降权**：Bugfix、Chore、纯模型接入、纯 loader 兼容；除非它们明显改变了性能路径。
-- **PR family fallback 顺序**（`vllm/<exact-family>/` 不存在时，需在 `PR History Notes` 标注来源与原因）：
-  1. 同结构 dense / 同结构 MoE（如 Qwen2.5 dense -> `qwen3-core` dense；Llama3.2 -> `llama31` / `llama33-70b`）
-  2. 同 family 不同子型号（VL / Omni / ASR / Reranker / Embedding），只取与 dense decode 共享底层 op 的 PR
-  3. 共享底层 op family（如 `kimi`、`step35` 触及通用 customop 时）
-- **按 workload 过滤**（仅显著改变性能路径才保留）：dense 模型排除 MoE/EP/EPLB；bf16 模型排除 quant；纯文本排除 VL/Omni/ASR；非 spec decode 排除 MTP/Eagle3；非 LoRA 排除 LoRA；纯 bugfix/chore/support/loader 兼容默认降权。
-- **双锚点与强度**：每个候选需同时有 (a) `vllm_metax` 可编辑的具体信号（透传 OOT、默认 backend、已存在但未启用的 patch 面）和 (b) PR 历史或通用经验锚点。强度：**强** = 透传 OOT 或默认 backend + 同模型/同结构 dense 性能 PR；**中** = (a) + 同 family 子型号性能 PR 或较强通用主题；**弱** = (a) + 仅通用经验。候选暂不下结论，交给 step3 证据筛选，按强 > 中 > 弱排序。
-- **方向目录规模**：`model-pr-performance-directions.md` 快照含 663 张性能 PR 卡、52 个模型族；最高密度包括 `sglang/deepseek-v3-r1` 121 张、`sglang/deepseek-v32` 77 张、`vllm/mixtral-quark-int4fp8-moe` 70 张、`sglang/kimi` 35 张、`sglang/qwen3-core` 32 张。
-
 ## 目标导向的优先级与常见性能主题
 
 - **decode throughput 第一怀疑顺序**：① attention backend / KV cache / split-forward ② scheduler / batch reorder / decode-prefill 分流 ③ W8A8/FP8/int4 量化 linear 路径 ④ layout / contiguity / copy repair ⑤ 最后才是局部 op dispatch（RMSNorm/RoPE）。
@@ -472,7 +419,7 @@ claims:
   - `enable_qk_norm_rope_fusion`：packed QKV 上 Q/K RMSNorm + RoPE。
   - 另外还有 `AllReduceFusionPass`、`RMSNormQuantFusionPass`、`AttnQuantFusionPass`、`QKNormRoPEFusionPass` 等对应 pattern 类；判断缺失融合时先核对 graph range、backend 支持检查、dtype、token 数等 guard，缺失可能是有意限制。
 
-## 安全落地形态与输出约定
+## 安全落地形态（env 开关与回退）
 
 - 任何模型专项优化默认满足四件套：
   1. 在 `vllm_metax/envs.py` 增加显式开关；
@@ -490,9 +437,7 @@ enable = (
 )
 ```
 
-- 输出至少包含：① 当前模型最相关的 3–5 个优化方向；② 每个方向对应的 `vllm_metax` 代码区域；③ 对应的性能 PR 主题；④ 暂时不投入的方向。
-- step1 idea mining 默认落盘三个文件：`ARTIFACT_ROOT/ideas/pr_history_notes.md`（只记性能 PR 主题）、`guide_notes.md`（源码路径判断、模型分类与目标优先级）、`idea_pool.md`（收敛后的 3–5 个候选，每个带代码区域与 profiling 验证点）。
-- `ideas.md` 模板要求填：模型架构与 `vllm_metax` 命中路径速断（model override 有无、OOT/customized 逐项状态、V1 attention 选择面、hotfix/patch 命中）、PR History Notes、Guide Notes、Idea Pool（含锚点强度）以及至少 6 类显式排除（Quant、MoE/EP、多模态、MTP/Eagle3、LoRA、DP/跨节点等）；占位 env 在源码 0 命中时不能视为已有 patch 面。
+- 占位 env 在源码 0 命中时不能视为已有 patch 面；所有模型专项优化都应保持影响面可回退。
 
 ## 失败模式、反例与证据边界
 
@@ -501,7 +446,7 @@ enable = (
 - **前置 correctness 不可跳过**：MiniMax #38191 的 `k_norm` 切分问题在 `total_num_kv_heads < tp_size` 时触发，必须先修对再做 TP 性能；DeepSeek #229 的 `int8_w8a8 MLA + chunk_prefill` crash 修复保留了临时条件判断，改动 MLA 量化 prefill 时不要改回去。
 - **条件分支/环境变量未命中**：Kimi #239 的 grouped top-k 特化必须同时满足形状和 `VLLM_METAX_USE_SGL_FUSED_MOE_GROUPED_TOPK`；默认环境变量未打开时回退到通用 `grouped_topk`。类似地，vLLM compile fusion 在 backend/dtype/shape guard 不满足时不会触发，缺失不代表 bug。
 - **模型私有入口误判**：`vllm_metax/models/<family>.py` 不存在时应回到上游通用 OOT/V1 路径（如 Qwen2.x/Llama3.x dense 小模型），不要在错误层级硬加 patch；`customized/ops` 的 `forward_oot` 仅透传时是强入口，已被替换为 SDK fused 时则需另找入口。
-- **落地风险**：不走 env 开关+白名单+shape/dtype/topology+完整回退的改动会扩大影响面；`ideas.md` 模板也强调占位 env 在源码 0 命中不能视作已有能力。
+- **落地风险**：不走 env 开关+白名单+shape/dtype/topology+完整回退的改动会扩大影响面；占位 env 在源码 0 命中不能视作已有能力。
 - **不属于本卡**：具体模型在固定版本来源中的静态接口与适用条件见 [Qwen3.5 源码接口与适用条件](../../models/guides/qwen3-5-vllm-metax.md)、[GLM-5.3-Flash 源码规格与静态接口](../../models/guides/glm-5-3-flash-vllm-metax.md)、[Kimi-K3 源码接口与静态规则](../../models/guides/kimi-k3-vllm-metax-sglang.md) 与各模型历史卡；这些卡同样不提供设备或性能承诺。
 
 ### 固定来源与证据边界

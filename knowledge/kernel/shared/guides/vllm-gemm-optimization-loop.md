@@ -11,7 +11,7 @@ tags:
 - topic.tooling
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-21'
+updated_at: '2026-12-24'
 sources:
 - key: gemm-readme
   resource: sources/evidence/agent4kernel-gemm/manifest.tsv
@@ -395,7 +395,6 @@ plugin_out/<layer>_K<K>N<N>/  (plugin.py + dispatch.json + .so + entry point)
   - 外部 `gemm_builtin_optimizer` / 64_64_64：`<time_cublas>`/`<time_macabuiltin>` 无单位（ms）、`<runtime_ratio>=wmma/cublas`（<1 快）。readme 列 11 个 shape ratio 0.66–1.98（最小 5000_128_32=0.66；无日志）。
   - 外部 `maca-ut-builder`：`<time_before_opt>... ms`、`<time_after_opt>... ms`、`<runtime_ratio> opt/ori`（<1 快）。
   - 完整对照/手算见 [gemm-kernel-harness-contract](gemm-kernel-harness-contract.md)。
-- **迭代/停止口径**：`gemm_builtin_optimizer` SKILL 要求每轮改 `inc/tmp_use.cuh` → 跑 `run.sh 500 500 0` → 解析 time_macabuiltin/runtime_ratio → 追加 ITERATIONS.md → git commit；连续 3 次改进 <5% 重新 trace-report；停止条件：`runtime_ratio ≤ 0.5`（原文括注“在 cuBLAS 10%以内”，字面不一致，保留冲突）、30 次无改进且达物理极限、30+ 方向；readme 写“连续改进<5%”与 SKILL 的“连续 3 次”不一致。这些是源文档流程，源仓无对应运行记录。
 - **已知冲突**：
   - `run_vllm_profile_dual.sh` 的 `--cuda-graph off` 加 `--enforce-eager` 与闭环铁律（绝不 --enforce-eager）冲突；
   - step2 `speedup` 与 step3 外部 `runtime_ratio` 方向相反；

@@ -25,8 +25,38 @@ from .loader import (
     valid_actor,
     validate_schema,
 )
+from .scope_gate import evaluate_card_scope
 
 AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+CONFLICT_MARKER_RE = re.compile(r"^(?:<{7}|={7}|>{7})")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+
+
+def _conflict_marker_lines(text: str, *, markdown: bool = False) -> list[int]:
+    """Return 1-based line numbers of Git conflict markers; skip Markdown fences."""
+    found: list[int] = []
+    fence_char = None
+    fence_len = 0
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if markdown:
+            m = FENCE_RE.match(line)
+            if m:
+                marker = m.group(1)
+                if fence_char is None:
+                    fence_char, fence_len = marker[0], len(marker)
+                elif (
+                    marker[0] == fence_char
+                    and len(marker) >= fence_len
+                    and line.strip() == marker[0] * len(marker)
+                ):
+                    fence_char = None
+                    fence_len = 0
+                continue
+            if fence_char is not None:
+                continue
+        if CONFLICT_MARKER_RE.match(line):
+            found.append(lineno)
+    return found
 
 
 def _valid_verified_at(value) -> bool:
@@ -421,6 +451,11 @@ def lint_repo(root: Path | str) -> list[dict]:
         schema_name = {"registry": "source", "snapshots": "snapshot", "observations": "observation"}[sub]
         for p in sorted(d.glob("*.yaml")):
             rel = p.relative_to(root).as_posix()
+            raw_text = p.read_text(encoding="utf-8")
+            for lineno in _conflict_marker_lines(raw_text):
+                _add(errs, "git.conflict_marker", rel, "body",
+                     f"unresolved Git conflict marker at line {lineno}",
+                     "解决合并冲突并移除冲突标记")
             try:
                 data = load_yaml_file(p)
             except KnowledgeError as exc:
@@ -442,7 +477,7 @@ def lint_repo(root: Path | str) -> list[dict]:
             _add(errs, "source.ref", rec["path"], "source_id", f"unknown source_id {d.get('source_id')!r}", "先在 sources/registry 登记")
 
     # ---------------- cards ----------------
-    cards, path_to_id = [], {}
+    cards, path_to_id, seen_ids = [], {}, set()
     knowledge = root / "knowledge"
     for p in sorted(knowledge.rglob("*.md")) if knowledge.exists() else []:
         rel = p.relative_to(root).as_posix()
@@ -455,8 +490,13 @@ def lint_repo(root: Path | str) -> list[dict]:
             continue
         if route is None:
             continue
+        raw_text = p.read_text(encoding="utf-8")
+        for lineno in _conflict_marker_lines(raw_text, markdown=True):
+            _add(errs, "git.conflict_marker", rel, "body",
+                 f"unresolved Git conflict marker at line {lineno}",
+                 "解决合并冲突并移除冲突标记")
         try:
-            fm, body = split_frontmatter(p.read_text(encoding="utf-8"), rel)
+            fm, body = split_frontmatter(raw_text, rel)
         except KnowledgeError as exc:
             _add(errs, exc.code, rel, "", exc.message, exc.hint)
             continue
@@ -470,8 +510,9 @@ def lint_repo(root: Path | str) -> list[dict]:
         for req in prof.get("required", []):
             if req not in fm:
                 _add(errs, "profile.required", rel, req, f"profile {route['profile']} requires field {req!r}", "补充 Profile 必填字段")
-        if route["id"] in path_to_id:
+        if route["id"] in seen_ids:
             _add(errs, "card.duplicate_id", rel, "id", f"duplicate card id {route['id']}", "调整路径或删除重复卡")
+        seen_ids.add(route["id"])
         path_to_id[rel] = route["id"]
         card = {"id": route["id"], "rel_path": rel, "fm": fm, "body": body, "profile": route["profile"], "path": p}
         cards.append(card)
@@ -485,6 +526,15 @@ def lint_repo(root: Path | str) -> list[dict]:
             for plat in fm["platforms"]:
                 if plat not in platforms_allowed and plat not in ("unknown", "any"):
                     _add(errs, "registry.value", rel, "platforms", f"unknown platform {plat!r}", "使用已登记平台")
+        if status != "deprecated":
+            verify_tags = sorted({
+                str(tag).strip() for tag in (fm.get("tags") or [])
+                if isinstance(tag, str) and str(tag).strip().startswith("verify.")
+            })
+            if len(verify_tags) > 1:
+                _add(errs, "tag.verify_conflict", rel, "tags",
+                     f"card carries multiple verify tags: {', '.join(verify_tags)}",
+                     "仅保留一个 verify.* 核验等级标签")
         # dates ordering
         if isinstance(fm.get("created_at"), str) and isinstance(fm.get("updated_at"), str):
             if fm["updated_at"] < fm["created_at"]:
@@ -601,6 +651,17 @@ def lint_repo(root: Path | str) -> list[dict]:
                          f"sources[{i}] uses restricted/unknown-license evidence; keep local_only: true",
                          "保留 local_only 与来源许可元数据；仅未引用 reference 旧 Wiki provenance 元数据可豁免")
                     break
+        if status != "deprecated":
+            scope_res = evaluate_card_scope(fm, body, rel)
+            for sv in scope_res["violations"]:
+                _add(
+                    errs,
+                    f"scope_gate.{sv['rule']}",
+                    rel,
+                    "scope_gate",
+                    sv["message"],
+                    "MetaX-Knowledge 仅收录芯片/硬件/运行时、算子/Kernel、推理框架相关技术知识；请删除或剥离越界内容",
+                )
         if status == "stable":
             errs.extend(stable_promotion_errors(root, fm, body, rel, snapshots, observations, gov,
                                                 check_basic=False, registries=registries))

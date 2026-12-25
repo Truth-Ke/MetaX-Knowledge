@@ -175,6 +175,5 @@ gaps: []
 - source-latency 归因契约：[trace-report-source-latency-attribution](trace-report-source-latency-attribution.md)
 - 指标解释方法论与反例：[roofline-and-metric-interpretation](../../../kernel/shared/guides/roofline-and-metric-interpretation.md)
 - 通用 Roofline 概念：[roofline-and-arithmetic-intensity](../../../inference/shared/concepts/roofline-and-arithmetic-intensity.md)
-- 通用报告契约：[profiling-report-evidence-contract](../../../kernel/shared/guides/profiling-report-evidence-contract.md)
 - 相关 runbook：[compute-bound](../../../kernel/shared/runbooks/compute-bound.md)、[memory-bound](../../../kernel/shared/runbooks/memory-bound.md)、[pipeline-stalls](../../../kernel/shared/runbooks/pipeline-stalls.md)、[low-occupancy](../../../kernel/shared/runbooks/low-occupancy.md)、[shared-memory-pressure](../../../kernel/shared/runbooks/shared-memory-pressure.md)、[register-pressure](../../../kernel/shared/runbooks/register-pressure.md)、[wave-tail](../../../kernel/shared/runbooks/wave-tail.md)、[atomic-contention](../../../kernel/shared/runbooks/atomic-contention.md)
 - 现有硬件与观测：[c500](../../hardware/guides/c500.md)、[matrix-compute](../../hardware/guides/matrix-compute.md)、[memory-hierarchy](../../hardware/guides/memory-hierarchy.md)

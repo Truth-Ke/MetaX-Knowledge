@@ -57,19 +57,30 @@ dir_titles:
 directories:
   knowledge:
     title: 知识库
-    intro: |-
-      ## 从问题进入
+    intro: '## 从问题进入
 
-      - **硬件与型号**：[硬件与执行模型指南](metax/hardware/guides/index.md) · [C500/C550/C600-U 型号查找](metax/hardware/guides/metax-hardware-model-lookup.md)
-      - **Runtime**：[MACA Runtime 总览](runtime/maca/guides/runtime-api-overview.md) · [设备/内存/流/事件/启动 API](runtime/maca/apis/index.md)
+
+      - **硬件与型号**：[硬件与执行模型指南](metax/hardware/guides/index.md) · [C500/C550/C600-U
+      型号查找](metax/hardware/guides/metax-hardware-model-lookup.md)
+
+      - **Runtime**：[MACA Runtime 总览](runtime/maca/guides/runtime-api-overview.md)
+      · [设备/内存/流/事件/启动 API](runtime/maca/apis/index.md)
+
       - **mcTlass**：[mcTlass 使用指南](kernel/mctlass/guides/index.md) · [API 参考](kernel/mctlass/apis/index.md)
+
       - **算子排障**：[内核排障手册（启动/正确性/瓶颈/wave）](kernel/shared/runbooks/index.md)
-      - **性能分析**：[Profiling 工具链与报告解读](kernel/shared/guides/profiling-toolchain.md) · [Trace 采集/分析与回归指南](inference/shared/guides/index.md)
+
+      - **性能分析**：[Profiling 工具链与报告解读](kernel/shared/guides/profiling-toolchain.md)
+      · [Trace 采集/分析与回归指南](inference/shared/guides/index.md)
+
       - **通用推理**：[通用推理机制](inference/shared/index.md) · [通用推理指南](inference/shared/guides/index.md)
+
       - **MetaX 框架适配**：[SGLang 沐曦适配](inference/sglang/index.md) · [vLLM 适配](inference/vllm/index.md)
+
       - **服务与部署**：[SGLang 服务与部署](inference/sglang/guides/serving.md) · [服务就绪与压测指南](inference/shared/guides/serving-readiness-and-health.md)
 
-      > **证据提示**：`draft` 未经独立 stable 审核。引用前请回查固定来源、行段与未决条件，不要仅凭摘要或标题推断。更多按领域入口见下方「主题导航」。
+
+      > **证据提示**：`draft` 未经独立 stable 审核。引用前请回查固定来源、行段与未决条件，不要仅凭摘要或标题推断。更多按领域入口见下方「主题导航」。'
     topics:
     - title: 按领域进入
       dirs:
@@ -189,6 +200,14 @@ directories:
     - title: 镜像、依赖与产物溯源
       cards:
       - inference/sglang/guides/image-version-and-dependency-provenance
+    - title: SGLang MACA JIT/HiCache/量化专题（draft）
+      cards:
+      - inference/sglang/guides/sglang-maca-jit-kernels-hicache-and-humming-quant
+      - inference/sglang/guides/sglang-maca-attention-moe-and-quantization-layer-dispatch
+      - inference/sglang/guides/sglang-maca-speculative-lora-and-hadamard-kernels
+    - title: SGLang MetaX v26 MoE 前端分发与 Prewarm（draft）
+      cards:
+      - inference/sglang/guides/sglang-metax-v26-moe-front-dispatch-and-prewarm
   inference/sglang/recipes:
     title: 推荐配置（Recipes）
     entry_summary: 面向构建、PD 分离、投机与多级缓存的推荐部署配方
@@ -591,11 +610,9 @@ directories:
   inference/shared/guides:
     title: 通用推理指南
     entry_summary: 跨框架通用方法、工程接入与服务压测指南（含 SGLang/LMCache/MetaX 适配 companion）
-    intro: 本目录按任务入口汇总跨框架通用方法与工程接入指南（部分条目为 SGLang/vLLM/LMCache 等适配 companion）：先选优化循环、模型/格式与量化准备，再查精度验证与 Profiling 分析，最后进入自定义算子、测试、产物等工程契约以及服务压测运维；引用前核对适用边界与未决条件。
+    intro: 本目录按任务入口汇总跨框架通用方法与工程接入指南（部分条目为 SGLang/vLLM/LMCache 等适配 companion）：先选模型/格式与量化准备，再查精度验证与
+      Profiling 分析，最后进入自定义算子与适配构建以及服务压测运维；引用前核对适用边界与未决条件。
     topics:
-    - title: 优化循环与证据方法
-      cards:
-      - inference/shared/guides/evidence-driven-optimization-loop
     - title: 模型资产、格式与量化准备
       cards:
       - inference/shared/guides/model-download-tools-and-param-estimate
@@ -610,12 +627,10 @@ directories:
       - inference/shared/guides/precision-regression-msprobe-triage
       - inference/shared/guides/onnx-output-compare-abi-contract
       - inference/shared/guides/ais-bench-evaluate-profile
-    - title: 自定义算子、测试与产物契约
+    - title: 自定义算子与适配构建
       cards:
       - inference/shared/guides/torch-custom-op-contract
-      - inference/shared/guides/sglang-test-execution-contracts
       - inference/shared/guides/lmcache-metax-adaptation-and-build
-      - inference/shared/guides/wheel-artifact-provenance-checks
     - title: Profiling 采集、Trace 分析与回归
       cards:
       - inference/shared/guides/torch-profiler-capture-vllm-sglang
@@ -636,10 +651,16 @@ directories:
       - inference/shared/guides/serving-benchmark-methodology
       - inference/shared/guides/serving-benchmark-commands-and-params
       - inference/shared/guides/benchmark-sweep-operations
+    - title: 跨框架算子库与 EP 通信参考（LMDeploy / DeepEP，draft）
+      cards:
+      - inference/shared/guides/mcoplib-lmdeploy-native-maca-ops
+      - inference/shared/guides/deepep-normal-low-latency-ibgda-and-maca-porting-gap
   inference/vllm:
     title: vLLM 适配
-    entry_summary: 上游 vLLM 编译归属、参数覆盖（override）与 vLLM-MetaX MACA fork 插件、平台、补丁、GEMM、注意力/MoE 后端及 allocator 适配
-    intro: 本目录区分上游 vLLM 框架行为、参数覆盖/服务参数工作流与 vLLM-MetaX MACA fork 的插件、平台钩子、补丁、GEMM 写回、后端和 allocator 语义；引用前先看清卡片来源 pin 与平台 scope。
+    entry_summary: 上游 vLLM 编译归属、参数覆盖（override）与 vLLM-MetaX MACA fork 插件、平台、补丁、GEMM、注意力/MoE
+      后端及 allocator 适配
+    intro: 本目录区分上游 vLLM 框架行为、参数覆盖/服务参数工作流与 vLLM-MetaX MACA fork 的插件、平台钩子、补丁、GEMM 写回、后端和
+      allocator 语义；引用前先看清卡片来源 pin 与平台 scope。
     topics:
     - title: 概念与指南
       dirs:
@@ -647,8 +668,10 @@ directories:
       - inference/vllm/guides
   inference/vllm/guides:
     title: vLLM 指南
-    entry_summary: 上游 vLLM torch.compile、参数覆盖速查、服务参数规划与 vLLM-MetaX 插件、平台、补丁、GEMM 写回、后端及 profiling 适配
-    intro: 本目录同时包含上游 vLLM 固定 checkout 的通用行为卡、参数覆盖/服务参数工作流规范与 vLLM-MetaX MACA fork 的适配卡；两者来源提交与平台 scope 不同，引用时请按卡片范围区分。
+    entry_summary: 上游 vLLM torch.compile、参数覆盖速查、服务参数规划与 vLLM-MetaX 插件、平台、补丁、GEMM 写回、后端及
+      profiling 适配
+    intro: 本目录同时包含上游 vLLM 固定 checkout 的通用行为卡、参数覆盖/服务参数工作流规范与 vLLM-MetaX MACA fork
+      的适配卡；两者来源提交与平台 scope 不同，引用时请按卡片范围区分。
     topics:
     - title: 上游与通用编译归属
       cards:
@@ -686,6 +709,19 @@ directories:
       cards:
       - inference/vllm/guides/cudagraph-profiling
       - inference/vllm/guides/hotspot-triage-pipeline-analysis
+    - title: C500 历史调优、模型迁移与跨芯片 KV 传输
+      cards:
+      - inference/vllm/guides/c500-serving-tuning-recipes
+      - inference/vllm/guides/c500-model-porting-baselines
+      - inference/vllm/guides/c500-cross-chip-kv-transfer
+    - title: vLLM-MetaX C++/CUDA 算子核专题（draft）
+      cards:
+      - inference/vllm/guides/vllm-metax-csrc-quantization-and-kv-cache-kernels
+      - inference/vllm/guides/vllm-metax-csrc-attention-mamba-moe-and-router-kernels
+      - inference/vllm/guides/vllm-metax-python-platform-attention-moe-and-quant-dispatch
+    - title: vLLM-MetaX MoE Epilogue 与 Shared Gate 融合（draft）
+      cards:
+      - inference/vllm/guides/vllm-metax-moe-epilogue-and-shared-expert-gate-fusion
   inference/vllm/guides/attention-backend-selection:
     title: vLLM-MetaX 注意力后端选择
     entry_summary: 优先级列表、有效性校验、显式选择回退与历史 PR 备注
@@ -697,19 +733,18 @@ directories:
       - inference/vllm/guides/attention-backend-selection/vllm-metax-attention-pr-history
   inference/vllm/concepts:
     title: vLLM 概念
-    entry_summary: vLLM-MetaX 显存与睡眠模式 allocator 语义，以及 vLLM-MetaX 证据驱动的优化分流方法学
-    intro: 本目录记录 vLLM-MetaX MACA fork 的运行时与优化流程概念卡；涉及 allocator、sleep/wake 与优化流程结论时，以卡片内的来源与边界为准。
+    entry_summary: vLLM-MetaX 显存与睡眠模式 allocator 语义
+    intro: 本目录记录 vLLM-MetaX MACA fork 的运行时概念卡；涉及 allocator、sleep/wake 结论时，以卡片内的来源与边界为准。
     topics:
     - title: 显存与睡眠模式
       dirs:
       - inference/vllm/concepts/sleep-mode-memory
-    - title: 优化循环与分流
-      cards:
-      - inference/vllm/concepts/optimization-loop-dispatch
   inference/models:
     title: 模型源码接口与优化历史
     entry_summary: Qwen/GLM/Kimi/MiniMax/DeepSeek 等模型族的源码接口与适用条件、跨模型优化方向目录与上游 PR 优化历史
-    intro: 本目录按“固定版本源码接口”“优化方向与历史库概念”“模型族 PR 优化历史”组织：guides 绑定固定框架 pin 的源码接口、实现条件与适用边界，concepts 提供跨模型方向目录与历史库结构说明，optimizations 汇总 sglang/vllm/vllm_metax 的 PR 审计记录。历史 PR 卡只作优化方向线索，不等同于 MetaX 实测结论。
+    intro: 本目录按“固定版本源码接口”“优化方向与历史库概念”“模型族 PR 优化历史”组织：guides 绑定固定框架 pin 的源码接口、实现条件与适用边界，concepts
+      提供跨模型方向目录与历史库结构说明，optimizations 汇总 sglang/vllm/vllm_metax 的 PR 审计记录。历史 PR 卡只作优化方向线索，不等同于
+      MetaX 实测结论。
     topics:
     - title: 固定版本源码接口
       dirs:
@@ -733,7 +768,8 @@ directories:
   inference/models/concepts:
     title: 模型优化概念
     entry_summary: 模型 PR 优化历史知识库结构、跨模型性能方向目录与证据边界
-    intro: 本页汇总模型 PR 优化历史库的覆盖规模、文档卡片结构与启发式分类限制，以及跨模型性能 PR 方向目录；它只作方向先验，不是 recipe，也不含 MACA 实测。
+    intro: 本页汇总模型 PR 优化历史库的覆盖规模、文档卡片结构与启发式分类限制，以及跨模型性能 PR 方向目录；它只作方向先验，不是 recipe，也不含
+      MACA 实测。
     topics:
     - title: 历史库总览
       cards:
@@ -764,6 +800,9 @@ directories:
     - title: mcTlass 模板库
       dirs:
       - kernel/mctlass
+    - title: mcTriton 算子开发
+      dirs:
+      - kernel/mctriton
   kernel/mctlass:
     title: mcTlass 模板库
     entry_summary: mcTlass / MCTlassEx 的接口、模板模型、使用指南与迁移参考入口
@@ -775,10 +814,14 @@ directories:
     - title: 使用指南
       dirs:
       - kernel/mctlass/guides
+    - title: 样例与模板
+      dirs:
+      - kernel/mctlass/examples
   kernel/mctlass/guides:
     title: mcTlass 使用指南
     entry_summary: 从接口选择、构建版本、静默空操作与精度检查，到 grouped GEMM 元数据、源仓可观测名称与 MMA 操作数顺序补充证据
-    intro: 本页按实际任务入口组织 mcTlass 短指南：先选对接口并核对 SDK 版本与特化，再从症状排查返回成功却输出没变，核对 grouped GEMM 元数据的生产与消费，并通过消费者/profiler 可观测名称与补充证据理解源仓中的 mcTlass 线索；细节以固定来源和 API 卡为准。
+    intro: 本页按实际任务入口组织 mcTlass 短指南：先选对接口并核对 SDK 版本与特化，再从症状排查返回成功却输出没变，核对 grouped GEMM
+      元数据的生产与消费，并通过消费者/profiler 可观测名称与补充证据理解源仓中的 mcTlass 线索；细节以固定来源和 API 卡为准。
     topics:
     - title: 接口选择、正确性与 grouped 元数据
       cards:
@@ -789,10 +832,14 @@ directories:
       cards:
       - kernel/mctlass/guides/mctlass-observable-names-in-consumers-and-profilers
       - kernel/mctlass/guides/mctlass-mma-operand-order-source-evidence
+    - title: C550 能力矩阵与负面索引（draft）
+      cards:
+      - kernel/mctlass/guides/mctlass-c550-capability-and-negative-index
   kernel/mctlass/apis:
     title: mcTlass API 参考
     entry_summary: mcTlass 基础模板、GEMM 主循环、布局工具与 MCTlassEx 融合接口
-    intro: 本页按使用路径汇总 mcTlass 与 MCTlassEx 的接口契约：先看入门与目录，再看架构布局、GEMM 主循环、卷积归约和 MCTlassEx 融合算子。
+    intro: 本页按使用路径汇总 mcTlass 与 MCTlassEx 的接口契约：先看入门与目录，再看架构布局、GEMM 主循环、卷积归约和 MCTlassEx
+      融合算子。
     topics:
     - title: 入门、作者指南与内核目录
       cards:
@@ -847,6 +894,9 @@ directories:
     - title: 可运行样例与模板
       dirs:
       - kernel/shared/examples
+    - title: 核心概念与执行模型
+      dirs:
+      - kernel/shared/concepts
   kernel/shared/examples:
     title: 算子样例与模板
     entry_summary: 算子原型选型，以及注意力、MoE、GEMM 与逐元素算子模板
@@ -867,8 +917,11 @@ directories:
       - kernel/shared/examples/operator-template-maca-builtin-bf16-gemm
   kernel/shared/guides:
     title: 编程与工具指南
-    entry_summary: mxcc 编译器、MACA C++ 与 builtin、环境/版本证据、独立单测与验收方法、mcTlass、mcTriton、TileLang、Profiler 原生工具与 trace-report 采集配置、C500 瓶颈诊断与报告解读、微基准指南
-    intro: 本页覆盖沐曦内核编程的工具链、语言特性、环境与版本证据、单测/验收方法学、各技术路线入门、Profiler 原生工具与 trace-report 采集配置、C500 六维度/诊断 playbook 与报告动作、微基准方法与性能剖析证据契约；先定位编译工具与语言/内建参考，再按测试方法、模板库/DSL 或剖析问题深入。
+    entry_summary: mxcc 编译器、MACA C++ 与 builtin、环境/版本证据、独立单测与验收方法、mcTlass、mcTriton、TileLang、Profiler
+      原生工具与 trace-report 采集配置、C500 瓶颈诊断与报告解读、微基准指南
+    intro: 本页覆盖沐曦内核编程的工具链、语言特性、环境与版本证据、单测/验收方法学、各技术路线入门、Profiler 原生工具与 trace-report
+      采集配置、C500 六维度/诊断 playbook 与报告动作、微基准方法与性能剖析证据契约；先定位编译工具与语言/内建参考，再按测试方法、模板库/DSL
+      或剖析问题深入。
     topics:
     - title: 编译工具、构建环境与版本证据
       cards:
@@ -894,6 +947,9 @@ directories:
       - kernel/shared/guides/kernel-optimization-failure-taxonomy
       - kernel/shared/guides/operator-family-test-optimization-checklists
       - kernel/shared/guides/host-side-operator-checklist
+    - title: C500 算子构建与精度探针
+      cards:
+      - kernel/shared/guides/c500-llm-operator-build-probes
     - title: 模板库与 DSL 路线
       cards:
       - kernel/shared/guides/mctlass
@@ -916,7 +972,6 @@ directories:
       - kernel/shared/guides/profiling-toolchain
       - kernel/shared/guides/stage-timing-analysis
       - kernel/shared/guides/roofline-and-metric-interpretation
-      - kernel/shared/guides/profiling-report-evidence-contract
     - title: Profiler 原生工具与 trace-report 采集配置
       cards:
       - kernel/shared/guides/profiling-native-tools
@@ -934,7 +989,6 @@ directories:
       cards:
       - kernel/shared/guides/trace-report-tensor-gate-and-next-edit
       - kernel/shared/guides/profiling-source-line-overlay
-      - kernel/shared/guides/trace-report-usecase-decision-routing
     - title: 微基准方法学与 C500 测试套件
       cards:
       - kernel/shared/guides/gpu-microbenchmark-methodology
@@ -942,6 +996,18 @@ directories:
     - title: 容器与运行时环境
       cards:
       - kernel/shared/guides/maca-container-device-injection
+    - title: C550 AOT 构建、MMA 布局与 mcTriton 调优门禁（draft）
+      cards:
+      - kernel/shared/guides/mcoplib-out-of-tree-aot-build-and-mma-layout
+      - kernel/shared/guides/mctriton-c550-launch-binder-abi-and-layout-gates
+    - title: MACA 编译、路线选型与低比特量化契约（draft）
+      cards:
+      - kernel/shared/guides/mxcc-compiler-flags-llvm-passes-and-spill-diagnosis
+      - kernel/shared/guides/maca-kernel-route-selection-mcblaslt-mctlass-mcoplib-mctriton
+      - kernel/shared/guides/maca-lowbit-fp4-mxfp4-fp8-quantization-rounding-contracts
+    - title: 算子测试、空张量边界与参考对齐
+      cards:
+      - kernel/shared/guides/operator-empty-tensor-ragged-and-boundary-semantics
   kernel/shared/interoperability:
     title: 迁移与互操作
     entry_summary: CUDA/TileLang 到 MACA、CUTLASS 到 mcTlass 以及 C500 到 C550 迁移
@@ -990,10 +1056,31 @@ directories:
       - kernel/shared/operators/gather-scatter
       - kernel/shared/operators/transpose
       - kernel/shared/operators/stencil-conv
+    - title: MACA 专项算子深挖（Sampling / Sparse，draft）
+      cards:
+      - kernel/shared/operators/mcflashinfer-sampling-and-rejection-kernels
+      - kernel/shared/operators/mcsparse-wave64-simt-spmm-spmv-spgemm
+    - title: MACA 专项算子深挖（Sampling / Sparse / FlashInfer / mcoplib / mcPytorch，draft）
+      cards:
+      - kernel/shared/operators/mcflashinfer-gemm-bmm-fp8-and-lora-kernels
+      - kernel/shared/operators/mcflashinfer-norm-rope-activation-and-page-primitives
+      - kernel/shared/operators/mcoplib-topk-histogram-hisparse-and-nvfp4-mla-cache
+      - kernel/shared/operators/mcsparse-triangular-solve-precond-and-format-conversions
+      - kernel/shared/operators/mcpytorch-maca-pooling-upsample-distance-dropout-and-indexing
+    - title: C550 GDN 预填充与紧致网格契约（draft）
+      cards:
+      - kernel/shared/operators/c550-gdn-prefill-fused-preproc-and-compact-grid
+    - title: 线性注意力、状态空间、嵌入与通信算子
+      cards:
+      - kernel/shared/operators/causal-conv1d-and-mamba-ssd
+      - kernel/shared/operators/chunk-solve-tril-and-kda-recurrence
+      - kernel/shared/operators/embedding-vocab-and-loss-ops
+      - kernel/shared/operators/custom-allreduce-and-moe-alltoall
   kernel/shared/optimizations:
     title: 优化方法
     entry_summary: 决策模型、GEMM shape 特征、流水线、共享内存与占用率、访存向量化、融合、调度负载均衡、归约与坐标解码/行归一化模式
-    intro: 本页把优化意图映射到方法主题：可先看总览、决策模型与 GEMM shape 特征，再按瓶颈进入流水线、存储层次、访存、融合、调度、归约或坐标解码、数据搬运与行归一化/Softmax 模式。
+    intro: 本页把优化意图映射到方法主题：可先看总览、决策模型与 GEMM shape 特征，再按瓶颈进入流水线、存储层次、访存、融合、调度、归约或坐标解码、数据搬运与行归一化/Softmax
+      模式。
     topics:
     - title: 总览、决策模型、分块与 GEMM shape 特征
       cards:
@@ -1047,10 +1134,50 @@ directories:
       - kernel/shared/optimizations/data-movement-operator-patterns
       - kernel/shared/optimizations/vpt-row-norm-softmax-dispatch
       - kernel/shared/optimizations/row-wise-norm-softmax-specialization
+    - title: MACA 计算类母卡（收缩/Attention/Reduce/Map/Scan/Gather-Scatter）
+      cards:
+      - kernel/shared/optimizations/maca-contraction-gemm-moe-sparse-pipelines
+      - kernel/shared/optimizations/maca-attention-mla-pipelines-and-scheduling
+      - kernel/shared/optimizations/maca-reduce-norm-softmax-topk-collectives
+      - kernel/shared/optimizations/maca-map-rope-activation-quant-tricks
+      - kernel/shared/optimizations/maca-scan-prefix-and-linear-attention-pipelines
+      - kernel/shared/optimizations/maca-gather-scatter-paged-kv-moe-ep-overlap
+    - title: C500 整模型融合与算子微模式
+      cards:
+      - kernel/shared/optimizations/c500-whole-model-kernel-fusion
+      - kernel/shared/optimizations/c500-operator-micro-patterns
+    - title: MACA 算子/DSL/原语专题深挖（draft）
+      cards:
+      - kernel/shared/optimizations/flashattn-maca-bwd-causal-and-splitkv-scheduling
+      - kernel/shared/optimizations/mcflashmla-sparse-dcp-and-metadata-scheduling
+      - kernel/shared/optimizations/mcflashinfer-planner-cascade-and-mla-cooperative
+      - kernel/shared/optimizations/mcoplib-triton-and-tilelang-dsl-on-maca
+      - kernel/shared/optimizations/mcoplib-dsa-and-indexer-kv-quant-pipelines
+      - kernel/shared/optimizations/mcoplib-hgemm-gptq-awq-slot2-and-noatomic
+      - kernel/shared/optimizations/mctlass-maca-cp-async-swizzle-and-epilogue
+      - kernel/shared/optimizations/maca-linear-attention-gdn-kda-and-mamba-kernels
+      - kernel/shared/optimizations/mcoplib-fused-moe-quant-gemm-and-mhc-kernels
+      - kernel/shared/optimizations/mcpytorch-maca-native-elementwise-reduction-and-sorting
+      - kernel/shared/optimizations/maca-async-copy-barrier-and-schedbound-mechanics
+      - kernel/shared/optimizations/flashattn-maca-fwd-xcore1000-vs-xcore1500-and-features
+      - kernel/shared/optimizations/mcflashmla-dense-decode-64x16-vs-64x32-and-combine
+      - kernel/shared/optimizations/mctlass-maca-mma-atoms-splitk-streamk-and-grouped-gemm
+      - kernel/shared/optimizations/mcoplib-fused-qkv-norm-rope-quant-kv-insert-kernels
+      - kernel/shared/optimizations/mcoplib-native-moe-routing-mx4-finalize-and-gate-kernels
+      - kernel/shared/optimizations/mcoplib-custom-p2p-collectives-and-af-disagg-kernels
+    - title: C550 算子调优实证专题（Split-KV / Extend / Metadata，draft）
+      cards:
+      - kernel/shared/optimizations/c550-splitkv-verify-and-extend-attention-contracts
+      - kernel/shared/optimizations/c550-decode-metadata-kv-indices-and-frozen-graph
+    - title: 算子微优化与代码扰动模式
+      cards:
+      - kernel/shared/optimizations/maca-operator-code-perturbation-and-fastpath-patterns
   kernel/shared/runbooks:
     title: 排障手册
-    entry_summary: 按启动门控、正确性与性能症状归类的 MACA 内核排障入口，含 hang/运行日志诊断、profiling 瓶颈分诊、trace-report 错误码族与常见问题、GEMM shape/trace 门
-    intro: 排障页以症状为入口：先定位构建/启动/静默错误，再按计算、访存、流水线、资源压力或调度尾波排查；剖析相关入口覆盖 hang/运行日志诊断、profiling 瓶颈分诊、trace-report 错误码排错（配置/SSH/目标环境、采集链路、阶段码与报告质量门、常见问题）与 GEMM shape/trace 门。
+    entry_summary: 按启动门控、正确性与性能症状归类的 MACA 内核排障入口，含 hang/运行日志诊断、profiling 瓶颈分诊、trace-report
+      错误码族与常见问题、GEMM shape/trace 门
+    intro: 排障页以症状为入口：先定位构建/启动/静默错误，再按计算、访存、流水线、资源压力或调度尾波排查；剖析相关入口覆盖 hang/运行日志诊断、profiling
+      瓶颈分诊、trace-report 错误码排错（配置/SSH/目标环境、采集链路、阶段码与报告质量门、常见问题）与 GEMM shape/trace 门。
     topics:
     - title: 构建、版本、门控与无启动
       cards:
@@ -1099,10 +1226,15 @@ directories:
       cards:
       - kernel/shared/runbooks/trace-report-config-ssh-target-errors
       - kernel/shared/runbooks/trace-report-collect-kernel-errors
-      - kernel/shared/runbooks/trace-report-workflow-report-errors
     - title: trace-report 常见问题与参数/指标口径
       cards:
       - kernel/shared/runbooks/trace-report-common-issues
+    - title: MACA 跨仓迁移与死代码陷阱（draft）
+      cards:
+      - kernel/shared/runbooks/nvidia-gated-dead-code-and-warp32-porting-traps
+    - title: 算子优化反模式与回归排障
+      cards:
+      - kernel/shared/runbooks/maca-operator-optimization-anti-patterns-and-regressions
   metax:
     title: 沐曦平台
     entry_summary: 沐曦硬件架构、执行模型、MACA 软件栈概念、工具指南与实机观测
@@ -1124,8 +1256,10 @@ directories:
       - metax/hardware/guides
   metax/hardware/guides:
     title: 硬件与执行模型指南
-    entry_summary: C500/C550 档案与共架构、型号查找、C600-U 软件证据、矩阵/dtype、存储层次、GEMM 硬件预算、约束/冲突/验收口径、互联/安装/功耗与 mx-* 工具
-    intro: 本页先区分芯片代际与型号/target，再沿共用执行模型、存储层次、矩阵/dtype 理解硬件，随后查看 GEMM 硬件预算算例、约束速查、验收门限与冲突登记，再进入多卡互联、安装布局、宿主机性能与 mx-* 工具，最后定位编译器目标与 C600-U 软件边界。
+    entry_summary: C500/C550 档案与共架构、型号查找、C600-U 软件证据、矩阵/dtype、存储层次、GEMM 硬件预算、约束/冲突/验收口径、互联/安装/功耗与
+      mx-* 工具
+    intro: 本页先区分芯片代际与型号/target，再沿共用执行模型、存储层次、矩阵/dtype 理解硬件，随后查看 GEMM 硬件预算算例、约束速查、验收门限与冲突登记，再进入多卡互联、安装布局、宿主机性能与
+      mx-* 工具，最后定位编译器目标与 C600-U 软件边界。
     topics:
     - title: 芯片档案与型号查找
       cards:
@@ -1155,6 +1289,7 @@ directories:
       cards:
       - metax/hardware/guides/compiler-targets
       - metax/hardware/guides/c600u-software-evidence
+      - metax/hardware/guides/cross-chip-arch-constraints-and-macro-dispatch
     - title: 多卡互联、网络与 RDMA 检查
       cards:
       - metax/hardware/guides/interconnect-p2p-mccl
@@ -1170,10 +1305,21 @@ directories:
       - metax/hardware/guides/mx-diagease-command-reference
       - metax/hardware/guides/mx-report-command-reference
       - metax/hardware/guides/mx-exporter-metrics
+    - title: 微基准方法与采样口径（draft）
+      cards:
+      - metax/hardware/guides/gpubenchmark-and-maca-samples-microbench-methodology
+      - metax/hardware/guides/gpubenchmark-compute-fft-gemm-and-op-kernels
+    - title: C550 DPC 调度、空 CTA 与 Ragged Grid（draft）
+      cards:
+      - metax/hardware/guides/c550-dpc-scheduling-empty-cta-and-ragged-grid
+    - title: 跨代芯片迁移清单（C500/C550→C600-U，draft）
+      cards:
+      - metax/hardware/guides/c500-c550-to-c600u-cross-chip-porting-checklist
   metax/maca:
     title: MACA 软件栈
     entry_summary: MACA 软件栈中的术语与已退役概念、K8s/量化/ONNX/服务/Profiler 指南与 C500 实机观测
-    intro: 本目录汇总 MACA 软件栈的术语与已退役概念，K8s GPU Operator、量化/ONNX 工具链、服务就绪与 trace-report 指南，以及绑定固定设备、版本与输入范围的实机观测指南。
+    intro: 本目录汇总 MACA 软件栈的术语与已退役概念，K8s GPU Operator、量化/ONNX 工具链、服务就绪与 trace-report
+      指南，以及绑定固定设备、版本与输入范围的实机观测指南。
     topics:
     - title: 实机观测指南
       dirs:
@@ -1183,8 +1329,10 @@ directories:
       - metax/maca/concepts
   metax/maca/guides:
     title: MACA 指南
-    entry_summary: C500 实机观测入口，以及 MACA 服务就绪、量化/ONNX、K8s GPU Operator、Profiler 指标模型/字段映射/Roofline/Bound 阈值与 trace-report 指南
-    intro: 本页汇总 C500 实机观测记录与 MACA 侧服务、量化/ONNX、K8s、Profiler 指标模型/字段映射/Roofline 派生/Bound 阈值与 trace-report 覆盖度/归因指南；实机观测卡绑定固定设备、二进制/版本、命令与输入范围，引用前请核对适用边界与版本门限。
+    entry_summary: C500 实机观测入口，以及 MACA 服务就绪、量化/ONNX、K8s GPU Operator、Profiler 指标模型/字段映射/Roofline/Bound
+      阈值与 trace-report 指南
+    intro: 本页汇总 C500 实机观测记录与 MACA 侧服务、量化/ONNX、K8s、Profiler 指标模型/字段映射/Roofline 派生/Bound
+      阈值与 trace-report 覆盖度/归因指南；实机观测卡绑定固定设备、二进制/版本、命令与输入范围，引用前请核对适用边界与版本门限。
     topics:
     - title: 服务就绪与健康
       cards:
@@ -1221,6 +1369,17 @@ directories:
     - title: 实机观测
       dirs:
       - metax/maca/guides/observations
+    - title: 集合通信协议与拓扑（draft）
+      cards:
+      - metax/maca/guides/mccl-nccl-protocols-topologies-and-maca-collectives
+      - metax/maca/guides/mccl-nccl-graph-topology-path-search-and-msccl
+    - title: C550 算子与推理测量噪声与归因陷阱（draft）
+      cards:
+      - metax/maca/guides/c550-kernel-and-serving-benchmark-noise-and-attribution
+    - title: 集合通信与 cu-bridge 迁移参考（draft）
+      cards:
+      - metax/maca/guides/mccl-multinode-rdma-roce-ib-and-env-diagnostics
+      - metax/maca/guides/cu-bridge-cucc-cuda-to-maca-macros-and-abi-reference
   metax/maca/guides/observations:
     title: 实机观测
     entry_summary: C500 设备属性、mcoplib 算子、SGLang 采样核与 mcTlass dense GEMM 的实机观测卡
@@ -1234,6 +1393,9 @@ directories:
       - metax/maca/guides/observations/c500-mcoplib-rmsnorm-bf16
       - metax/maca/guides/observations/c500-mcoplib-rope-bf16
       - metax/maca/guides/observations/c500-sglang-sampling-params-op
+    - title: 合并知识实机复验与噪声底
+      cards:
+      - metax/maca/guides/observations/c500-knowledge-merge-verification-20261224
   metax/maca/concepts:
     title: MACA 软件栈概念
     entry_summary: MACA 术语表以及已退役的 C550 FP4/FP8 与高并发假设概念（仅保留历史导航）
@@ -1249,7 +1411,8 @@ directories:
   runtime:
     title: MACA 运行时
     entry_summary: MACA Runtime API 的调用顺序、精确符号参考、流/事件/启动语义与 C500 最小 smoke
-    intro: 本目录收录 MACA Runtime API（mc_runtime.h / mcr 头文件）的入口指南、设备/内存/流/事件/启动/回调 API 卡与可复查 smoke；每个签名绑定 3.10.1.11 安装头文件行段与哈希，实机结果只覆盖记录的 C500 环境。
+    intro: 本目录收录 MACA Runtime API（mc_runtime.h / mcr 头文件）的入口指南、设备/内存/流/事件/启动/回调 API
+      卡与可复查 smoke；每个签名绑定 3.10.1.11 安装头文件行段与哈希，实机结果只覆盖记录的 C500 环境。
     topics:
     - title: MACA Runtime 参考
       dirs:
@@ -1257,7 +1420,8 @@ directories:
   runtime/maca:
     title: MACA Runtime
     entry_summary: 设备查询、内存、流/事件、内核启动、流回调与端到端 smoke
-    intro: 本页按任务入口组织 MACA Runtime：先读调用顺序总览，再查具体 API 的签名、参数方向、返回与失败条件；与 CUDA 的符号对应见迁移互操作中的 cuda-to-maca。
+    intro: 本页按任务入口组织 MACA Runtime：先读调用顺序总览，再查具体 API 的签名、参数方向、返回与失败条件；与 CUDA 的符号对应见迁移互操作中的
+      cuda-to-maca。
     topics:
     - title: 入门指南
       dirs:
@@ -1276,6 +1440,13 @@ directories:
     - title: 调用顺序与边界
       cards:
       - runtime/maca/guides/runtime-api-overview
+    - title: MACA Runtime 编程范式（maca-samples，draft）
+      cards:
+      - runtime/maca/guides/maca-samples-runtime-ipc-graph-mcrtc-and-multigpu-idioms
+    - title: 图捕获、内存池/VMM/IPC 与运行时机制
+      cards:
+      - runtime/maca/guides/mcgraph-capture-replay-update-and-cross-stream
+      - runtime/maca/guides/maca-memory-pool-vmm-pinned-unified-and-ipc
   runtime/maca/apis:
     title: Runtime API 参考
     entry_summary: 设备管理、内存管理、Stream、Event、内核启动与流回调 API 契约
@@ -1301,3 +1472,58 @@ directories:
     - title: 端到端 smoke
       cards:
       - runtime/maca/examples/device-stream-copy-event-smoke
+    - title: Runtime 样例
+      cards:
+      - runtime/maca/examples/mcgraph-and-mcrtc-runtime-examples
+  kernel/mctriton:
+    title: mcTriton
+    entry_summary: MACA 平台 Triton / Gluon 算子 API、Wave-64 全局约束、Inductor 启发式、框架排坑与算子设计指南
+    intro: 本目录汇总 MetaX-MACA 生态中基于 mcTriton / Gluon 的算子接口、Wave-64 约束、Inductor 启发式与
+      vLLM/SGLang/mcoplib 算子设计指南。
+    topics:
+    - title: API 参考
+      dirs:
+      - kernel/mctriton/apis
+    - title: 设计与排坑指南
+      dirs:
+      - kernel/mctriton/guides
+  kernel/mctriton/apis:
+    title: mcTriton API 参考
+    entry_summary: mcTriton 与 Gluon 核函数原语、c600u/xcore1000 分发入口与公开符号参考
+    intro: 收录 MetaX-MACA 源码中实际使用的 mcTriton / Gluon 原语、layout 契约与公开算子入口。
+    topics:
+    - title: mcTriton / Gluon 原语与算子入口
+      cards:
+      - kernel/mctriton/apis/mctriton-kernel-and-gluon-api-reference
+  kernel/mctriton/guides:
+    title: mcTriton 指南
+    entry_summary: Wave-64 全局约束、Inductor MACA 启发式、框架排坑以及 Attention/MLA/MoE/Mamba/Norm
+      算子设计
+    intro: 按全局硬约束、编译/自动调优、vLLM/SGLang 真实补丁排坑以及按算子类别划分的设计指南组织。
+    topics:
+    - title: 全局约束、启发式与排坑
+      cards:
+      - kernel/mctriton/guides/mctriton-global-constraints-and-wave64-rules
+      - kernel/mctriton/guides/mctriton-inductor-maca-heuristics-and-autotune
+      - kernel/mctriton/guides/mctriton-vllm-sglang-bugfix-and-migration-pitfalls
+    - title: 算子设计指南（Attention/MLA/KV/MoE/Mamba/Norm）
+      cards:
+      - kernel/mctriton/guides/mctriton-operator-design-attention-mla-and-kvcache
+      - kernel/mctriton/guides/mctriton-operator-design-moe-mamba-and-norm
+  kernel/mctlass/examples:
+    title: mcTlass 样例与模板
+    entry_summary: Dense/Split-K/Stream-K GEMM 与 Grouped/W8A8/FP8 Scaled GEMM 实操模板样例
+    intro: 结合 mcTlass 头文件与 mcoplib/vLLM/SGLang 真实调用方整理的端到端实例化模板与元数据契约样例。
+    topics:
+    - title: Dense / Split-K / Grouped / W8A8 GEMM 样例
+      cards:
+      - kernel/mctlass/examples/mctlass-dense-and-splitk-gemm-example
+      - kernel/mctlass/examples/mctlass-grouped-and-w8a8-scaled-gemm-example
+  kernel/shared/concepts:
+    title: 共享内核概念
+    entry_summary: Wave-64 执行模型、PEU 子组、GVM/BSM/WSM/LDS_TRANS 通路与 Slot-2 约束概念
+    intro: 梳理从芯片微架构到算子实现的核心概念与内存/发射约束模型。
+    topics:
+    - title: Wave-64 内存与执行模型
+      cards:
+      - kernel/shared/concepts/maca-wave64-memory-and-execution-concepts

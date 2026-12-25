@@ -12,7 +12,7 @@ tags:
 - task.optimization
 status: stable
 created_at: '2026-12-21'
-updated_at: '2026-12-22'
+updated_at: '2026-12-24'
 sources:
 - key: qwen-qs
   snapshot: vllm-metax-2b99eff7-models
@@ -322,6 +322,11 @@ SGLang pin `1c1ca8ba`（release/v0.5.22）包含独立的 hybrid 配置解析：
 - **文档笔误与版本错位**：quickstart v0.29.0 行的链接文字是 `vllm-metax:0.28.0`，实际链接 `package_name=vllm-metax:0.29.0-torch2.10`；部署指南以 v0.28.0 镜像为例。引用镜像时按实际 tag/链接参数核对，不能照抄表格文字。
 - **依赖/回归坑**：v0.26.0 已知源码快照 `build.txt` 固定 PyTorch `2.10.0+metax3.8.0.7` 而运行依赖固定 `2.10.0+metax3.8.2.2`，且 `maca.txt` 与 `maca_private.txt` 的 tilelang/TVM FFI 版本不同；v0.29.0 升级后需回归 LoRA MoE 和推测解码，LoRA MoE 小批量可暂设 `--max-lora-rank 128`，部分 DeepSeek-R1 W4A8 / MLA+MTP 配置在 warmup decode 可能触发 ATU fault（不要纳入 v0.29.0 基线），MiniMax-M3 QK-norm fusion 默认关闭。这些是平台级已知问题，不代表 Qwen3.5 已实测通过。
 - **证据边界**：以上条目均来自固定 pin 的文档/代码静态阅读，不是实机运行；固定来源不含 Qwen3.5 的实际 checkpoint、吞吐/延迟/精度测量或设备验证，本卡不据此推断设备支持或性能；Qwen3-8B 文档示例不能替代 Qwen3.5。
+
+## 版本分离的 C500 历史调优交叉引用
+
+- 本卡的源码接口与静态约束来自 vLLM-MetaX v0.29.0 文档线、v0.34.0 SPEC 设计稿与 SGLang 0522 pin，是静态证据，不代表设备或性能结论；以下历史快照分属 vLLM 0.30.0 运行时线，不构成冲突。
+- `vLLM 0.30.0 / PyTorch 2.10.0+metax3.9.0.8` 的 C500 历史调优记录：Qwen3.5-35B-A3B BF16 TP4 在 `enforce-eager=false` 加 `max-num-batched-tokens=10240` 下配对复测中位数 5.0174×、准确率 0.96（设备侧执行位置尚未核对）；Qwen3-8B TP1 v0.30.0 port 记录独立 CPU FP32 参考前缀 4/Top-5 5；Qwen2.5-7B-Instruct-1M ngram 投机进展因配对增益 1.3451×（+34.5%）低于噪声阈值 76.8%（0.7683），不能作为可确认收益。以上均为 **reference_only 历史快照**，其中 Qwen3-8B 文档示例和 vLLM 0.30.0 调优数字不能替代 Qwen3.5 静态规格或实机验证。详见 [c500-serving-tuning-recipes](../../vllm/guides/c500-serving-tuning-recipes.md) 与 [c500-model-porting-baselines](../../vllm/guides/c500-model-porting-baselines.md)。
 
 ## 相关卡
 

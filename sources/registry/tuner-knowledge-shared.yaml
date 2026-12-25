@@ -1,0 +1,6 @@
+kind: repo
+canonical_uri: https://github.com/wopeizl/knowledge
+owner: wopeizl/knowledge (shared offline MetaX C500/operator/vLLM knowledge subset)
+access: public
+license: cleared
+license_note: Shared curated offline MetaX C500/operator/vLLM subset bundle; individual third-party notices preserved in upstream .github/licenses/. Technical claims merged here are re-authored with pinned commit/file SHA-256 and preserve reference_only historical boundaries.

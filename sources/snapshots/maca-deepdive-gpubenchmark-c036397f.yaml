@@ -1,0 +1,119 @@
+source_id: gpubenchmark
+revision: c036397faf50b02173820f4ceba61771c473c181
+ref: main
+retrieval_status: verified
+local_status: available
+recorded_at: '2026-12-24'
+retrieved_at: '2026-12-24'
+note: Pinned local checkout at fixed commit; blob sha1, sha256 and line counts computed
+  offline from the fixed checkout for Task-2 Phase-2 deep-dive citations. No runtime
+  execution is claimed.
+files:
+- path: benchmarks/Algorithm/thrust_reduce/main.cu
+  blob: 6b4e5b0178c4bd6597297bf989595baf66b7660b
+  sha256: 1a853ab8177bf2154eeccaa6c136c9141892eb4966b972ec70f7b3092954026f
+  lines: 91
+- path: benchmarks/Compute/fft/fft1D_512.h
+  blob: f8f803774b579166130adf5a589b96105bb1cf9d
+  sha256: 408b92743b939de70f3e396da2ce055899848048ddd499ec2bc9270ac590743b
+  lines: 65
+- path: benchmarks/Compute/fft/ifft1D_512.h
+  blob: e4a804c51494afc8b1e8b0a66d3a67f448431d42
+  sha256: df4011bb513cfa33bc2f5426567263c83a62f1d37e2275d4b4f2665f0831020b
+  lines: 67
+- path: benchmarks/Compute/fft/main.cu
+  blob: 40bfca9f43cb4433d24fed62756d2db4e20e0cea
+  sha256: 794ba5f93603e5a39e1be8b3610ff7a791908427a558b1a01a0023232c28f2a0
+  lines: 219
+- path: benchmarks/Compute/gemmEx/Makefile
+  blob: 380bbf9d83eb21e857f33e432506d2899b3aefe1
+  sha256: cc7941d009db76939e0ced29246ea9b29cb4fb6cdcb134cfc45296df3b0a1e44
+  lines: 44
+- path: benchmarks/Compute/gemmEx/main.cu
+  blob: 40803b08710b7eb40adc18a3c366644c7173d976
+  sha256: 57aa3cf3f2a34a0a853add38711e82c339a50375cbb54503495fffd09187e956
+  lines: 295
+- path: benchmarks/Compute/gemmEx/utils.h
+  blob: 32972a5d1ab5df0875572245a7978f50dec9f3d7
+  sha256: 43f2fae1ff676f60f0a14d18b49894af4ba9fa611eb3827ddc1f2055db6e3c84
+  lines: 67
+- path: benchmarks/Compute/matrixMulti-f32/main.cu
+  blob: d944ab299ec85147a82e434e2399e094bea97db6
+  sha256: 2b593dc6914a9c8f002e83db4087a1600cee558c6efa3cfe466c97992c7c4570
+  lines: 158
+- path: benchmarks/Compute/testBlas/config.txt
+  blob: 0a25c268c8d2d9b1fe259c8e3d76483bb18d8f1f
+  sha256: 74441984f9f7fc5f9fe49ac91de3efc87104a150fbaa865ee627f7d9cf9981cd
+  lines: 5
+- path: benchmarks/Compute/testBlas/testBlas.cu
+  blob: 1d1e71082961a2576891bb6962d4407da7836595
+  sha256: 201ff4d33aba3214fbffad521cf8e2e98f7b0471098fff815115fc8c5d7e5c63
+  lines: 686
+- path: benchmarks/Compute/thomas/cuThomasBatch.cu
+  blob: 49ac9242d2e2beba2011d103f3a797b90f9fe795
+  sha256: 99db023d7b260ab48609cd7b36798be3fdb2d62ad5cb3680618d6db16b265240
+  lines: 96
+- path: benchmarks/Compute/thomas/main.cu
+  blob: fa4209b344eec61f590c0262e55fca302d9eb95b
+  sha256: c672270c620e444a0d8bd7ee6c29192fddf38a3cd344970d895ebb07155908bb
+  lines: 212
+- path: benchmarks/Memory/d2d-memcpy/main.cu
+  blob: d1be8ba6d82db9c2eea1d57222f215f7eb6bb62d
+  sha256: cdfb6974452ab9220ac1dcb3de6be96a6274fd1ec1fca6269ddc92c56ca14ee9
+  lines: 92
+- path: benchmarks/Memory/global_load_full_block/main.cu
+  blob: 1c7c8b01fb2975b2b61fb2f9535f0b5337491f82
+  sha256: 78a197040193539f3666619c051d09d4db2f8207a808631b8499435bfca850a3
+  lines: 79
+- path: benchmarks/Memory/global_load_single_block/main.cu
+  blob: 60d8b3403fbc044322474ee9b9886ecab57a6b80
+  sha256: 1bd504afc51fb9a75112a03a40d2c3d5ce72c96427a6ef18e2371fa05719c204
+  lines: 76
+- path: benchmarks/Op/attention/main.cu
+  blob: 51c509d3d830cde9f49b9fcb743d6a38219361f1
+  sha256: 93ba81caafe116ca3201caea27fcd4b5dd9c09c9501f27ebdffd89813e8dd5c9
+  lines: 195
+- path: benchmarks/Op/cooling/main.cu
+  blob: 3c715c400ab4c548c39e25b325c995a90c0f28c2
+  sha256: b9a813adb721634958b9e55118652db696e6488c0629e87344f19aec1d1069a2
+  lines: 209
+- path: benchmarks/Op/cross/main.cu
+  blob: 9408abd9cd347d51b9f24b994488461484517ffc
+  sha256: b0c8af339e643b3127e6c9c76662fb9ea8d0e4e4787d6f00453387a77454df2d
+  lines: 247
+- path: benchmarks/Op/layout/main.cu
+  blob: 53424cebea349f9167285f29dc45ab344c7e35f3
+  sha256: d619de8c5749c84dbd4734b1ba730503b36fdad16218070b99a32b01a526c980
+  lines: 160
+- path: benchmarks/Op/zeropoint/main.cu
+  blob: 04ef3833eaf12875ac2c615c31ccc535d547e87e
+  sha256: f69f1088295119f6059f22297b6e223b46e1f96d13336ee12062423daa0e26ed
+  lines: 174
+- path: benchmarks/Op/zeropoint/reference.h
+  blob: 29b527c8faf852bef6c9bb88835afb8bef5928b8
+  sha256: 462ff9f6d94fc15bd052c074603f3b45a5874f1e6f3ee1dd5a42e2fa2fe20588
+  lines: 63
+- path: benchmarks/common.mk
+  blob: 788b5f1a1e2b16b721c4b7f885b4b46a1df537df
+  sha256: f12aa7b6952417f0f89cb5b8098f60e9c20328c16016534a5204661e47c208ef
+  lines: 28
+- path: tools/bench_cases.yaml
+  blob: d0142ce32fe6554a84913cf1c1cdc12bee264568
+  sha256: 90dd8ebe8ec4417d405f7fe47a2845ef16ec37691fae5896d29509d7038cefb0
+  lines: 355
+- path: tools/run_bench_cases.py
+  blob: cef021eb8dbaae7517facad899cc272aed9f6339
+  sha256: 51c1ee46d8476834ea9b6a30dc437f8166ec2c5052969f74773fc2a4445ac5c4
+  lines: 349
+- path: utils/benchmark_config.h
+  blob: ed4a7aab489265713de51fbe73bf28a60489a677
+  sha256: 1e112ae46b2a721cdebc32068a774eee1db657237b04919202e40fa9c41cfee0
+  lines: 8
+- path: utils/cudaDeviceQuery.h
+  blob: 80f8c643ff87aa670d919c962d236371bd35b550
+  sha256: 44b2e0c6d0def4c46dba81fa195aa0b4a848908dfece70c18dadaa60bf723100
+  lines: 109
+- path: utils/gpu_timer.h
+  blob: f10c447d056db46f6bc4e6c538d0c74fcbcf12b1
+  sha256: accb6e828f4291164c0c1c7b737fd8002bbb0eaad9ed5f619923315e1b967cc6
+  lines: 91
