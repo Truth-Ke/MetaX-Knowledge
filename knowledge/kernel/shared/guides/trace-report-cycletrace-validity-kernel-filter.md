@@ -66,6 +66,8 @@ aliases:
 - trace-report kernel narrowing
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: cycletrace-validity-kernel-filter
   kind: code

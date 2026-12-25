@@ -54,6 +54,8 @@ aliases:
 - 矩阵乘
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: gemm-intensity
   kind: doc

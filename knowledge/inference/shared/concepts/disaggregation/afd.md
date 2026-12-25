@@ -41,6 +41,8 @@ aliases:
 - FFN disaggregation
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: afd-cost-model
   kind: doc

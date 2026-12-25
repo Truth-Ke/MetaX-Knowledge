@@ -24,6 +24,8 @@ aliases:
 - MC_DEBUG_BLOCK
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mcsim-syntax-registers
   kind: doc

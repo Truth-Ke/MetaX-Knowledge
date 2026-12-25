@@ -22,10 +22,11 @@ python3 .metax-knowledge/bin/knowledge_query.py read kernel/shared/operators/rms
 python3 .agents/skills/knowledge-query/scripts/knowledge_query.py --knowledge-root <repo> search \
   --query "C500 RMSNorm" --platform c500 --scope-json '{"framework":"sglang","branch":"v0522"}' --json
 
-# 可选草稿补搜：仅在明确需要 draft 时显式 --status draft
+# 可选草稿补搜：仅在明确需要 draft 时显式 --status draft 或 --status all（draft 0.85x 折扣）
 python3 .metax-knowledge/bin/knowledge_query.py search --operator grouped-gemm --contract grouping=contiguous --contract dtype=int8 --platform c500 --status draft --json
+python3 .metax-knowledge/bin/knowledge_query.py search "mcTriton wave64" --vendor metax --vendor-only --status all --json
 ```
-默认只查 `stable`，不强制 draft；稳定/草稿覆盖以 `discover` 实际计数为准。`--platform c500` 匹配 claim 明确支持 c500 或 claim 为 `any` 的卡，`unknown` 不命中；草稿需显式 `--status draft`。
+默认只查 `stable`，不强制 draft；稳定/草稿覆盖以 `discover` 实际计数为准。`--platform c500` 自动推导 `vendor=metax` 并隔离异厂商 `vendor_specific` 卡，同时匹配 claim 明确支持 c500 或 `any` 的卡，`unknown` 不命中；`--operator` 大小写不敏感并支持 `|`/`/` 复合算子名拆分；原生入口支持 `--vendor`、`--hardware-binding`、`--vendor-only` 与 `--tag`。默认 `stable` 零命中/低分时附非破坏性 `draft_hints`；显式查草稿须传 `--status draft` 或 `--status all` 并标注 `verify.unverified`。
 
 ## 首搜偏题时
 把算子名、布局和症状拆开查。例如先定位 grouped GEMM，再查 seg_indptr 和空组。保留原 contract，原语命中只提供线索。 参见[同范围改写与分解查询](../knowledge-query/references/query-refinement.md)。

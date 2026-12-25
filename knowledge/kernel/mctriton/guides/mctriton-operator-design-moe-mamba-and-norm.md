@@ -15,6 +15,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - mctriton moe mamba norm design
 - maca fused moe triton design

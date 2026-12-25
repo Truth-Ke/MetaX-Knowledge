@@ -111,6 +111,17 @@
         "type": "string"
       }
     },
+    "vendor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hardware_binding": {
+      "type": "string",
+      "enum": [
+        "vendor_specific",
+        "hardware_agnostic"
+      ]
+    },
     "aliases": {
       "type": "array",
       "items": {
@@ -189,6 +200,10 @@
               },
               "technology": {
                 "type": "string"
+              },
+              "vendor": {
+                "type": "string",
+                "minLength": 1
               }
             }
           },

@@ -37,6 +37,8 @@ aliases:
 - attention backend priority
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: priority-list
   kind: code

@@ -55,6 +55,8 @@ aliases:
 - pydpg bulk 入口
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: source-latency-pydpg-entry
   kind: doc

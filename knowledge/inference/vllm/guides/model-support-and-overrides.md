@@ -197,6 +197,8 @@ aliases:
 - vllm_metax 历史代码线索
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: param-override-overview
   kind: doc

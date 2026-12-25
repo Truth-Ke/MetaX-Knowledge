@@ -62,6 +62,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - arch-gated-no-effect
 - unsupported_arch

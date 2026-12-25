@@ -46,6 +46,8 @@ aliases:
 - interconnect cost
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: commcost-ring-crossover
   kind: doc

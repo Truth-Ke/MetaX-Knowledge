@@ -114,6 +114,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: smi-risk-layers
   kind: doc

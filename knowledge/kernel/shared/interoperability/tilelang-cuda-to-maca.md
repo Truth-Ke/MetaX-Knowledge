@@ -80,6 +80,8 @@ target_technology: TileLang MACA target (Target("maca"), xcore1000, 64-lane warp
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: tilelang-target-diff
   kind: doc

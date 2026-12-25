@@ -57,6 +57,8 @@ aliases:
 - chunked KV transfer
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: xfer-request-count
   kind: doc

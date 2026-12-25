@@ -219,6 +219,8 @@ aliases:
 - GLM-4.1V GLM-4.5V history
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: coverage-glm
   kind: doc

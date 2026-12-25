@@ -72,6 +72,8 @@ aliases:
 - C500 并发阶梯调优
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: tuning-snapshot-boundary
   kind: doc

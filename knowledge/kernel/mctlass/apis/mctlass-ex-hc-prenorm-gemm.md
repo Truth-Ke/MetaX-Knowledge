@@ -46,6 +46,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Call signature is (gemm_shapes, A, B, C, sqr_sum, num_splits); A is bf16 (M,K) row-major, B is fp32 (K,N) column-major, C is fp32 (M,N) row-major.
 - C may be (M,N) or (num_splits,M,N); sqr_sum is fp32 (M,1) or (num_splits,M,1). The wrapper passes only base pointers plus a split count, so the split dimension is implicit.

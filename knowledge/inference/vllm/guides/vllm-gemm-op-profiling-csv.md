@@ -162,6 +162,8 @@ aliases:
 - profile_gemmshape
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: capture-iron-rule-and-env
   kind: config

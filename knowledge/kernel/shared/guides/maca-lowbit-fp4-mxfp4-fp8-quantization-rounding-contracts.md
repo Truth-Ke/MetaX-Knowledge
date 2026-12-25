@@ -18,6 +18,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - MACA FP8 MXFP4 NVFP4 量化契约
 - MACA E2M1 RNE 舍入边界

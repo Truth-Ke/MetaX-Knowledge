@@ -76,6 +76,8 @@ aliases:
 - PD 路由（Prefill/Decode Disaggregation Routing）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

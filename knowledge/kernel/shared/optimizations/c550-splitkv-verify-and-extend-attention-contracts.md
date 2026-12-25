@@ -87,6 +87,8 @@ aliases:
 - c550-splitkv-wave-budget-208
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - split_policy 最小 chunk 搜索必须与 Triton 设备内标量搜索逐位一致：候选含 lo 与 hi、用实际候选值收缩区间、不可行返回 hi、int64 防溢出；并行近似须通过 bs=2..64 随机差分与具体 audit 向量。
 - Att_Out/Att_Lse 为固定非增长 FP32 缓冲，槽位依赖 compact split；禁止 inactive/poisoned 槽位参与 LSE 合并，active==0 必须跳过或使用中性值。

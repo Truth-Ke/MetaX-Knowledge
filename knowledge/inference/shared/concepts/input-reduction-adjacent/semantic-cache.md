@@ -41,6 +41,8 @@ aliases:
 - embedding cache
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: semcache-net-model
   kind: doc

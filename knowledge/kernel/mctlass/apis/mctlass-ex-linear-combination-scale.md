@@ -45,6 +45,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Template parameters are ElementAccumulator, Count, ElementCompute, ElementBias, FuseScale, NormalScale, Round. NormalScale is declared at :34 and never read anywhere in the SDK.
 - Count is the width of one output store. Every frontend instantiation uses Count=4 (int32 accumulator, bf16/fp32 output); the 16x128/32x128 i8 kernels rebuild their own functor with Count=2.

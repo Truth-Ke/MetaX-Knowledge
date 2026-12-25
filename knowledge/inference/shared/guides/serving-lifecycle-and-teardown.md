@@ -119,6 +119,8 @@ aliases:
 - CLEANUP_OK CLEANUP_FAIL
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: lifecycle-types
   kind: doc

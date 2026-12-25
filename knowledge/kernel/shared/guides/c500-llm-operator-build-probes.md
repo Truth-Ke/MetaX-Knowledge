@@ -210,6 +210,8 @@ aliases:
 - C500 operator probe latency table
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: build-probe-toolchain-and-boundary
   kind: doc

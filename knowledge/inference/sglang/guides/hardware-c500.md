@@ -59,6 +59,8 @@ aliases:
 - hw-c500
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: kw-c500-runtime
   kind: doc

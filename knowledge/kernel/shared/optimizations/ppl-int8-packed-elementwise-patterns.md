@@ -69,6 +69,8 @@ aliases:
 - PPL 量化逐元素
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: uint64-8x-int8-pattern
   kind: doc

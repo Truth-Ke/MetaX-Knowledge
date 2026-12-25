@@ -51,6 +51,8 @@ aliases:
 - LoRA eviction
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: adapter-mem-sizing
   kind: doc

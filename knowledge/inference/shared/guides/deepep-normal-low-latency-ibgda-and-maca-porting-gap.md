@@ -123,6 +123,8 @@ aliases:
 platforms:
 - c500
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: upstream-nvidia-only-boundary
   kind: code

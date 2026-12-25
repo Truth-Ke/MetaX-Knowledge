@@ -48,6 +48,8 @@ aliases:
 - SLO attainment
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: ltg-definitions
   kind: doc

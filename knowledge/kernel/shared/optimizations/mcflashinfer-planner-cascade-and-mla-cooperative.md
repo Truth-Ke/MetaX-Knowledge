@@ -124,6 +124,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mlaplan-cost-cluster
   kind: code

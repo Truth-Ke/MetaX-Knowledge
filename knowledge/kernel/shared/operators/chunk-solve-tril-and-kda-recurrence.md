@@ -76,6 +76,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: contract-chunk-solve-tril
   operator: chunk_solve_tril

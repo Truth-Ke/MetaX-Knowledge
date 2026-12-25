@@ -48,6 +48,8 @@ aliases:
 - mixed attention
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: hybrid-model
   kind: doc

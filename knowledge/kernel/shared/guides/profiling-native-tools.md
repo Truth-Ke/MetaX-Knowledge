@@ -61,6 +61,8 @@ aliases:
 - profiling native tools
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mctracer-contract
   kind: doc

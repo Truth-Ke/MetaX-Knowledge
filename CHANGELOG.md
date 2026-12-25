@@ -1,5 +1,12 @@
 # 变更日志
 
+## 2026-12-25 多厂商解耦、检索降噪、范围门禁与 MACA 13 仓算子补齐
+
+- **沐曦硬件独占与多厂商解耦**：新增 `governance/registries/vendors.yaml` 与深模块 `scripts/metax_knowledge/vendors.py`（`VendorKnowledgePlugin` 协议 + `RegistryVendorPlugin`），索引升级至 v4（新增 `vendor`、`hardware_binding` 列及索引）。全库 558 卡 100% 显式标注 `vendor` / `hardware_binding`（394 张 `metax / vendor_specific` + 164 张 `shared / hardware_agnostic`）；原生 CLI 与 `unified_search` 支持 `--vendor`、`--hardware-binding`、`--vendor-only`，`--platform` 自动推导厂商并执行跨厂商硬隔离；`lint.py` 强制 `vendor.binding_mismatch`，`scope_gate.py` 动态读取 `vendors.yaml` 锚点。详见 [多厂商解耦架构](docs/multi_vendor_architecture.md)。
+- **检索降噪、排序升级与 7 项 Bug 修复**：`textmatch.py` 升级为预饱和 BM25F + 过滤子集非负 Lucene IDF + CJK 近邻窗与碎片 IDF 保留 + 代码双索引分词 + 高频泛化别名降权（`GENERIC_ALIAS_DF=4`）+ 高 IDF 大写下划线锚点缺失惩罚（`MISSING_ANCHOR_PENALTY=0.45`）+ 自适应断崖截断；接通 `tags.yaml` 与 `--tag`；新增 `--status all` 与非破坏性 `draft_hints`（并在 draft 子集独立建 Plan 且透传至 `unified_search`）；修复 `--operator` 大小写敏感与 `|`/`/` 复合算子名匹配、`card.duplicate_id` 键空间错配，新增 `git.conflict_marker` 与 `tag.verify_conflict` 门禁。
+- **领域准入门禁与独立核验分层**：新增 `scripts/knowledge_scope_gate.py`（仅放行芯片/硬件/运行时、GPU 算子/Kernel、推理框架三类技术知识）与 `scripts/knowledge_verify.py`（`verify.unverified` / `verify.cross_checked` / `verify.hardware_tested`，区分文档交叉核验与上机/消融门禁）。
+- **算子与运行时语料扩充（全库 558 卡 = 476 stable + 80 draft + 2 deprecated）**：覆盖 MetaX-MACA 13 仓固定 HEAD（899 个公开固定源码文件），填补 4 条空置路由（`kernel/mctriton/{apis,guides}` 6 卡、`kernel/mctlass/examples` 2 卡、`kernel/shared/concepts` 1 卡），补齐 C550 实操复盘 10 张 `local_only` 卡、跨仓 6 张高频盲点卡、4 张带结构化 `contracts:` 的新算子卡及 3 张 `runtime/maca` 图捕获/VMM/IPC 卡；`bash check.sh --full` 11/11 PASS。
+
 ## 2026-12-18 最终交付
 
 - **默认 stable 与动态状态**：普通查询默认只返回经独立审核的 `stable` 知识；`--status draft` 仅作为显式草稿补搜并标注生命周期。文档不再假设全库只有 draft 或写死状态数量，实际分布由 `discover` 动态读取（原迁移卡逐张复核、新卡同流程，状态会持续变化）。

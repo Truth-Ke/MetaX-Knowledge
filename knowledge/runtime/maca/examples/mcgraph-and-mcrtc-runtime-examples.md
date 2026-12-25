@@ -18,6 +18,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 sources:
 - key: sample-graph-scratch
   snapshot: maca-deepdive-maca-samples-e6de14cc

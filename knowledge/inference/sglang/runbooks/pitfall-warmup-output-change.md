@@ -54,6 +54,8 @@ aliases:
 - pitfall-warmup-output-change
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - fake-PD warmup 首 token 变为真实采样值、启动日志打印 warmup 返回文本；依赖确定性首 token 的回归/对比脚本漂移。
 steps:

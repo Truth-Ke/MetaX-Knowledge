@@ -65,6 +65,8 @@ aliases:
 - benchmark_bug
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: eleven-labels
   kind: doc

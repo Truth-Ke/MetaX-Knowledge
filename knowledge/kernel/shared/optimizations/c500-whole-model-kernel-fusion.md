@@ -50,6 +50,8 @@ aliases:
 - grid_barrier 64 blocks staged launch
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: qwen3-8b-staged-single-stream-fusion
   kind: doc

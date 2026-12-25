@@ -25,6 +25,8 @@ aliases:
 - kernel-transpose
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: transpose-2d-bf16
   operator: transpose

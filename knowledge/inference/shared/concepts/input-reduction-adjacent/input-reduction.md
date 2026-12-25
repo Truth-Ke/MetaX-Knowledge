@@ -53,6 +53,8 @@ aliases:
 - embedding truncate
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: input-red-math
   kind: doc

@@ -40,6 +40,8 @@ aliases:
 - kernel-stencil-conv
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: conv2d-direct-nchw-3x3
   operator: conv2d

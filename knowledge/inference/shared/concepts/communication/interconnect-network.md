@@ -69,6 +69,8 @@ aliases:
 - topology
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: network-path-model
   kind: doc

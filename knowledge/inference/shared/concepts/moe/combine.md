@@ -69,6 +69,8 @@ aliases:
 - 加权求和
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: combine-math
   kind: doc

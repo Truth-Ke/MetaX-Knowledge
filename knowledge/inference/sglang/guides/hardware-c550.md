@@ -59,6 +59,8 @@ aliases:
 - hw-c550
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: kw-c550-product
   kind: doc

@@ -168,6 +168,8 @@ aliases:
 - Torch 适配算子总览
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: ppl-category-matrix-and-counts
   kind: doc

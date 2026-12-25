@@ -62,6 +62,8 @@ aliases:
 - gemm
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 source_paths:
 - include/mctlass/gemm/device/gemm_grouped.h
 claims:

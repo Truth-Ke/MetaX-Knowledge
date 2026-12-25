@@ -36,6 +36,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 support_status: unknown
 claims:
 - id: v0522-normal-w4a8

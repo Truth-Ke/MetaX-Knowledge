@@ -61,6 +61,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - regression-after-coarsening
 - occupancy-capped-by-registers

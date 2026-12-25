@@ -84,6 +84,8 @@ aliases:
 - limitations
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: two-artifacts-lineage
   kind: code

@@ -39,6 +39,8 @@ aliases:
 - pitfall-dspark-deepep-v2
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 'DSpark 启动报 ValueError: DeepEP v2 MoE is not validated as a speculative draft backend；或 DP attention 下报 DSpark ignores --speculative-moe-a2a-backend ... must match target。'
 steps:

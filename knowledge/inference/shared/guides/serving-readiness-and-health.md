@@ -104,6 +104,8 @@ aliases:
 - model-serve-verify
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: endpoints-and-probes
   kind: doc

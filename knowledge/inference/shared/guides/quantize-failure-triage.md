@@ -56,6 +56,8 @@ aliases:
 - 预量化输入
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: error-kb-contract
   kind: doc

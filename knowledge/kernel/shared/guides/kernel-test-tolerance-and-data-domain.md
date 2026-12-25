@@ -69,6 +69,8 @@ aliases:
 - 测试输入初始化
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: absolute-gate-data-domain-coupling
   kind: code

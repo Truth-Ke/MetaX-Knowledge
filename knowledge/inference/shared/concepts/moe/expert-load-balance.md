@@ -68,6 +68,8 @@ aliases:
 - 冗余专家
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: eplb-model
   kind: doc

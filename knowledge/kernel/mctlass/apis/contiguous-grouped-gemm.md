@@ -49,6 +49,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 'Problem is segmented by seg_indptr: the I8 kernel uses batchsize+1 cumulative ends with seg_indptr[0]==0; the bf16 x int8 W8A16 specialization instead uses batchsize entries (cumulative ends, no leading zero).'
 - Only the I8 kernel uses weight_indices[e] to select the B expert of segment e; the W8A16 specialization ignores weight_indices and uses batch_id.

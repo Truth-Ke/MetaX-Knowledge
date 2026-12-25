@@ -57,6 +57,8 @@ aliases:
 - confidence routing
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: cascade-cost-quality
   kind: doc

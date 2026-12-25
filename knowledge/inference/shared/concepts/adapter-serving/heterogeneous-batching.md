@@ -44,6 +44,8 @@ aliases:
 - MoeLoraRunner
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: hetbatch-segment-model
   kind: doc

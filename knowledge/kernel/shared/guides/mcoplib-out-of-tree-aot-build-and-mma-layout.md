@@ -93,6 +93,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 本卡构建配方只在 C550-PL 的 xcore1000 运行时镜像与 MACA cu-bridge 工具链上验证；换工具链、torch/mcoplib 版本或目标 arch 后必须重建并重跑数值/驻留证明。
 - 树外 AOT .so 不得在 CUDA Graph capture 内首次加载或首次分配；必须先在 capture 外 prewarm，并保留精确 Triton fallback。

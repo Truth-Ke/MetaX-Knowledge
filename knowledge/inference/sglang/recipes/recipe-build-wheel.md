@@ -120,6 +120,8 @@ aliases:
 - recipe-build-wheel
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 scope:
   engine: sglang-maca
   branch: v0522

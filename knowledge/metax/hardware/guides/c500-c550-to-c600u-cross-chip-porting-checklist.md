@@ -18,6 +18,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - C500 C550 到 C600U 移植清单
 - C600U 跨芯片迁移检查表

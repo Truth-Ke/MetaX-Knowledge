@@ -49,6 +49,8 @@ aliases:
 - pitfall-engram-shared-host-mem
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 开启 SGLANG_ENABLE_DSV41_ENGRAM_HOST_TABLE=1 后启动失败（cannot open rank 0 memfd/PID namespace、cudaHostRegister/GetDevicePointer 错误），或 huge page warning 导致查找变慢；默认布局 shared。
 steps:

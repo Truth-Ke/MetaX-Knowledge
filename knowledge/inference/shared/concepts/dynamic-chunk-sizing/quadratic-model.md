@@ -52,6 +52,8 @@ aliases:
 - latency model chunk size
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: generic-model
   kind: code

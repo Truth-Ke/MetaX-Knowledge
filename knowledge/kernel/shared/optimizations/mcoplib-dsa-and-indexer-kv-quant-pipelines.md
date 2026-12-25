@@ -75,6 +75,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: dsv4-q-int8-quant
   kind: code

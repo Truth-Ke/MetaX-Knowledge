@@ -407,6 +407,8 @@ aliases:
 - InternVL Llama4 Mistral Gemma4 PR history
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: llm-coverage
   kind: doc

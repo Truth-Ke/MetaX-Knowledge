@@ -59,6 +59,8 @@ aliases:
 - 权重加载（Weight Loading）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

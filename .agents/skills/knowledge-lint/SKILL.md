@@ -20,9 +20,10 @@ python3 <skill-dir>/scripts/knowledge_lint.py --knowledge-root <repo> --sample 1
 python3 .metax-knowledge/bin/knowledge_lint.py --json
 python3 .metax-knowledge/bin/knowledge_lint.py --path knowledge/kernel/shared/operators/rmsnorm.md --json
 python3 .metax-knowledge/bin/knowledge_ingest.py sync-indexes --check --json
+python3 scripts/knowledge_scope_gate.py --json
 ```
 
-兼容入口输出 `root`/`checked`/`findings`，当前 MetaX 规则错误按 `P0` 返回退出码 `1`；输入/根错误返回 `2`。
+兼容入口输出 `root`/`checked`/`findings`，当前 MetaX 规则错误按 `P0` 返回退出码 `1`；输入/根错误返回 `2`。原生 lint 同步覆盖领域范围门禁（`scope_gate.*`）、厂商绑定一致性（`vendor.binding_mismatch`）、验证标签互斥（`tag.verify_conflict`）、合并冲突标记（`git.conflict_marker`）与重复 ID（`card.duplicate_id`）。
 
 ## 步骤与证据顺序
 1. 先跑全库 `--json`；单卡可用 `--path`，但提交前必须全库通过。

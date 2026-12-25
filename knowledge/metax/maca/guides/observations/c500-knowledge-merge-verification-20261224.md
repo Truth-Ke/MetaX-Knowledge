@@ -30,6 +30,8 @@ sources:
   resource: sources/observations/obs-c500-knowledge-verify-20261224.yaml
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: c500-wave64-rope-bf16-20261224
   kind: experiment

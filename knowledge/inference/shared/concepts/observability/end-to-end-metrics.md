@@ -60,6 +60,8 @@ aliases:
 - 端到端指标（End-to-end Metrics）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

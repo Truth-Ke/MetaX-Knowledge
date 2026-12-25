@@ -466,7 +466,7 @@ def verify_card(
         raise KnowledgeError("verify.card_not_found", f"card not found: {card_ref}")
 
     fm = card["fm"]
-    scope_res = evaluate_card_scope(fm, card["body"], card["rel_path"])
+    scope_res = evaluate_card_scope(fm, card["body"], card["rel_path"], gov=repo.gov)
     if not scope_res["ok"]:
         reasons = [f"scope_gate.{v['rule']}: {v['message']}" for v in scope_res["violations"]]
         gated = {

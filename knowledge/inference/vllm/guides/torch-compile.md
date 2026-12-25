@@ -131,6 +131,8 @@ aliases:
 platforms:
 - unknown
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: upstream-compile-modes
   kind: code

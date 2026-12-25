@@ -67,6 +67,8 @@ aliases:
 - TP_NOT_DIVISIBLE
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: weight-estimate-thresholds
   kind: code

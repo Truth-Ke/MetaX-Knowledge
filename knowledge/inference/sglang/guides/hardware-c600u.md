@@ -49,6 +49,8 @@ aliases:
 - hw-c600u
 platforms:
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: kw-c600u-profile
   kind: doc

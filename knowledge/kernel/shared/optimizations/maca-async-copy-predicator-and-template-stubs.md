@@ -106,6 +106,8 @@ aliases:
 - arrive-gvmcnt-bsmcnt
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: predicator-ten-params-and-forms
   kind: code

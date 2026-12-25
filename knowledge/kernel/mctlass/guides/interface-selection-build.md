@@ -101,6 +101,8 @@ aliases:
 - mcTlass 构建版本
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Public 2.20.2 (3d125cdd, 396 headers; branch label is not an SDK version) is a lineage snapshot, not the installed SDK 3.8.2.6 (MCTLASS 2.10.0; 652 mctlass + 1 mctlassEx = 653 headers in the recorded manifest); never mix include roots or reuse line numbers across trees.
 - 'Recorded for installed SDK 3.8.2.6: the three working authoring routes are mctlassEx Python for shipped ops, MacaGemmUniversalAdapter for dense INT8/W8A16/W4A16, and device::MacaGemmGrouped (problem_count=1) for dense FP16/BF16 TN. On the same SDK, generic device::Gemm (via MacaDefaultMmaTensorOp) is recorded with an empty MacaMmaTensorOp::operator(), and dense MacaGemmUniversal fails to compile against the default classic epilogue (3 errors). These findings are bounded to the recorded SDK/config: public 2.20.2 has no MacaMmaTensorOp and its DefaultMmaTensorOp is live; other SDK builds or specializations require checking the actual headers.'

@@ -64,6 +64,8 @@ aliases:
 - MLA latent layout
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: layout-address-model
   kind: doc

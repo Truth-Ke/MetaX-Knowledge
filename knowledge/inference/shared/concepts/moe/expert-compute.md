@@ -49,6 +49,8 @@ aliases:
 - 分组矩阵乘
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: expert-roofline
   kind: doc

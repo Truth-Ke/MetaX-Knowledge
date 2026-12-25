@@ -40,6 +40,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - TensorReduction is fixed to 4-D layouts and reduction_index 0..3; any other index leaves Coord<4> zeroed and the strided planner can loop forever in reshape_pow2(0, ...).
 - TensorReduction cases 0/1/2 use the strided kernel (reduced rank at extent[kReducedRank-1]); case 3 uses the contiguous kernel (reduction over the innermost rank).

@@ -139,6 +139,8 @@ aliases:
 platforms:
 - unknown
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: vllm-serve-config
   kind: config

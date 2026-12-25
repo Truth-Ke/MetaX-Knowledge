@@ -41,6 +41,8 @@ aliases:
 - CycleTrace cat 分类
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: ct-instruction-wave-model
   kind: code

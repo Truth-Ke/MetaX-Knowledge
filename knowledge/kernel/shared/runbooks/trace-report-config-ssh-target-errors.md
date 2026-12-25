@@ -80,6 +80,8 @@ aliases:
 - SKIP_MCPROFILER
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 'collect-run 报 TR-PF-*、TR-SSH-* 或 TR-TGT-*，或配置解析报 nested YAML / unknown config key / expected KEY: value'
 - 出现 TRACE_REPORT_SSH_PASSWORD、SSHPASS、sshpass 相关错误，或 ssh/rsync 连接失败

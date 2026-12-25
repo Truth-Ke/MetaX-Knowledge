@@ -57,6 +57,8 @@ aliases:
 - chat request to sampling params
 platforms:
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: precedence
   kind: code

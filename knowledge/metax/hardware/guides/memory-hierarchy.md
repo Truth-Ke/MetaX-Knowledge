@@ -77,6 +77,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: memory-runtime-capacities
   kind: doc

@@ -62,6 +62,8 @@ aliases:
 platforms:
 - unknown
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: trace-to-csv-join-merge
   kind: code

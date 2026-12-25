@@ -74,6 +74,8 @@ aliases:
 - sparse attention kernel
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: kernels-geometry
   kind: doc

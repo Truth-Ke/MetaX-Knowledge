@@ -49,6 +49,8 @@ aliases:
 - DeepSeek FP8 权重转换
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: script-dequant-mechanism
   kind: code

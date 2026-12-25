@@ -97,6 +97,8 @@ aliases:
 - run_llmc_opts.sh
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: config-select-contract
   kind: doc

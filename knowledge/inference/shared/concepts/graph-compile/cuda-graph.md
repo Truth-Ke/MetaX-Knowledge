@@ -53,6 +53,8 @@ aliases:
 - breakable CUDA graph
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: cudagraph-launch-model
   kind: doc

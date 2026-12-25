@@ -75,6 +75,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Template parameters decide dtype, layout, tile and epilogue; there is no runtime dtype dispatch at this layer.
 - device::Gemm has a compile-time SplitKSerial flag; GemmUniversal instead takes the split mode at runtime through GemmUniversalMode.

@@ -30,6 +30,8 @@ aliases:
 - top modeled instruction
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: source-latency-overlay
   kind: doc

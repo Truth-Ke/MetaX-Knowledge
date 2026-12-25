@@ -27,6 +27,8 @@ aliases:
 - Int8MoeBackend selection
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: priority
   kind: code

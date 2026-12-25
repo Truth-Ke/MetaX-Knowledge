@@ -64,6 +64,8 @@ aliases:
 - 量化运行时兼容性（Quantization Runtime Compatibility）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

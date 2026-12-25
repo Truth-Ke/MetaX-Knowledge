@@ -57,6 +57,8 @@ aliases:
 - 预填充上下文并行（Prefill Context Parallelism）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

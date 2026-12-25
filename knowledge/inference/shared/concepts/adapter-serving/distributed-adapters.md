@@ -41,6 +41,8 @@ aliases:
 - adapter placement
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: dist-lora-sharding-math
   kind: doc

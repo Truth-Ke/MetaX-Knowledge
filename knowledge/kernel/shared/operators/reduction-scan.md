@@ -57,6 +57,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: cumprod-row-fp32
   operator: cumprod

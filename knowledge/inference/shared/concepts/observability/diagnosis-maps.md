@@ -69,6 +69,8 @@ aliases:
 - 诊断地图（Diagnosis Maps）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

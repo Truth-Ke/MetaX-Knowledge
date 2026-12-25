@@ -109,6 +109,8 @@ aliases:
 - DivModFast 指令数
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: rcpf-reciprocal-precision-counterexample
   kind: doc

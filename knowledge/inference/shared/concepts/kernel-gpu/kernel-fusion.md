@@ -53,6 +53,8 @@ aliases:
 - 算子融合
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: fusion-traffic-model
   kind: doc

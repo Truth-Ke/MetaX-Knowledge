@@ -102,6 +102,8 @@ aliases:
 - MYOPT_ENABLE MYOPT_STATS
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: entrypoint-and-enable
   kind: code

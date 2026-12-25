@@ -57,6 +57,8 @@ aliases:
 - SPG
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: multistage-pipeline-math
   kind: doc

@@ -67,6 +67,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Shared-memory footprint is Stages x (A tile + B tile) plus epilogue storage; C500 has 64 KiB/AP. The generic MmaBase SharedStorage is ShapeA=(M+padA.row) x (K*Stages+padA.col) and ShapeB=(K*Stages+padB.row) x (N+padB.col).
 - CacheOpA/CacheOpB select Global/Always/Streaming/Builtin cache policies; Builtin is the MACA global-to-shared builtin path. With MACA_CP_ASYNC_ACTIVATED=0 the cp.async commit/wait calls are no-ops; SDK 3.8.2.6 lowers Builtin to __builtin_mxc_ldg_b{32,64,128}_bsm_predicator, while public 2.20.2 lowers it to the _vmov_cp_async (llvm.mxc.cp.async.global.to.shared) intrinsic.

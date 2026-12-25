@@ -105,6 +105,8 @@ aliases:
 - MCTLASS_LOG_ENABLE MXLOG_LEVEL MCTLASSEX
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: consumer-linear-hook
   kind: doc

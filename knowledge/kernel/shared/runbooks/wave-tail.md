@@ -52,6 +52,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - last-wave-idle-aps
 - throughput-below-per-block-work

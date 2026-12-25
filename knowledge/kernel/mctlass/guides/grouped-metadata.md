@@ -52,6 +52,8 @@ aliases:
 - mcTlass grouped 元数据
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Contiguous grouped GEMM is segmented by seg_indptr and is not masked grouped GEMM, MoE mctlassMoeGemm, or the array-of-pointers MacaGemmGrouped API.
 - I8 kernel uses batchsize+1 cumulative ends with seg_indptr[0]==0; W8A16 uses batchsize cumulative ends (E entries, no separate leading-zero sentinel, but first endpoint may be 0 when the first segment is empty) and ignores weight_indices (uses batch_id) and m_num_tiles_indptr.

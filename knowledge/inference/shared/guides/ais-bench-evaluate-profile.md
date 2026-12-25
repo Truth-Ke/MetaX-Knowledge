@@ -32,6 +32,8 @@ aliases:
 - benchmark_run
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: profile-doc-contract
   kind: doc

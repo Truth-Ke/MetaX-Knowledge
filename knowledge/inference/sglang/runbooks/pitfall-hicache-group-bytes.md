@@ -69,6 +69,8 @@ aliases:
 - pitfall-hicache-group-bytes
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 'MACA 非默认 HostTensorAllocator + page-first 启动出现 Unsupported group_bytes warning，随后 RuntimeError: MACA V4 page-first pools require the JIT load-back kernel。'
 steps:

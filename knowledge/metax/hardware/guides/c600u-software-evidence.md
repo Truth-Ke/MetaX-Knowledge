@@ -56,6 +56,8 @@ aliases:
 - C600U xcore1600
 platforms:
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: c600u-device-name-gate
   kind: code

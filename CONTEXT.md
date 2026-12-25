@@ -9,6 +9,8 @@
 | 生命周期与可见性 | `status: draft / stable / deprecated` | 默认查询是否返回；直接决定可见性与 `workflow_stage`（与 `status` 一致，无独立 `review` 状态）；维护者在 PR 复核后修改 |
 | 信任记录（可选） | `verified: {by, at}` | 可选，只在确有真实复核人或过程与时间时填写；stable 可省略，不得伪造或补造人类 actor；不要求匹配历史事件 |
 | 支持状态 | `support_status` | `supported / partially_supported / experimental / internal_only / unsupported / unknown`，与发布状态独立 |
+| 验证分层 | `verify.*` / `verification` | `verify.unverified` / `verify.cross_checked` / `verify.hardware_tested` 单卡互斥；新卡默认 `verify.unverified`，独立核验入口见 `scripts/knowledge_verify.py` |
+| 厂商与硬件绑定 | `vendor` / `hardware_binding` | `metax`（或未来已登记厂商）+ `vendor_specific` 表示硬件独占，`shared` + `hardware_agnostic` 表示跨芯片共享；由 `governance/registries/vendors.yaml` 与 `vendors.py` 驱动跨厂商硬隔离 |
 
 - **证据与复核独立**：`sources` + `claims[].scope/evidence` 说明结论可回到哪里、适用于哪里；维护者 PR 复核（及可选 `verified`）说明是否经过复核。文档、代码与通用概念不需要硬件观测；只有 experimental/实验 claim 的 stable 需要匹配 scope 的完整观测与可核验原始哈希。
 - **目录与信任独立**：`knowledge/<domain>/<technology>/<profile>/<topic>/<slug>.md` 只表达主题归属与 Profile 类型；主题目录不表达来源批次或发布状态。
@@ -16,9 +18,9 @@
 ## 规则与工具事实源
 
 - `governance/schemas/card.schema.json`、`observation.schema.json` 等：字段形状；`review.schema.json` 仅约束只读历史事件。
-- `governance/profiles/cards.yaml`、`registries/routes.yaml`、`values.yaml`、`tags.yaml`：Profile/type、路径组合、受控值、标签（新 stable 使用 task.*/topic.*，含 task.validation、topic.precision；旧 draft 保留历史标签）。
-- `governance/specs/`：语义解释（frontmatter、paths、okf、review）。
-- `scripts/metax_knowledge/loader.py`、`lint.py`：严格 YAML、仓库模型、全库 lint 与 stable 资格检查；`status` 决定可见性与 `workflow_stage`，不扫描历史审核事件。
+- `governance/profiles/cards.yaml`、`registries/routes.yaml`、`values.yaml`、`tags.yaml`、`vendors.yaml`：Profile/type、路径组合、受控值、标签（`task.*`/`topic.*`/`verify.*`）与芯片厂商注册表（平台、独占域/技术、动态门禁锚点）。
+- `governance/specs/` 与 `docs/multi_vendor_architecture.md`：语义解释（frontmatter、paths、okf、review）与多厂商解耦/新芯片接入规范。
+- `scripts/metax_knowledge/loader.py`、`lint.py`、`vendors.py`、`scope_gate.py`、`verify.py`：严格 YAML、仓库模型、厂商插件接口、领域准入门禁、独立核验、全库 lint（含 `vendor.binding_mismatch`、`tag.verify_conflict`、`git.conflict_marker`、`card.duplicate_id`）与 stable 资格检查；`status` 决定可见性与 `workflow_stage`，不扫描历史审核事件。
 - `scripts/knowledge_review.py`：旧 `submit/approve/reject/retire` 写命令已退役，非零退出并提示 PR 流程，不写文件；必要只读历史兼容保留。
 - `logs/YYYY-MM-DD.md`：按天记录实质修改（改动、影响范围、验证结果）；`logs/reviews/` 历史事件只读存档，不参与加载或门禁。
 

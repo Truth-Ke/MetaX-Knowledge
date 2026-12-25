@@ -54,6 +54,8 @@ aliases:
 - Occupancy 定义
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: glossary-hardware-terms
   kind: doc

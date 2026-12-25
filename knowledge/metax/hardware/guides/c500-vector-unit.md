@@ -75,6 +75,8 @@ aliases:
 - C500 线程吞吐
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: vector-unit-ap-units
   kind: doc

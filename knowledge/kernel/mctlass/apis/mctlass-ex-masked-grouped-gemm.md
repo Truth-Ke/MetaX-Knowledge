@@ -69,6 +69,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: masked-grouped-gemm-api
   operator: masked-grouped-gemm

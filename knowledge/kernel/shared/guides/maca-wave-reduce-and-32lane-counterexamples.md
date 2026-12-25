@@ -149,6 +149,8 @@ aliases:
 - warp 32 counterexample
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: builtin-reduce-and-shuffle-latency-guidance
   kind: doc

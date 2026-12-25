@@ -29,6 +29,8 @@ aliases:
 - 优化前后 A/B
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: guard-principles-and-matrix
   kind: doc

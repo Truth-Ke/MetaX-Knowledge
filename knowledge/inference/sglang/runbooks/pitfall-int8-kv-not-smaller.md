@@ -49,6 +49,8 @@ aliases:
 - pitfall-int8-kv-not-smaller
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 把主 KV 从 FP8 改成 INT8 后容量反而变小：V4 每 token 584→608 B，小页按 576 对齐后折算更高（如 page_size=2 为 864 B/token）。
 steps:

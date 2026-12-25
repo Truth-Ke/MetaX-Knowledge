@@ -49,6 +49,8 @@ aliases:
 - C500 Roofline 口径
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: peak-formula-and-worked-example
   kind: doc

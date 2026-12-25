@@ -107,6 +107,8 @@ target_technology: MetaX mcTlass 2.10.0 (mctlass::, Sm80 tag, xcore1000)
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mechanical-rename-and-artifacts
   kind: code

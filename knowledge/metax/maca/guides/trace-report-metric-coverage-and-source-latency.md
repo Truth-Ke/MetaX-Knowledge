@@ -44,6 +44,8 @@ aliases:
 - metric_coverage 9 8 5
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: metric-coverage-summary
   kind: code

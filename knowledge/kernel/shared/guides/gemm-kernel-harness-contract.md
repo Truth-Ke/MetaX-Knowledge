@@ -146,6 +146,8 @@ aliases:
 - checkresult 阈值
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: harness-vllm-casegen
   kind: code

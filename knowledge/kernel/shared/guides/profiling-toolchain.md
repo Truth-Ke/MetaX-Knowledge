@@ -92,6 +92,8 @@ aliases:
 - C500 性能证据采集
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: tool-overview-decision
   kind: doc

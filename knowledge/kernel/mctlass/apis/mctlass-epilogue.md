@@ -60,6 +60,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - LinearCombination applies alpha/beta scaling and a type conversion; bias/activation need a different functor.
 - Count is elements per OutputOp call. In the shared-memory Epilogue path it must equal OutputTileIterator::kElementsPerAccess or the reinterpret_cast fragments disagree. In the MACA direct-store kernels it is the N-vector width of one store (4 for the scale kernels unless a specialization rebuilds the functor with Count=2).

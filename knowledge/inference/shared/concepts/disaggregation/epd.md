@@ -62,6 +62,8 @@ aliases:
 - encoder disaggregation
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: epd-cost-model
   kind: doc

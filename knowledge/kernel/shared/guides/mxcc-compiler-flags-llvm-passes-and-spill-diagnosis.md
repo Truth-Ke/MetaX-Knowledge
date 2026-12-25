@@ -17,6 +17,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - mxcc-llvm-pass-flags
 - mxcc 后端参数与溢出诊断

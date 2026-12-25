@@ -85,6 +85,8 @@ aliases:
 - Torch 适配层内核
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: cudaloops-broadcast-and-tail
   kind: doc

@@ -45,6 +45,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Predicates guard one access vector and only its start coordinate. The vectorized extent must be a multiple of AccessType::kElements or the last vector overhangs by up to kElements-1; a false predicate leaves the destination unchanged rather than zero-filling (public arch/memory.h:107 and :137 use `if (pred_guard) D = *ptr`).
 - 'The plain PredicatedTileAccessIterator and PredicatedTileAccessIterator2dThreadTile implement residue-first visitation differently: the plain iterator starts on the window''s short first tile and shifts the steady-state grid by the remainder along the advance rank (public predicated_tile_access_iterator.h:186-211, :504-550); the 2dThreadTile variant starts on the window''s last tile and returns to the natural grid (public predicated_tile_access_iterator_2dthreadtile.h:257-272, :319-340). Both assume single-axis operator++.'

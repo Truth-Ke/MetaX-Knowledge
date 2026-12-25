@@ -61,6 +61,8 @@ aliases:
 - frontend-to-engine path
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: lifecycle-additive-little
   kind: doc

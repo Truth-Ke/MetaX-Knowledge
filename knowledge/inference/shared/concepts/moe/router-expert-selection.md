@@ -53,6 +53,8 @@ aliases:
 - 专家选择
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: router-math
   kind: doc

@@ -35,6 +35,8 @@ aliases:
 - 首组健康门禁
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: csv-columns-and-warmup
   kind: doc

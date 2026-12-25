@@ -42,6 +42,8 @@ aliases:
 - MacaPlatform check_and_update_config
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: platform-identity
   kind: code

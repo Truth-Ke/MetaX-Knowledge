@@ -1,4 +1,6 @@
 platforms: [c500, c550, c600u]
+vendors: [metax, shared]
+hardware_bindings: [vendor_specific, hardware_agnostic]
 statuses: [draft, stable, deprecated]
 support_statuses: [supported, partially_supported, experimental, internal_only, unsupported, unknown]
 frameworks: [sglang, vllm, none]

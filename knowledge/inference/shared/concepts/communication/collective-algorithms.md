@@ -61,6 +61,8 @@ aliases:
 - FlashInfer NVLink one-sided
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: collectives-portfolio-math
   kind: doc

@@ -136,6 +136,8 @@ aliases:
 - mctlass-c550-sdk-resume-gate
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 本卡的能力矩阵绑定 C550-PL（MACA 3.10.0.15 / mctlassex 0.1.1）上的只读 SDK 审计与公开 mcTlass@3d125cdd 头文件；不同 MACA/mctlassEx 版本必须重新审计，不得把本卡当作未来发行版的永久结论。
 - 不得从“缺 attention operator”推导“必须两次 launch”“每次调用都会分配”或具体 workspace 字节数；这些属于未测行为，审计只陈述可直接从头文件/类型/组合顺序证明的缺口。

@@ -61,6 +61,8 @@ aliases:
 - 缓存感知路由（Cache-Aware Routing）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

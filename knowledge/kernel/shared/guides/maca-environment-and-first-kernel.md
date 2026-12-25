@@ -46,6 +46,8 @@ aliases:
 - cudaEvent warmup
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: env-vars-and-video-permission
   kind: doc

@@ -55,6 +55,8 @@ aliases:
 - c500-heuristic
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: thresholds-bound-signals
   kind: code

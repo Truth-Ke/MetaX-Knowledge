@@ -63,6 +63,8 @@ aliases:
 - 准入控制（Admission Control）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

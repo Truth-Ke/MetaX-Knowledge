@@ -48,6 +48,8 @@ aliases:
 - BatchedW4A8DeepGemmExperts
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: method-scheme
   kind: code

@@ -48,6 +48,8 @@ aliases:
 - mem_fraction_static slack
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: slack-formula
   kind: code

@@ -74,6 +74,8 @@ aliases:
 - LayerNorm N 阈值
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: host-five-patterns
   kind: doc

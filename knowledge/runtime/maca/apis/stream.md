@@ -11,6 +11,8 @@ created_at: '2026-12-21'
 updated_at: '2026-12-21'
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 sources:
 - key: sdk-header-audit
   role: header

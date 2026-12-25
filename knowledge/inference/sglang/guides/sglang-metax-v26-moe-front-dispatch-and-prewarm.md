@@ -18,6 +18,8 @@ updated_at: '2026-12-25'
 local_only: true
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - sglang-metax-v26-moe-front-dispatch
 - moe-mega-aux-cap-65535

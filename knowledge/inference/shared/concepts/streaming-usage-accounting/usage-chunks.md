@@ -62,6 +62,8 @@ aliases:
 - include_usage continuous_usage_stats
 platforms:
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: generic-design
   kind: code

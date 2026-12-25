@@ -51,6 +51,8 @@ aliases:
 - vLLM pattern inventory
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: snapshot-refresh
   kind: doc

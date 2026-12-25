@@ -112,6 +112,8 @@ aliases:
 - MY_VLLM_OPT_PATCHES
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: ab-channels
   kind: code

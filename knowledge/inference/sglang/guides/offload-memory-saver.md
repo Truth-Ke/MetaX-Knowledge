@@ -29,6 +29,8 @@ aliases:
 - enable_weights_cpu_backup
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: offload-fields
   kind: code

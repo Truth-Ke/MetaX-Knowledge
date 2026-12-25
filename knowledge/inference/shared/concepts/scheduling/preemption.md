@@ -78,6 +78,8 @@ aliases:
 - 抢占与撤回（Preemption / Retraction）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

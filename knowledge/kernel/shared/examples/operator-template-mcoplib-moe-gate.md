@@ -62,6 +62,8 @@ aliases:
 - topk
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 source_paths:
 - op/fused_moe_gate_deepseek.cu
 - kernel/fused_moe_gate_deepseek.cuh

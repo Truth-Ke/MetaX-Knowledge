@@ -26,6 +26,8 @@ aliases:
 - PM spill playbook
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: playbook-ah
   kind: doc

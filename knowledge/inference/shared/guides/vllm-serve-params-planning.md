@@ -54,6 +54,8 @@ aliases:
 - exit 码 2 10 20 30 40
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: formula-and-constants
   kind: doc

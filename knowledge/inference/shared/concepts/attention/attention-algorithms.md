@@ -65,6 +65,8 @@ aliases:
 - LSE merge
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: attn-algo-online-softmax
   kind: doc

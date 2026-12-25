@@ -65,6 +65,8 @@ aliases:
 - 聊天模板与分词（Chat Template and Tokenization）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

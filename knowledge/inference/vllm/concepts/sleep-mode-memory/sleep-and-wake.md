@@ -97,6 +97,8 @@ aliases:
 - MacaMemBackend CuMemAllocator
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: backend-resolution
   kind: code

@@ -25,6 +25,9 @@ def add_filter_args(p, *, offline_only: bool = True):
     p.add_argument("--sdk")
     p.add_argument("--framework")
     p.add_argument("--branch")
+    p.add_argument("--vendor")
+    p.add_argument("--hardware-binding")
+    p.add_argument("--vendor-only", action="store_true")
     p.add_argument("--tag", dest="tags", action="append", default=[])
     if offline_only:
         p.add_argument("--commit")
@@ -46,8 +49,9 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", parents=[common]).add_argument("--json", action="store_true")
     p = sub.add_parser("discover", parents=[common])
-    for flag in ("--domain", "--technology", "--profile", "--platform", "--branch", "--framework", "--sdk", "--status"):
+    for flag in ("--domain", "--technology", "--profile", "--platform", "--branch", "--framework", "--sdk", "--status", "--vendor", "--hardware-binding"):
         p.add_argument(flag)
+    p.add_argument("--vendor-only", action="store_true")
     p.add_argument("--tag", dest="tags", action="append", default=[])
     p.add_argument("--knowledge-home", default=None)
     p.add_argument("--include-excluded", action="store_true")
@@ -76,6 +80,9 @@ def build_parser():
     p.add_argument("--framework")
     p.add_argument("--domain")
     p.add_argument("--technology")
+    p.add_argument("--vendor")
+    p.add_argument("--hardware-binding")
+    p.add_argument("--vendor-only", action="store_true")
     p.add_argument("--query", dest="query_opt", default=None)
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("unified", parents=[common])
@@ -108,6 +115,9 @@ def filters_from(args):
         "strict": getattr(args, "strict", False),
         "status": getattr(args, "status", None),
         "tags": getattr(args, "tags", []) or [],
+        "vendor": getattr(args, "vendor", None),
+        "hardware_binding": getattr(args, "hardware_binding", None),
+        "vendor_only": getattr(args, "vendor_only", False),
     }
     return {k: v for k, v in raw.items() if v not in (None, [], False)}
 
@@ -286,6 +296,9 @@ def main(argv=None):
                 sdk=filters.get("sdk"),
                 framework=filters.get("framework"),
                 branch=filters.get("branch"),
+                vendor=filters.get("vendor"),
+                hardware_binding=filters.get("hardware_binding"),
+                vendor_only=bool(filters.get("vendor_only")),
                 knowledge_key=args.knowledge_key,
                 allow_approximate=args.allow_approximate,
                 max_total_chars=args.max_total_chars,

@@ -83,6 +83,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 'ArchTag must be mctlass::arch::Sm80: DefaultMacaGemm is specialized only for (arch::OpClassTensorOp, arch::Sm80); any other tag hits the declared-but-undefined primary and fails to compile.'
 - 'The dense Maca* path is packing-only: A is M*K row-major, B is (N,K) row-major (logical KxN column-major), C is M*N row-major, batch stride is fixed; lda/ldb/ldc/ldd, stride_a..d and batch_stride_* are ignored by the hand-written kernels.'

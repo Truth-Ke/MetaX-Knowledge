@@ -66,6 +66,8 @@ aliases:
 - 激活量化（Activation Quantization）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

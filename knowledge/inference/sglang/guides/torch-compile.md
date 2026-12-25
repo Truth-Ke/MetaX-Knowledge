@@ -74,6 +74,8 @@ aliases:
 - SGLang CUDAPiecewiseBackend
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: v0522-compile-entry
   kind: code

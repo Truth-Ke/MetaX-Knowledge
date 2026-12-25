@@ -224,6 +224,8 @@ aliases:
 - C500 remeasurement boundary
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: measured-reference-values-provenance
   kind: doc

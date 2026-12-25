@@ -70,6 +70,8 @@ aliases:
 - SLO 感知调度（SLO-Aware Scheduling）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

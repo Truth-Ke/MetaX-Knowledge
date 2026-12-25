@@ -19,6 +19,8 @@ local_only: true
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - vllm-metax-moe-epilogue-call-chain
 - vllm-metax-moe-sum-shared-add

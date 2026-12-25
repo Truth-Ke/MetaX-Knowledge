@@ -43,6 +43,8 @@ aliases:
 - 内核调度
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: dispatch-cost-soundness
   kind: doc

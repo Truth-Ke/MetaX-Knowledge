@@ -24,7 +24,8 @@ python3 .agents/skills/knowledge-query/scripts/knowledge_query.py --knowledge-ro
 
 ## 3. 写卡与校验
 
-- 新 stable 标签必须来自 `governance/registries/tags.yaml`，至少一个 `task.*` 与一个 `topic.*`（如 `task.validation`、`topic.precision`）；旧 draft 可保留历史标签。
+- 新卡必须声明 `vendor`（`governance/registries/vendors.yaml` 已登记厂商如 `metax`，或 `shared`）与 `hardware_binding`（`vendor_specific` | `hardware_agnostic`）；硬件/MACA/SDK/沐曦适配强相关卡标 `metax / vendor_specific`，跨芯片通用卡标 `shared / hardware_agnostic`（独占路由或具体厂商平台禁止标 `shared`，详见 [多厂商解耦架构](../docs/multi_vendor_architecture.md)）。
+- 新卡与未核验卡默认携带 `verify.unverified`（单卡最多一个 `verify.*` 标签，违反触发 `tag.verify_conflict`）；新 stable 标签必须来自 `governance/registries/tags.yaml`，至少一个 `task.*` 与一个 `topic.*`（如 `task.validation`、`topic.precision`）。独立核验入口见 `scripts/knowledge_verify.py`，领域准入门禁见 `scripts/knowledge_scope_gate.py`。
 - 单一来源、单一范围的普通 Concept/Guide 可只填基本字段、明确 scope/sources 与正文；工具可生成最小 claims 草稿供作者核对，缺 scope 保持 `unknown`，不默认 `any`。多版本、硬件观测、API 差异和算子契约保留显式 claims、section 标题锚点、scope（platforms/分支/framework/sdk）、evidence keys、反例/限制；正文写结论和边界，声明只做定位、范围与证据映射，不抄整节；缺口写 `gaps`。
 - 迁移/批量更新：`knowledge_ingest.py plan --input <manifest> --out <dir> --json` 看 counts/conflicts/lint；仅无冲突且 draft 时 `apply`；人工冲突保留本地文本；ingest 不会提升 stable 或写 verified；复杂场景不套用极简声明。
 

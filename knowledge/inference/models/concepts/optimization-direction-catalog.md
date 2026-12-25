@@ -65,6 +65,8 @@ aliases:
 - vLLM compile fusion pass 清单
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: catalog-scope
   kind: doc

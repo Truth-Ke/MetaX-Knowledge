@@ -76,6 +76,8 @@ aliases:
 - autotune
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: tilelang-version-axes
   kind: doc

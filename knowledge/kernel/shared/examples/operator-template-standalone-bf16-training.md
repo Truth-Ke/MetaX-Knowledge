@@ -70,6 +70,8 @@ aliases:
 - cuda-cpp
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 source_paths:
 - kernels.cu
 - build.sh

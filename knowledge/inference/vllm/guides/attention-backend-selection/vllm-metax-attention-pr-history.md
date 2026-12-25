@@ -79,6 +79,8 @@ aliases:
 - vLLM-MetaX attention PR history
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: pr230-block-size
   kind: doc

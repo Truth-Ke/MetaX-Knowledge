@@ -20,8 +20,9 @@ from .loader import (
     sha256_text,
 )
 from .textmatch import expand_code_subtokens
+from .vendors import resolve_card_vendor
 
-INDEX_FORMAT_VERSION = 3
+INDEX_FORMAT_VERSION = 4
 INDEX_REL = Path("artifacts") / "index" / "knowledge.sqlite3"
 POSTING_TOKEN_RE = re.compile(r"[A-Za-z0-9_+./:-]+|[\u4e00-\u9fff]{2,}")
 
@@ -108,7 +109,10 @@ def build_index(root: Path | str | None = None) -> dict:
             CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT);
             CREATE TABLE cards(id TEXT PRIMARY KEY, path TEXT, type TEXT, profile TEXT, domain TEXT,
               technology TEXT, status TEXT, workflow_stage TEXT, support_status TEXT, title TEXT,
-              description TEXT, sha256 TEXT, fm_json TEXT, body TEXT, tags_json TEXT, search_text TEXT);
+              description TEXT, sha256 TEXT, fm_json TEXT, body TEXT, tags_json TEXT, search_text TEXT,
+              vendor TEXT, hardware_binding TEXT);
+            CREATE INDEX idx_cards_vendor ON cards(vendor);
+            CREATE INDEX idx_cards_hw_binding ON cards(hardware_binding);
             CREATE TABLE card_tags(card_id TEXT, tag TEXT);
             CREATE INDEX idx_card_tags_tag ON card_tags(tag);
             CREATE INDEX idx_card_tags_card ON card_tags(card_id);
@@ -131,13 +135,17 @@ def build_index(root: Path | str | None = None) -> dict:
             search_text = _search_text(c)
             posting_count += len(set(POSTING_TOKEN_RE.findall(search_text.lower())))
             tags = [str(t) for t in (fm.get("tags") or [])]
+            vendor_info = resolve_card_vendor(
+                fm, domain=c["domain"], technology=c["technology"], gov=repo.gov
+            )
             cur.execute(
-                "INSERT INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     c["id"], c["rel_path"], c["type"], c["profile"], c["domain"], c["technology"],
                     fm.get("status"), c["workflow_stage"], fm.get("support_status") or "", fm.get("title"),
                     fm.get("description"), c["sha256"], canonical_json(fm), c["body"],
                     canonical_json(tags), search_text,
+                    vendor_info["vendor"], vendor_info["hardware_binding"],
                 ),
             )
             cur.execute("INSERT INTO fulltext VALUES (?,?)", (c["id"], search_text))

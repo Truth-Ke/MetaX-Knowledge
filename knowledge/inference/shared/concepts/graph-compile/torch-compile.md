@@ -71,6 +71,8 @@ aliases:
 - compilation cache
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: compile-cost-model
   kind: doc

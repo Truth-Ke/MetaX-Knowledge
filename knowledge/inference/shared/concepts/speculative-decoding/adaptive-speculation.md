@@ -65,6 +65,8 @@ aliases:
 - 自适应投机（Adaptive Speculation）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

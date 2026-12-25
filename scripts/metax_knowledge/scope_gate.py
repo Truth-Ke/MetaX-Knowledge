@@ -20,11 +20,38 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .loader import load_repo
+from .loader import REPO_ROOT, load_governance, load_repo
+from .vendors import (
+    dynamic_vendor_anchor_regex,
+    load_vendor_plugins,
+    load_vendor_registry,
+    registered_vendors,
+)
 
 SCOPE_GATE_SCHEMA_VERSION = "metax-knowledge.scope_gate.v1"
 
-ALLOWED_DOMAINS = frozenset({"metax", "runtime", "kernel", "inference"})
+BASE_ALLOWED_DOMAINS = frozenset({"runtime", "kernel", "inference"})
+ALLOWED_DOMAINS = BASE_ALLOWED_DOMAINS | {"metax"}
+_DEFAULT_SCOPE_GOV: dict[str, Any] | None = None
+
+
+def _scope_gov(gov: dict[str, Any] | None = None) -> dict[str, Any]:
+    global _DEFAULT_SCOPE_GOV
+    if gov is not None:
+        return gov
+    if _DEFAULT_SCOPE_GOV is None:
+        try:
+            _DEFAULT_SCOPE_GOV = load_governance(REPO_ROOT)
+        except Exception:
+            _DEFAULT_SCOPE_GOV = {"values": {}}
+    return _DEFAULT_SCOPE_GOV
+
+
+def allowed_domains(gov: dict[str, Any] | None = None) -> frozenset[str]:
+    domains = set(BASE_ALLOWED_DOMAINS)
+    for plugin in load_vendor_plugins(_scope_gov(gov)).values():
+        domains.update(plugin.exclusive_domains)
+    return frozenset(domains)
 
 # At least one concrete technical anchor from chip/hardware/runtime, operator/kernel,
 # or inference-framework serving must appear in the card's title/description/aliases/body.
@@ -156,8 +183,12 @@ def evaluate_card_scope(
     fm: dict[str, Any],
     body: str,
     rel_path: str = "",
+    *,
+    gov: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluate whether a card is strictly within MetaX-Knowledge's domain scope."""
+    resolved_gov = _scope_gov(gov)
+    allowed_domain_set = allowed_domains(resolved_gov)
     violations: list[dict[str, str]] = []
     rel = rel_path.replace("\\", "/")
 
@@ -165,10 +196,10 @@ def evaluate_card_scope(
     parts = Path(rel).parts
     if len(parts) >= 2 and parts[0] == "knowledge":
         domain = parts[1]
-        if domain not in ALLOWED_DOMAINS:
+        if domain not in allowed_domain_set:
             violations.append({
                 "rule": "domain.unsupported",
-                "message": f"domain {domain!r} is outside allowed domains {sorted(ALLOWED_DOMAINS)}",
+                "message": f"domain {domain!r} is outside allowed domains {sorted(allowed_domain_set)}",
                 "match": domain,
             })
 
@@ -186,7 +217,11 @@ def evaluate_card_scope(
             if seg not in ("shared", "models", "guides", "concepts", "runbooks", "optimizations", "examples"):
                 anchor_context.append(seg)
     has_topic_tag = any(str(t).strip() in IN_SCOPE_TOPIC_TAGS for t in (fm.get("tags") or []))
-    if fm.get("status") != "draft" and not has_topic_tag and not IN_SCOPE_ANCHOR_RE.search("\n".join(anchor_context)):
+    anchor_text = "\n".join(anchor_context)
+    has_anchor = bool(IN_SCOPE_ANCHOR_RE.search(anchor_text))
+    if not has_anchor:
+        has_anchor = bool(dynamic_vendor_anchor_regex(resolved_gov).search(anchor_text))
+    if fm.get("status") != "draft" and not has_topic_tag and not has_anchor:
         violations.append({
             "rule": "domain.missing_technical_anchor",
             "message": "card has no chip/hardware/runtime, operator/kernel, or inference-framework technical anchor",
@@ -203,10 +238,21 @@ def evaluate_card_scope(
                 "match": m.group(0),
             })
 
-    # 4. Reject standalone non-MetaX vendor dossiers (foreign chips in title/desc with no MetaX anchor).
+    # 4. Reject unregistered foreign multi-chip vendor dossiers when the card is
+    #    not explicitly owned by another registered chip vendor.
     header_text = f"{fm.get('title') or ''}\n{fm.get('description') or ''}"
     foreign_hits = FOREIGN_CHIP_RE.findall(header_text)
-    if len(foreign_hits) >= 2 and not METAX_CONTEXT_RE.search(header_text):
+    declared_vendor = str(fm.get("vendor") or "").strip().lower()
+    registry = load_vendor_registry(resolved_gov)
+    owned_by_other_vendor = (
+        declared_vendor in registered_vendors(resolved_gov)
+        and declared_vendor != registry["default_vendor"]
+    )
+    if (
+        len(foreign_hits) >= 2
+        and not METAX_CONTEXT_RE.search(header_text)
+        and not owned_by_other_vendor
+    ):
         violations.append({
             "rule": "unrelated_domain.non_metax_vendor_dossier",
             "message": f"standalone non-MetaX multi-vendor dossier without MetaX context (matched {foreign_hits[:3]})",
@@ -221,9 +267,15 @@ def evaluate_card_scope(
     }
 
 
-def check_card_scope(rel_path: str, fm: dict[str, Any], body: str) -> dict[str, Any]:
+def check_card_scope(
+    rel_path: str,
+    fm: dict[str, Any],
+    body: str,
+    *,
+    gov: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Compatibility wrapper returning a compact ``{ok, reasons}`` result."""
-    result = evaluate_card_scope(fm, body, rel_path)
+    result = evaluate_card_scope(fm, body, rel_path, gov=gov)
     reasons = [
         f"scope_gate.{v['rule']}: {v['message']}"
         for v in result["violations"]
@@ -252,7 +304,7 @@ def scan_repo_scope(
     results = []
     failed = []
     for card in targets:
-        res = evaluate_card_scope(card["fm"], card["body"], card["rel_path"])
+        res = evaluate_card_scope(card["fm"], card["body"], card["rel_path"], gov=repo.gov)
         res["card_id"] = card["id"]
         results.append(res)
         if not res["ok"]:

@@ -87,6 +87,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 'W4A16: pack_factor=2, group_size>=32 and a power of two, K%32==0, N%2==0. In Python this requires is_blockwise=True and an explicit group_size.'
 - 'BF16 MoE: K%8==0, N%4==0 and mul_weight=true (mctlassEx 0.1.1 selector). mul_routed_weight=False is rejected by the C++ selector.'

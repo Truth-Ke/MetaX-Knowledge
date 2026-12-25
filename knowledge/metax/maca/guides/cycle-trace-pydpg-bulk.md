@@ -65,6 +65,8 @@ aliases:
 - CYCLE_TRACE_PYDPG_BULK_STRICT
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: pydpg-role-and-boundary
   kind: doc

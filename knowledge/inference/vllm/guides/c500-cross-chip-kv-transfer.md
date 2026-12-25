@@ -73,6 +73,8 @@ aliases:
 - 跨芯片 KV 有效字节数
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: cross-chip-pairs-and-byte-formula
   kind: doc

@@ -72,6 +72,8 @@ aliases:
 - 自定义算子 fake
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: custom-op-opaque
   kind: doc

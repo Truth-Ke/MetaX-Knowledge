@@ -64,6 +64,8 @@ aliases:
 - neutral value reduction
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: five-family-test-inputs-and-failures
   kind: doc

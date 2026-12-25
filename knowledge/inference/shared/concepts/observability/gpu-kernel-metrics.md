@@ -60,6 +60,8 @@ aliases:
 - GPU 与内核指标（GPU and Kernel Metrics）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

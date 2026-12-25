@@ -65,6 +65,8 @@ aliases:
 - 视频服务（Video Serving）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

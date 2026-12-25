@@ -15,10 +15,11 @@ python3 .metax-knowledge/bin/knowledge_query.py search --domain kernel --technol
 python3 .metax-knowledge/bin/knowledge_query.py search "mctriton" --platform c500 --json
 python3 .metax-knowledge/bin/knowledge_query.py read kernel/shared/guides/mctriton --json
 
-# 可选草稿补搜：仅明确需要 draft 时显式 --status draft
+# 显式查看 mcTriton API/约束/Inductor 启发式/vLLM-SGLang 排坑/算子设计草稿卡（kernel/mctriton/{apis,guides}）
 python3 .metax-knowledge/bin/knowledge_query.py search --domain kernel --technology mctriton --status draft --json
+python3 .metax-knowledge/bin/knowledge_query.py search "mcTriton wave64 Gluon" --vendor metax --status all --json
 ```
-默认只查 `stable`，不强制 draft；`--platform c500` 匹配 claim 明确支持 c500 或 `any` 的卡，`unknown` 不命中。草稿需显式 `--status draft`。
+默认只查 `stable`，不强制 draft；`--platform c500` 自动推导 `vendor=metax` 并匹配 claim 明确支持 c500 或 `any` 的卡，`unknown` 不命中；`kernel/mctriton/*` 均属 `vendor: metax` + `hardware_binding: vendor_specific`。草稿需显式 `--status draft` 或 `--status all`，引用时须保留 `verify.unverified` 与草稿边界说明。
 
 ## 首搜偏题时
 先查原始编译诊断，再按原语名和布局拆查。相近的 Triton 符号要核对目标后端和版本。 参见[同范围改写与分解查询](../knowledge-query/references/query-refinement.md)。

@@ -62,6 +62,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Shape_ is the warp tile; Policy_ describes lane mapping and owns the arch::Mma operator.
 - PartitionsK/M/N split the warp tile across the CTA; they must divide the tile shapes.

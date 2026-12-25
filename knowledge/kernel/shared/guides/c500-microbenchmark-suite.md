@@ -226,6 +226,8 @@ aliases:
 - global_latency_sweep
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mb-program-inventory
   kind: config

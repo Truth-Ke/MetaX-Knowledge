@@ -19,6 +19,8 @@ updated_at: '2026-12-25'
 local_only: true
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - c550-kernel-host-floor-50us
 - c550-benchmark-noise-attribution

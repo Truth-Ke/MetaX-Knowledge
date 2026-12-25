@@ -54,6 +54,8 @@ aliases:
 - pitfall-hisparse-constraints
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 按 HiSparse 配参数启动被拒：模型不支持、mixed chunk、topk/adaptive、DSPARK non-static、page-size 非 256 或 C4 行宽非 584/1024；DSV4.1 会明确报不支持 HiSparse。
 steps:

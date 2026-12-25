@@ -65,6 +65,8 @@ aliases:
 - GPU 显存规划（GPU Memory Planning）
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: principle
   kind: doc

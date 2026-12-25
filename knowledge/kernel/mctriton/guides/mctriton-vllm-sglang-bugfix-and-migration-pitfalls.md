@@ -15,6 +15,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - vllm sglang triton bugfix pitfalls
 - maca triton migration pitfalls

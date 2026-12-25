@@ -101,6 +101,8 @@ aliases:
 - 优化踩坑库
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: four-stage-loop-and-order
   kind: doc

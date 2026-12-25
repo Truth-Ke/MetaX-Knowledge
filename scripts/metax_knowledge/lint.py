@@ -26,6 +26,13 @@ from .loader import (
     validate_schema,
 )
 from .scope_gate import evaluate_card_scope
+from .vendors import (
+    HARDWARE_BINDINGS,
+    all_allowed_vendors,
+    exclusive_vendor_for_route,
+    load_vendor_registry,
+    vendor_for_platform,
+)
 
 AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 CONFLICT_MARKER_RE = re.compile(r"^(?:<{7}|={7}|>{7})")
@@ -514,7 +521,11 @@ def lint_repo(root: Path | str) -> list[dict]:
             _add(errs, "card.duplicate_id", rel, "id", f"duplicate card id {route['id']}", "调整路径或删除重复卡")
         seen_ids.add(route["id"])
         path_to_id[rel] = route["id"]
-        card = {"id": route["id"], "rel_path": rel, "fm": fm, "body": body, "profile": route["profile"], "path": p}
+        card = {
+            "id": route["id"], "rel_path": rel, "fm": fm, "body": body,
+            "profile": route["profile"], "domain": route["domain"],
+            "technology": route["technology"], "path": p,
+        }
         cards.append(card)
     cards_by_id = {c["id"]: c for c in cards}
     for c in cards:
@@ -526,6 +537,61 @@ def lint_repo(root: Path | str) -> list[dict]:
             for plat in fm["platforms"]:
                 if plat not in platforms_allowed and plat not in ("unknown", "any"):
                     _add(errs, "registry.value", rel, "platforms", f"unknown platform {plat!r}", "使用已登记平台")
+        allowed_vendors = all_allowed_vendors(gov)
+        vendor_registry = load_vendor_registry(gov)
+        shared_vendor = vendor_registry["shared_vendor"]
+        if fm.get("vendor") is not None:
+            vendor_val = fm.get("vendor")
+            if not isinstance(vendor_val, str) or vendor_val.strip().lower() not in allowed_vendors:
+                _add(errs, "registry.value", rel, "vendor",
+                     f"unknown vendor {vendor_val!r}", "使用 vendors.yaml 已登记厂商或 shared")
+        if fm.get("hardware_binding") is not None:
+            binding_val = fm.get("hardware_binding")
+            if not isinstance(binding_val, str) or binding_val.strip().lower() not in HARDWARE_BINDINGS:
+                _add(errs, "registry.value", rel, "hardware_binding",
+                     f"unknown hardware_binding {binding_val!r}", "使用 vendor_specific 或 hardware_agnostic")
+        if status != "deprecated":
+            v_norm = str(fm["vendor"]).strip().lower() if isinstance(fm.get("vendor"), str) else None
+            b_norm = (
+                str(fm["hardware_binding"]).strip().lower()
+                if isinstance(fm.get("hardware_binding"), str) else None
+            )
+            if b_norm == "vendor_specific" and v_norm == shared_vendor:
+                _add(errs, "vendor.binding_mismatch", rel, "hardware_binding",
+                     f"vendor={v_norm!r} cannot use hardware_binding={b_norm!r}",
+                     "shared 卡使用 hardware_agnostic，厂商卡使用 vendor_specific")
+            if b_norm == "hardware_agnostic" and v_norm is not None and v_norm != shared_vendor:
+                _add(errs, "vendor.binding_mismatch", rel, "hardware_binding",
+                     f"vendor={v_norm!r} cannot use hardware_binding={b_norm!r}",
+                     "共享/硬件无关卡使用 vendor=shared 与 hardware_binding=hardware_agnostic")
+            route_vendor = exclusive_vendor_for_route(c["domain"], c["technology"], gov)
+            if route_vendor is not None:
+                route_bad = []
+                if v_norm == shared_vendor:
+                    route_bad.append(f"vendor={v_norm!r}")
+                elif v_norm is not None and v_norm != route_vendor:
+                    route_bad.append(f"vendor={v_norm!r} (requires {route_vendor!r})")
+                if b_norm == "hardware_agnostic":
+                    route_bad.append(f"hardware_binding={b_norm!r}")
+                if route_bad:
+                    _add(errs, "vendor.binding_mismatch", rel, "vendor",
+                         f"vendor-exclusive route {c['domain']}/{c['technology']} requires vendor={route_vendor!r} + vendor_specific; got {', '.join(route_bad)}",
+                         "厂商独占域/技术路径的卡片必须标记对应 vendor 与 vendor_specific")
+            platform_vendors = []
+            for plat in fm.get("platforms") or []:
+                pv = vendor_for_platform(str(plat), gov)
+                if pv:
+                    platform_vendors.append((str(plat), pv))
+            if platform_vendors:
+                owner_set = {pv for _plat, pv in platform_vendors}
+                if v_norm == shared_vendor or b_norm == "hardware_agnostic":
+                    _add(errs, "vendor.binding_mismatch", rel, "vendor",
+                         f"card declares vendor platform(s) {[p for p, _ in platform_vendors]} but vendor={fm.get('vendor')!r}/hardware_binding={fm.get('hardware_binding')!r}",
+                         "含具体厂商平台的卡片应标记对应 vendor 与 vendor_specific")
+                elif v_norm is not None and v_norm != shared_vendor and v_norm not in owner_set:
+                    _add(errs, "vendor.binding_mismatch", rel, "vendor",
+                         f"vendor={v_norm!r} conflicts with platform(s) {[p for p, _ in platform_vendors]} owned by {sorted(owner_set)}",
+                         "令封面 vendor 与平台归属一致")
         if status != "deprecated":
             verify_tags = sorted({
                 str(tag).strip() for tag in (fm.get("tags") or [])
@@ -626,6 +692,11 @@ def lint_repo(root: Path | str) -> list[dict]:
                     _add(errs, "scope.branch", rel, f"claims[{i}].scope.branch", f"invalid branch scope {br!r}", "分支断言必须写明 cr1 或 v0522")
             if scope.get("framework") is not None and scope["framework"] not in values.get("frameworks", []):
                 _add(errs, "registry.value", rel, f"claims[{i}].scope.framework", f"unknown framework {scope['framework']!r}", "使用已登记 framework")
+            if scope.get("vendor") is not None:
+                scope_vendor = scope.get("vendor")
+                if not isinstance(scope_vendor, str) or scope_vendor.strip().lower() not in allowed_vendors:
+                    _add(errs, "registry.value", rel, f"claims[{i}].scope.vendor",
+                         f"unknown scope vendor {scope_vendor!r}", "使用 vendors.yaml 已登记厂商或 shared")
             if "sdk" in scope:
                 sdk_vals = scope["sdk"] if isinstance(scope["sdk"], list) else [scope["sdk"]]
                 for sv in sdk_vals:
@@ -652,7 +723,7 @@ def lint_repo(root: Path | str) -> list[dict]:
                          "保留 local_only 与来源许可元数据；仅未引用 reference 旧 Wiki provenance 元数据可豁免")
                     break
         if status != "deprecated":
-            scope_res = evaluate_card_scope(fm, body, rel)
+            scope_res = evaluate_card_scope(fm, body, rel, gov=gov)
             for sv in scope_res["violations"]:
                 _add(
                     errs,

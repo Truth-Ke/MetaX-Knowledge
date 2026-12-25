@@ -40,6 +40,8 @@ aliases:
 - kernel_event_duration
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mctracer-fields-derivations
   kind: code

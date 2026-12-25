@@ -71,6 +71,8 @@ aliases:
 - c550-wave-208-occupancy-geometry
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - C550 的 104 AP、64 KiB shared、131072×32-bit 寄存器、2048 threads/AP、wave64 与 8 DPC 属 C500 family-inherited 基线；本卡新增的调度行为是 C550-PL 内部经验观测，不是官方架构手册保证。
 - 8-DPC mod-8 别名只在矩形 grid 的线性 CTA 编号、DPC 轮转分配与该 grid 维度满足特定倍数关系时出现；换 SGLang/mcTriton 版本、换 grid 轴序或换芯片后必须先做网格探针，不得把本卡公式当作所有 kernel 的普适规则。

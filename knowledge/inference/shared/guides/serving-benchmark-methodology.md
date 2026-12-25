@@ -50,6 +50,8 @@ aliases:
 - 场景主指标
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: warmup-and-qualification
   kind: doc

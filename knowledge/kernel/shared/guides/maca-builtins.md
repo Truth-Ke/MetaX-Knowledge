@@ -60,6 +60,8 @@ aliases:
 - __builtin_mxc_ldg_b128_bsm_predicator
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: inventory-counts-and-categories
   kind: doc

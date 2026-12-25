@@ -65,6 +65,8 @@ aliases:
 - 验证与接受（Verification & Acceptance）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

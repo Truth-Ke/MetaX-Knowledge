@@ -98,6 +98,8 @@ aliases:
 - hang OOM triage
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: reproduction-signature
   kind: code

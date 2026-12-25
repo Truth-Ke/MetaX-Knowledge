@@ -66,6 +66,8 @@ aliases:
 - 数值质量（Numerical Quality）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

@@ -64,6 +64,8 @@ aliases:
 - 专家并行（Expert Parallelism）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

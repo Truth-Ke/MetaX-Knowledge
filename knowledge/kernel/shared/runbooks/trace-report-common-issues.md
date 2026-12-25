@@ -40,6 +40,8 @@ aliases:
 - mcProfiler try to connect
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - mcProfiler 日志反复 try to connect / Address already in use / Flask 绑定失败或没生成 report JSON
 - CycleTrace JSON 过大、kernel filter 后硬件事件为 0、文件含大量 wave token，或 dur=4 / cat vs name 口径不确定

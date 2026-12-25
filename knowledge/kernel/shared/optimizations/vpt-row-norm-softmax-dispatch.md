@@ -37,6 +37,8 @@ aliases:
 - Persistent Softmax dim 49
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: ppl-layernorm-vpt-and-double-reduce
   kind: doc

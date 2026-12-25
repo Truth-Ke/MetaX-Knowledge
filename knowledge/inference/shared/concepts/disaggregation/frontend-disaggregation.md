@@ -47,6 +47,8 @@ aliases:
 - CPU frontend
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: frontend-cpu-model
   kind: doc

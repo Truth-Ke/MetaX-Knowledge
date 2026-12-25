@@ -49,6 +49,8 @@ aliases:
 - model-pr-history structural overview
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: evidence-boundary-usage
   kind: doc

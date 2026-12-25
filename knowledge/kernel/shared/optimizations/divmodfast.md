@@ -115,6 +115,8 @@ aliases:
 - umulhi
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: algorithm-magic-multiplier
   kind: doc

@@ -37,6 +37,8 @@ aliases:
 - Memory Data Flow Chart
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mcprofiler-field-map
   kind: code

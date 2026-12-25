@@ -15,6 +15,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - mctriton hard constraints guide
 - maca triton warp64 rules

@@ -18,6 +18,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - cu-bridge-cucc-maca-macro-abi
 - cucc vs mxcc 宏与 ABI 对照

@@ -46,6 +46,8 @@ aliases:
 - selected_roof_gap
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: roofline-peaks-formulas
   kind: code

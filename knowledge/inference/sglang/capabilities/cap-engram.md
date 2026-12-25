@@ -57,6 +57,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 support_status: supported
 public_api:
 - SGLANG_ENABLE_DSV41_ENGRAM_HOST_TABLE

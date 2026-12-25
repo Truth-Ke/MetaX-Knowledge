@@ -64,6 +64,8 @@ aliases:
 - 非生成式服务（Non-generation Serving）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

@@ -109,6 +109,8 @@ aliases:
 - jit
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: masked-softmax-row-fp32
   operator: masked-softmax

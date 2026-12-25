@@ -75,6 +75,8 @@ aliases:
 - trace-report TR-COL
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - collect-run 在采集阶段报 TR-COL-005..013，或出现 mcTracer JSON / CycleTrace DPC JSON / mcProfiler JSON / manifest 相关问题
 - 日志出现 Load libpython failed、cannot load python plugin 或 mxobjdump --list-elf exit 127，但 cycle-trace-ng 可能仍返回 0

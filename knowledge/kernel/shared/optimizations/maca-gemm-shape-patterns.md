@@ -61,6 +61,8 @@ aliases:
 - GEMM 调参顺序
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: specialization-order-and-features
   kind: doc

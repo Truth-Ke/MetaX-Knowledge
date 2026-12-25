@@ -66,6 +66,8 @@ aliases:
 - 故障恢复（Failure Recovery）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

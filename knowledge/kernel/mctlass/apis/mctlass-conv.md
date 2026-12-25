@@ -56,6 +56,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Only NHWC (TensorNHWC/TensorNCxHWx) for 2D and NDHWC (TensorNDHWC) for 3D are implemented; the iterators hard-code those coordinate orders.
 - The device wrapper is a template over a kernel type; there is no runtime dispatch. An unsupported OperatorClass/IteratorAlgorithm/StrideSupport/Stages combination falls to the primary template and fails to compile.

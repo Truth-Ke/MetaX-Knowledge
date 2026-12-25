@@ -21,6 +21,8 @@ sources:
   resource: sources/observations/obs-c500-mcoplib-rmsnorm-rope-20261218.yaml
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: rope-bf16-pass
   kind: experiment

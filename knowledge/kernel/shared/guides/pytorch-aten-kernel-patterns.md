@@ -44,6 +44,8 @@ aliases:
 - torch kernel patterns
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: cudaloops-elementwise-patterns
   kind: doc

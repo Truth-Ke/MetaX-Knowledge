@@ -64,6 +64,8 @@ aliases:
 - CPU 调度路径（CPU Scheduler Path）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

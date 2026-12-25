@@ -44,6 +44,8 @@ aliases:
 - pitfall-sbo-device-whitelist
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - '开启 SBO 后服务可启动，但首个 forward 抛 ValueError: Current sbo only support C550/C500；设备名非白名单精确字符串（C600U/OAM/vGPU 等）时出现。'
 steps:

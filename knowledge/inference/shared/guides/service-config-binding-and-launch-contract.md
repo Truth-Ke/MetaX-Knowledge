@@ -64,6 +64,8 @@ aliases:
 - /proc 端口归属证明
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: launch-plan-extra-args
   kind: code

@@ -74,6 +74,8 @@ aliases:
 - 64_64_64 MMA 参数顺序
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: doc-b-first-evidence
   kind: doc

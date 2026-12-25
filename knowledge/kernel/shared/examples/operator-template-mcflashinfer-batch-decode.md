@@ -66,6 +66,8 @@ aliases:
 - cuda-cpp
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 source_paths:
 - csrc/batch_decode.cu
 - include/flashinfer/attention/decode.cuh

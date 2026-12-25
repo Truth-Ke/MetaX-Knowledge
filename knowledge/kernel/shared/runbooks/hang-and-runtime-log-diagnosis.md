@@ -75,6 +75,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 进程异常 Hang 住或长时间无进展，需要保留进程现场（mx-smi --show-process 可见 pid）
 - 运行期日志出现 EID（如 0x2102 shader exception illegal_inst）或 SYSTEM ERROR（SMP c2p response invalid）

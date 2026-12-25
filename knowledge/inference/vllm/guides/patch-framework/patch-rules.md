@@ -57,6 +57,8 @@ aliases:
 - vllm_metax patch decorator
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: api-modes
   kind: code

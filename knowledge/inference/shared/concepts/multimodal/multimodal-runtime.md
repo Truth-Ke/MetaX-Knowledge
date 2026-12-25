@@ -61,6 +61,8 @@ aliases:
 - EPD
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: mm-runtime-model
   kind: doc

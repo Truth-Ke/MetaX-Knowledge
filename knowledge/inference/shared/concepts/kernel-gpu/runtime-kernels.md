@@ -59,6 +59,8 @@ aliases:
 - 运行时内核
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: runtime-kernel-launch-model
   kind: doc

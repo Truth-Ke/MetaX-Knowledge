@@ -65,6 +65,8 @@ aliases:
 - api-mctlass-example-dense-gemm
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Dense use requires problem_count=1 and a single problem in host_problem_sizes; multi-group scheduling is not exercised.
 - 'Layouts are fixed by the specialization: A RowMajor (M,K), B ColumnMajor logical (K,N) stored (N,K) row-major, C/D RowMajor (M,N). Any other layout selects the empty primary MacaMmaMultistage and the example''s static_assert fails.'

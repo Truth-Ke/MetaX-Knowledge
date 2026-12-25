@@ -361,7 +361,7 @@ def promote_online_to_offline_draft(
         fm[field] = default_profile_values.get(field, "")
     if local_only:
         fm["local_only"] = True
-    scope_res = evaluate_card_scope(fm, body, rel_card)
+    scope_res = evaluate_card_scope(fm, body, rel_card, gov=gov)
     if not scope_res["ok"]:
         first_v = scope_res["violations"][0]
         raise KnowledgeError(

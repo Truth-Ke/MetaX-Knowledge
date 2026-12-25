@@ -111,6 +111,8 @@ aliases:
 - COMPARE_COMPLETED_EVIDENCE_ONLY
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: offline-dump-doc
   kind: doc

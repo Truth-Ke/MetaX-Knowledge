@@ -88,6 +88,8 @@ aliases:
 - mcTlass 精度检查
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - Status::kSuccess, can_implement==kSuccess and a successful launch only mean the launch was accepted; they do not prove that an MMA or epilogue specialization executed and finished writing correct values.
 - Per the fixed old Wiki audit of SDK 3.8.2.6 headers, unmatched tile/layout/dtype in the SDK-only Maca* template families (MacaMmaMultistage, MacaEpilogueNormalDirectStore, MacaGroupMmaMultistage, MacaGroupGemmEpilogueDirectStore, contiguous/masked grouped Maca primaries) selects empty primary Mma or epilogue templates; output may stay stale or expose uninitialized accumulators. Generic MmaMultistage primary is recorded as a complete generic implementation, not a stub. This is a recorded header-audit conclusion, not an offline re-read or a blanket rule for every SDK/template.

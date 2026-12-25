@@ -66,6 +66,8 @@ aliases:
 - KV memory budget
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: memory-capacity-bandwidth
   kind: doc

@@ -54,6 +54,8 @@ aliases:
 - symmetric memory
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: primitives-table
   kind: doc

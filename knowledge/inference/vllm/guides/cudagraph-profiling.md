@@ -86,6 +86,8 @@ aliases:
 - mx-smi 选卡
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: c500-profiling-env
   kind: config

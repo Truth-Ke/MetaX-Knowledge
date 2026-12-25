@@ -47,6 +47,8 @@ aliases:
 - prefix tree leaf eviction lock ref
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: generic-invariant
   kind: code

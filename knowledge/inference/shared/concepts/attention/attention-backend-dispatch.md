@@ -46,6 +46,8 @@ aliases:
 - prefill/decode backend split
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: dispatch-model
   kind: doc

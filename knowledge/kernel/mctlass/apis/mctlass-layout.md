@@ -69,6 +69,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - TensorOp layouts encode both element order and shared-memory swizzle; they are not interchangeable with row/column major.
 - In the sm75 header, congruous and crosswise share one operator(); the Crosswise template value sets kFactor and hence TileShape (8x8 vs 8x4), not a different formula. Distinct 64b/128b/128x4 swizzles live in the sm70 and sm80 headers.

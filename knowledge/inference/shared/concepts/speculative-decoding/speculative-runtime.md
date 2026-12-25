@@ -66,6 +66,8 @@ aliases:
 - 投机运行时（Speculative Runtime）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

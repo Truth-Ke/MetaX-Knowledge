@@ -65,6 +65,8 @@ aliases:
 - pitfall-pd-swa-mismatch
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - PD 建链后会话被拒，报 SWA/state item length mismatch for paired/positional entries；常见于 P 端未设 SGLANG_PD_PEER_SPECULATIVE_NUM_DRAFT_TOKENS（默认 5）与 decode 的 num-draft-tokens 不匹配。
 steps:

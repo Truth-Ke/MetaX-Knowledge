@@ -351,6 +351,8 @@ aliases:
 - Qwen3-Reranker history
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: qwen-coverage
   kind: doc

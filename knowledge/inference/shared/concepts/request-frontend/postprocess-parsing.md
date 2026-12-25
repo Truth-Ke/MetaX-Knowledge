@@ -65,6 +65,8 @@ aliases:
 - 后处理与解析（Postprocess and Parsing）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

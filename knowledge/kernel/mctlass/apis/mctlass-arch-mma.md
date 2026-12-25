@@ -60,6 +60,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - ArchTag (Sm50..Sm86) is a CUTLASS-shaped template policy, not a MetaX chip model.
 - MacaMma defaults Arch_ to Sm80; the Sm80 int8 and float specializations are xcore-1000-only in the SDK. With the default Arch_ they compile and execute nothing on xcore-1500/1501/1600.

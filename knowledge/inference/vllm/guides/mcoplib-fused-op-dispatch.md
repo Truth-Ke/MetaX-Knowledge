@@ -34,6 +34,8 @@ aliases:
 - vllm_metax pass-through
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: mcoplib-int8-fused-op-family
   kind: doc

@@ -176,6 +176,8 @@ aliases:
 - C500 bank GVM BSM
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: cs-resource-model
   kind: doc

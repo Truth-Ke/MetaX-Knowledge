@@ -64,6 +64,8 @@ aliases:
 - 视觉服务（Vision Serving）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

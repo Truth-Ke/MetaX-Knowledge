@@ -62,6 +62,8 @@ aliases:
 - 缓存与状态指标（Cache and State Metrics）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

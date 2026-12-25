@@ -99,6 +99,8 @@ aliases:
 - hyp-c550-fp4
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 support_status: unknown
 claims:
 - id: kw-c550-fp4-gap

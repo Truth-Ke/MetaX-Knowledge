@@ -81,6 +81,8 @@ aliases:
 - autotune
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: branch-axes
   kind: code

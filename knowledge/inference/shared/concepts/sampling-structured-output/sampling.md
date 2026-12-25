@@ -84,6 +84,8 @@ aliases:
 - 采样（Sampling）
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: principle
   kind: doc

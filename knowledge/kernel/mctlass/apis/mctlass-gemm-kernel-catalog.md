@@ -70,6 +70,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 'This is a type-level catalog: kernel classes have no runtime dispatch. The Mma/Epilogue/ArchTag template arguments choose the algorithm and dtype at compile time.'
 - A path marked P is byte-identical in the public tree and the installed SDK (whitespace-only differences are called out); a path marked S exists only in SDK-3.8.2.6/include. Always build against the SDK headers.

@@ -58,6 +58,8 @@ aliases:
 - 单遍双规约
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: vpt-two-semantics
   kind: doc

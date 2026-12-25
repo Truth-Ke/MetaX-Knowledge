@@ -76,6 +76,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: contract-causal-conv1d
   operator: causal_conv1d

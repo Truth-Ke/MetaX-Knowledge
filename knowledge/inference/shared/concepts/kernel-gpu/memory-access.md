@@ -59,6 +59,8 @@ aliases:
 - 访存优化
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: memaccess-model
   kind: doc

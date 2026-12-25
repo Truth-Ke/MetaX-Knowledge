@@ -101,6 +101,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: contract-vocab-parallel-embedding
   operator: vocab_parallel_embedding

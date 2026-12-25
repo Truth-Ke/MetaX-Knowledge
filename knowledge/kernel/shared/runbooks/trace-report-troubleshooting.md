@@ -39,6 +39,8 @@ aliases:
 - trace-report 排错
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 'collect-run 返回非零并出现 [TR-*]、cause_code、last_stderr、failed_stage 或 log: 路径'
 - 不确定错误属于 TR-PF / TR-SSH / TR-TGT / TR-COL / TR-SYNC / TR-RUN / TR-ART / TR-CMP 哪一族

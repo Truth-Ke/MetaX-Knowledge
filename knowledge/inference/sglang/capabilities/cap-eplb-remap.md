@@ -44,6 +44,8 @@ aliases:
 - cap-eplb-remap
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 support_status: unknown
 public_api: []
 constraints:

@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from .vendors import default_vendor_registry
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = "metax-knowledge.cli.v1"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -210,6 +212,13 @@ def load_governance(root: Path) -> dict:
     profiles = yaml.safe_load((base / "profiles" / "cards.yaml").read_text(encoding="utf-8"))["profiles"]
     routes = yaml.safe_load((base / "registries" / "routes.yaml").read_text(encoding="utf-8"))["routes"]
     values = yaml.safe_load((base / "registries" / "values.yaml").read_text(encoding="utf-8"))
+    vendors_path = base / "registries" / "vendors.yaml"
+    if vendors_path.is_file():
+        vendors = yaml.safe_load(vendors_path.read_text(encoding="utf-8")) or {}
+        if not isinstance(vendors, dict) or not isinstance(vendors.get("vendors"), dict):
+            raise KnowledgeError("governance.vendors", "governance/registries/vendors.yaml vendors must be a mapping", hint="修复受控厂商注册表")
+    else:
+        vendors = default_vendor_registry(values if isinstance(values, dict) else {})
     tags_path = base / "registries" / "tags.yaml"
     tags = {}
     if tags_path.is_file():
@@ -221,7 +230,7 @@ def load_governance(root: Path) -> dict:
         p.stem.replace(".schema", ""): json.loads(p.read_text(encoding="utf-8"))
         for p in sorted((base / "schemas").glob("*.json"))
     }
-    return {"profiles": profiles, "routes": routes, "values": values, "tags": tags, "schemas": schemas}
+    return {"profiles": profiles, "routes": routes, "values": values, "vendors": vendors, "tags": tags, "schemas": schemas}
 
 
 def route_for_rel(rel: str, gov: dict) -> dict | None:

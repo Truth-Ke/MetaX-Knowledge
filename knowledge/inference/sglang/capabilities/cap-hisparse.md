@@ -50,6 +50,8 @@ aliases:
 - cap-hisparse
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 support_status: supported
 public_api:
 - --enable-hisparse

@@ -60,6 +60,8 @@ aliases:
 - 令牌分发
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: dispatch-layout-model
   kind: doc

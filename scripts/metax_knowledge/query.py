@@ -33,6 +33,14 @@ from .textmatch import (
     score_fields_detailed,
 )
 from .verify import UNVERIFIED_WARNING, VERIFICATION_SCORE_MULT, card_verification_level
+from .vendors import (
+    HARDWARE_BINDINGS,
+    all_allowed_vendors,
+    load_vendor_registry,
+    resolve_card_vendor,
+    vendor_for_platform,
+    vendor_matches,
+)
 
 SCHEMA_VERSION = "metax-knowledge.cli.v1"
 LOCAL_ONLY_WARNING = (
@@ -45,7 +53,7 @@ LEVEL_RANK = {
     "description": 3, "candidate": 3, "constraints": 4, "id": 4,
     "operator_usage": 5, "body": 5, None: 6,
 }
-SCOPE_FILTER_KEYS = ("platform", "branch", "framework", "sdk", "commit")
+SCOPE_FILTER_KEYS = ("platform", "branch", "framework", "sdk", "commit", "vendor")
 DRAFT_ALL_SCORE_MULT = 0.85
 DRAFT_HINT_TOP_SCORE = 0.25
 DRAFT_HINT_SCORE = 0.20
@@ -135,6 +143,29 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         if not SHA_PREFIX_RE.match(val):
             raise KnowledgeError("arg.invalid_commit", f"invalid commit filter: {val}", hint="使用 7–40 位小写十六进制 SHA", exit_code=2)
         out["commit"] = val
+    if raw.get("vendor") is not None:
+        val = str(raw["vendor"]).strip().lower()
+        allowed_vendors = all_allowed_vendors(repo.gov)
+        if val not in allowed_vendors:
+            raise KnowledgeError(
+                "arg.unknown_vendor",
+                f"unknown vendor: {val}",
+                hint=f"已登记厂商：{', '.join(sorted(allowed_vendors))}",
+                exit_code=2,
+            )
+        out["vendor"] = val
+    if raw.get("hardware_binding") is not None:
+        val = str(raw["hardware_binding"]).strip().lower()
+        if val not in HARDWARE_BINDINGS:
+            raise KnowledgeError(
+                "arg.unknown_hardware_binding",
+                f"unknown hardware_binding: {val}",
+                hint=f"可用：{', '.join(HARDWARE_BINDINGS)}",
+                exit_code=2,
+            )
+        out["hardware_binding"] = val
+    if raw.get("vendor_only"):
+        out["vendor_only"] = True
     if raw.get("tags") is not None or raw.get("tag") is not None:
         raw_tags = raw.get("tags") if raw.get("tags") is not None else raw.get("tag")
         if isinstance(raw_tags, str):
@@ -174,7 +205,7 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         out["strict"] = True
     status_view = raw.get("status") or "stable"
     out["status"] = normalize_status(status_view)
-    if not allow_empty and not any(k in out for k in ("query", "domain", "technology", "profile", "platform", "branch", "framework", "sdk", "commit", "operator", "contracts", "tags")):
+    if not allow_empty and not any(k in out for k in ("query", "domain", "technology", "profile", "platform", "branch", "framework", "sdk", "commit", "operator", "contracts", "tags", "vendor", "hardware_binding", "vendor_only")):
         raise KnowledgeError("arg.empty_query", "search requires text or at least one filter", hint="提供 query 或 --domain/--platform/--operator/--tag 等过滤条件", exit_code=2)
     return out
 
@@ -437,7 +468,61 @@ def _row_tags(row) -> set[str]:
     return {str(tag).casefold() for tag in values}
 
 
-def _row_passes_metadata(row, filters: dict, required_tags: set[str], status_filter: str) -> bool:
+def _row_vendor_binding(row, gov=None) -> tuple[str, str]:
+    """Read indexed vendor metadata, falling back to deterministic resolution."""
+    row_get = row.get if hasattr(row, "get") else (lambda _key, _default=None: None)
+    vendor = str(row_get("vendor") or "").strip().lower()
+    binding = str(row_get("hardware_binding") or "").strip().lower()
+    if vendor and binding:
+        return vendor, binding
+    fm = _j(row_get("fm_json")) or {}
+    resolved = resolve_card_vendor(
+        fm if isinstance(fm, dict) else {},
+        domain=str(row_get("domain") or ""),
+        technology=str(row_get("technology") or ""),
+        gov=gov,
+    )
+    return (
+        vendor or resolved["vendor"],
+        binding or resolved["hardware_binding"],
+    )
+
+
+def _effective_vendor_filter(filters: dict, gov) -> str | None:
+    if filters.get("vendor"):
+        return str(filters["vendor"]).strip().lower()
+    if filters.get("platform"):
+        return vendor_for_platform(str(filters["platform"]), gov)
+    return None
+
+
+def _hardware_binding_filter(filters: dict) -> str | None:
+    if filters.get("hardware_binding"):
+        return str(filters["hardware_binding"]).strip().lower()
+    if filters.get("vendor_only"):
+        return "vendor_specific"
+    return None
+
+
+def _row_passes_vendor(row, filters: dict, gov) -> bool:
+    requested_vendor = _effective_vendor_filter(filters, gov)
+    hardware_binding = _hardware_binding_filter(filters)
+    vendor_only = bool(filters.get("vendor_only"))
+    if not requested_vendor and not hardware_binding and not vendor_only:
+        return True
+    card_vendor, card_binding = _row_vendor_binding(row, gov)
+    shared_vendor = load_vendor_registry(gov)["shared_vendor"]
+    return vendor_matches(
+        card_vendor,
+        card_binding,
+        requested_vendor=requested_vendor,
+        hardware_binding_filter=hardware_binding,
+        include_shared=not vendor_only,
+        shared_vendor=shared_vendor,
+    )
+
+
+def _row_passes_metadata(row, filters: dict, required_tags: set[str], status_filter: str, *, gov=None) -> bool:
     if not _visible(row, status_filter):
         return False
     if "domain" in filters and row["domain"] != filters["domain"]:
@@ -447,6 +532,8 @@ def _row_passes_metadata(row, filters: dict, required_tags: set[str], status_fil
     if "profile" in filters and row["profile"] != filters["profile"]:
         return False
     if required_tags and not required_tags <= _row_tags(row):
+        return False
+    if not _row_passes_vendor(row, filters, gov):
         return False
     return True
 
@@ -538,7 +625,7 @@ def _search_core(
     # QueryPlan corpus statistics only see the filtered visible subset.
     filtered_rows = []
     for row in cards_rows:
-        if not _row_passes_metadata(row, filters, required_tags, status_filter):
+        if not _row_passes_metadata(row, filters, required_tags, status_filter, gov=repo.gov):
             continue
         ex = _match_active_exclusion(row, exclusions, scope_filters, repo)
         if ex is not None:
@@ -751,10 +838,13 @@ def _search_core(
             else:
                 basis = (["tag"] if filters.get("tags") else []) + ["filter"]
             exact_flag = False
+        row_vendor, row_binding = _row_vendor_binding(row, repo.gov)
         hits.append({
             "id": row["id"],
             "title": row["title"],
             "status": row["status"],
+            "vendor": row_vendor,
+            "hardware_binding": row_binding,
             "local_only": local_only,
             "distribution_scope": "local_only" if local_only else "normal",
             "verification_level": verification_level,
@@ -882,8 +972,9 @@ def _check_expect_sha(row, expect_sha256: str | None) -> None:
         raise KnowledgeError("snapshot_changed", f"card content changed: expected {expect_sha256}, actual {row['sha256']}", hint="重新搜索并读取当前内容", exit_code=6)
 
 
-def _read_card(row, bundle: dict) -> dict:
+def _read_card(row, bundle: dict, *, gov=None) -> dict:
     cid = row["id"]
+    row_vendor, row_binding = _row_vendor_binding(row, gov)
     fm_claims = {str(c.get("id")): c for c in (bundle["fm"].get("claims") or []) if isinstance(c, dict)}
     matched, unmatched, claims_out = [], [], []
     for cl in bundle["claims"]:
@@ -904,6 +995,8 @@ def _read_card(row, bundle: dict) -> dict:
         "id": cid,
         "path": row["path"],
         "status": row["status"],
+        "vendor": row_vendor,
+        "hardware_binding": row_binding,
         "local_only": local_only,
         "distribution_scope": "local_only" if local_only else "normal",
         "verification_level": verification_level,
@@ -926,7 +1019,7 @@ def cmd_read(root: Path, ref: str, status: str | None = None, expect_sha256: str
         cid = _resolve_visible(con, repo, ref, status_filter)
         row = _rows(con, "SELECT * FROM cards WHERE id=?", (cid,))[0]
         _check_expect_sha(row, expect_sha256)
-        return _read_card(row, _card_bundle(con, row))
+        return _read_card(row, _card_bundle(con, row), gov=repo.gov)
     finally:
         con.close()
 
@@ -1034,7 +1127,7 @@ def cmd_matrix(
         exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
         candidates = []
         for row in _rows(con, "SELECT * FROM cards WHERE type='Capability' ORDER BY id"):
-            if not _row_passes_metadata(row, filters, required_tags, status_filter):
+            if not _row_passes_metadata(row, filters, required_tags, status_filter, gov=repo.gov):
                 continue
             if _match_active_exclusion(row, exclusions, scope_filters, repo) is not None:
                 continue
@@ -1077,8 +1170,11 @@ def cmd_matrix(
                 {"key": r["source_key"], "snapshot": r["snapshot"], "observation": r["observation"], "verification": r["verification_status"]}
                 for r in bundle["source_refs"]
             ]
+            row_vendor, row_binding = _row_vendor_binding(row, repo.gov)
             rows_out.append({
                 "id": row["id"],
+                "vendor": row_vendor,
+                "hardware_binding": row_binding,
                 "support_status": fm.get("support_status"),
                 "scope": scopes,
                 "public_api": fm.get("public_api") or [],
@@ -1130,7 +1226,7 @@ def _discover_core(
     exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
     base_rows = []
     for row in rows:
-        if not _row_passes_metadata(row, filters, required_tags, status_filter):
+        if not _row_passes_metadata(row, filters, required_tags, status_filter, gov=repo.gov):
             continue
         if _match_active_exclusion(row, exclusions, scope_filters, repo) is not None:
             continue
@@ -1195,12 +1291,15 @@ def _discover_core(
                 continue
         matched.append((row, bundle, scope_filters))
     domains, techs, profiles, types, raw_statuses, stages = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
-    platforms, branches = Counter(), Counter()
+    platforms, branches, vendors, hardware_bindings = Counter(), Counter(), Counter(), Counter()
     unknown_platform_cards = unknown_branch_cards = 0
     local_only_cards = 0
     for row, bundle, scope_filters in matched:
         if bundle["fm"].get("local_only") is True:
             local_only_cards += 1
+        row_vendor, row_binding = _row_vendor_binding(row, repo.gov)
+        vendors[row_vendor] += 1
+        hardware_bindings[row_binding] += 1
         domains[row["domain"]] += 1
         techs[row["technology"]] += 1
         profiles[row["profile"]] += 1
@@ -1235,6 +1334,8 @@ def _discover_core(
         "workflow_stages": dict(sorted(stages.items())),
         "platforms": dict(sorted(platforms.items())),
         "branches": dict(sorted(branches.items())),
+        "vendors": dict(sorted(vendors.items())),
+        "hardware_bindings": dict(sorted(hardware_bindings.items())),
         "unknown": {"platform_cards": unknown_platform_cards, "branch_cards": unknown_branch_cards},
         "local_only_cards": local_only_cards,
         "status_view": status_filter,
@@ -1383,7 +1484,7 @@ class QueryBatch:
         cid = _resolve_visible(self._con, self._repo, ref, status_filter)
         row = self._rows_by_id[cid]
         _check_expect_sha(row, expect_sha256)
-        return _read_card(row, self._bundles[cid])
+        return _read_card(row, self._bundles[cid], gov=self._repo.gov)
 
     def verify(self) -> None:
         self._ensure_open()

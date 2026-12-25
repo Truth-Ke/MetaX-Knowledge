@@ -103,6 +103,8 @@ aliases:
 - 64_64_64 模板 32x32x16
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: template-landscape
   kind: doc

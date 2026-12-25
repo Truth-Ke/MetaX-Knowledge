@@ -47,6 +47,8 @@ aliases:
 - LPM HRRN shortest-prefill-first
 platforms:
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: policy-set
   kind: code

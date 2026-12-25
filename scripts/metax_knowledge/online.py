@@ -9,11 +9,18 @@ import re
 import sqlite3
 from pathlib import Path
 
-from .loader import KnowledgeError, canonical_json, resolve_knowledge_root
+from .loader import REPO_ROOT, KnowledgeError, canonical_json, load_governance, resolve_knowledge_root
 from .query import DRAFT_HINT_LIMIT, QueryBatch
 from .scope import SCOPE_FIELDS, canonical_scope_value, query_scope_match, scope_applies
 from .textmatch import QueryPlan, score_fields
 from .trace import utcnow
+from .vendors import (
+    HARDWARE_BINDINGS,
+    all_allowed_vendors,
+    load_vendor_registry,
+    vendor_for_platform,
+    vendor_matches,
+)
 
 UNIFIED_SCHEMA = "metax-knowledge.unified-query.v1"
 ONLINE_STATUSES = (
@@ -831,6 +838,43 @@ def list_entries(
         con.close()
 
 
+_DEFAULT_ONLINE_GOV: dict | None = None
+
+
+def _default_online_gov() -> dict:
+    global _DEFAULT_ONLINE_GOV
+    if _DEFAULT_ONLINE_GOV is None:
+        try:
+            _DEFAULT_ONLINE_GOV = load_governance(REPO_ROOT)
+        except Exception:
+            _DEFAULT_ONLINE_GOV = {}
+    return _DEFAULT_ONLINE_GOV
+
+
+def _online_vendor_matches(item: dict, filters: dict, gov: dict) -> bool:
+    """Apply vendor isolation to an Online entry using its platform inference."""
+    requested_vendor = filters.get("vendor")
+    if not requested_vendor and filters.get("platform"):
+        requested_vendor = vendor_for_platform(filters["platform"], gov)
+    hardware_binding = filters.get("hardware_binding")
+    vendor_only = bool(filters.get("vendor_only"))
+    if not requested_vendor and not hardware_binding and not vendor_only:
+        return True
+    shared_vendor = load_vendor_registry(gov)["shared_vendor"]
+    entry_platform = item.get("platform")
+    owner = vendor_for_platform(entry_platform, gov) if entry_platform else None
+    entry_vendor = owner or shared_vendor
+    entry_binding = "vendor_specific" if owner else "hardware_agnostic"
+    return vendor_matches(
+        entry_vendor,
+        entry_binding,
+        requested_vendor=requested_vendor,
+        hardware_binding_filter=hardware_binding or ("vendor_specific" if vendor_only else None),
+        include_shared=not vendor_only,
+        shared_vendor=shared_vendor,
+    )
+
+
 def search_online(
     query: str | None = None,
     *,
@@ -845,6 +889,10 @@ def search_online(
     allow_approximate: bool = False,
     limit: int = 8,
     knowledge_home: Path | str | None = None,
+    vendor: str | None = None,
+    hardware_binding: str | None = None,
+    vendor_only: bool = False,
+    gov: dict | None = None,
 ) -> list[dict]:
     """Search active Online Knowledge entries using scope/kind filtering + textmatch scoring."""
     con = open_online_db_readonly(knowledge_home)
@@ -875,8 +923,17 @@ def search_online(
         "branch": branch,
     }
     plan = QueryPlan(query, texts=None) if (query and query.strip()) else None
+    resolved_gov = gov if gov is not None else _default_online_gov()
+    vendor_filters = {
+        "vendor": str(vendor).strip().lower() if vendor else None,
+        "platform": platform,
+        "hardware_binding": str(hardware_binding).strip().lower() if hardware_binding else None,
+        "vendor_only": bool(vendor_only),
+    }
     scored: list[tuple[float, str, str, dict]] = []
     for item in candidates:
+        if not _online_vendor_matches(item, vendor_filters, resolved_gov):
+            continue
         matched, scope_match, difference, missing, exact_hits = query_scope_match(
             {field: item.get(field) for field in SCOPE_FIELDS},
             query_scope,
@@ -1244,6 +1301,10 @@ def _search_layers_once(
     warnings: list[str],
     tags: list[str] | None = None,
     draft_hints: list[dict] | None = None,
+    vendor: str | None = None,
+    hardware_binding: str | None = None,
+    vendor_only: bool = False,
+    gov: dict | None = None,
 ) -> tuple[list[dict], list[dict], bool, bool]:
     offline_hits: list[dict] = []
     online_hits: list[dict] = []
@@ -1264,6 +1325,9 @@ def _search_layers_once(
                     "branch": branch,
                     "tags": list(tags) if tags else None,
                     "status": "stable",
+                    "vendor": vendor,
+                    "hardware_binding": hardware_binding,
+                    "vendor_only": True if vendor_only else None,
                 }.items()
                 if v
             }
@@ -1304,6 +1368,10 @@ def _search_layers_once(
                     allow_approximate=allow_approximate,
                     limit=limit,
                     knowledge_home=knowledge_home,
+                    vendor=vendor,
+                    hardware_binding=hardware_binding,
+                    vendor_only=vendor_only,
+                    gov=gov,
                 )
                 online_available = True
             except (OSError, sqlite3.Error) as exc:
@@ -1333,9 +1401,37 @@ def unified_search(
     knowledge_home: Path | str | None = None,
     apply_exclusions: bool | None = None,
     tags: list[str] | None = None,
+    vendor: str | None = None,
+    hardware_binding: str | None = None,
+    vendor_only: bool = False,
 ) -> dict:
     """Unified read-only retrieval across Offline (stable) and Online Knowledge."""
     warnings: list[str] = []
+    vendor = str(vendor).strip().lower() if vendor is not None else None
+    hardware_binding = (
+        str(hardware_binding).strip().lower() if hardware_binding is not None else None
+    )
+    vendor_only = bool(vendor_only)
+    if hardware_binding is not None and hardware_binding not in HARDWARE_BINDINGS:
+        raise KnowledgeError(
+            "arg.unknown_hardware_binding",
+            f"unknown hardware_binding: {hardware_binding}",
+            hint=f"可用：{', '.join(HARDWARE_BINDINGS)}",
+            exit_code=2,
+        )
+    resolved_gov: dict | None = None
+    try:
+        candidate_root, _ = resolve_knowledge_root(str(knowledge_root) if knowledge_root else None)
+        resolved_gov = load_governance(candidate_root)
+    except Exception:
+        resolved_gov = _default_online_gov()
+    if vendor is not None and vendor not in all_allowed_vendors(resolved_gov):
+        raise KnowledgeError(
+            "arg.unknown_vendor",
+            f"unknown vendor: {vendor}",
+            hint=f"已登记厂商：{', '.join(sorted(all_allowed_vendors(resolved_gov)))}",
+            exit_code=2,
+        )
     query_scope = {
         "platform": platform,
         "sdk": sdk,
@@ -1391,6 +1487,10 @@ def unified_search(
             warnings=warnings,
             tags=tags,
             draft_hints=draft_hints,
+            vendor=vendor,
+            hardware_binding=hardware_binding,
+            vendor_only=vendor_only,
+            gov=resolved_gov,
         )
         if include_offline and exclusions:
             offline_hits = _filter_offline_exclusions(
@@ -1427,6 +1527,10 @@ def unified_search(
                     warnings=warnings,
                     tags=tags,
                     draft_hints=draft_hints,
+                    vendor=vendor,
+                    hardware_binding=hardware_binding,
+                    vendor_only=vendor_only,
+                    gov=resolved_gov,
                 )
                 if include_offline and exclusions:
                     term_offline = _filter_offline_exclusions(

@@ -97,6 +97,8 @@ aliases:
 - CPU FP32 参考 top5_overlap
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: porting-matrix-c500
   kind: doc

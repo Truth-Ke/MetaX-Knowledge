@@ -24,6 +24,8 @@ aliases:
 - CompressedTensorsW8A8Int8 monkey patch
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: w8a8-class-chain-and-hooks
   kind: doc

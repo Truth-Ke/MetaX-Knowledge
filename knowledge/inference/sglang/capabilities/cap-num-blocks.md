@@ -41,6 +41,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 support_status: unknown
 public_api:
 - SGLANG_DEEPEP_LL_COMBINE_SEND_NUM_SMS

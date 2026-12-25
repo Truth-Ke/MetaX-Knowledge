@@ -96,6 +96,8 @@ aliases:
 - C500 三 profiler 对齐
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: bmm-k1-broadcast-boundary
   kind: doc

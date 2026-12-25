@@ -97,6 +97,8 @@ aliases:
 - repetition presence frequency min_new_tokens
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: transform-order
   kind: code

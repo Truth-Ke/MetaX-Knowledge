@@ -68,6 +68,8 @@ aliases:
 - 权重量化（Weight Quantization）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

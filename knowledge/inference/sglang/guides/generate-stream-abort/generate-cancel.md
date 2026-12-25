@@ -58,6 +58,8 @@ aliases:
 - generate SSE disconnect abort
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: stream-contract
   kind: code

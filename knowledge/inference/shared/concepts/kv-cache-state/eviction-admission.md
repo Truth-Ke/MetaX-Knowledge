@@ -53,6 +53,8 @@ aliases:
 - LRU/SLRU/TLRU
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: evict-semantics
   kind: doc

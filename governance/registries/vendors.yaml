@@ -1,0 +1,49 @@
+schema_version: metax-knowledge.vendors.v1
+default_vendor: metax
+shared_vendor: shared
+hardware_bindings:
+  - vendor_specific
+  - hardware_agnostic
+vendors:
+  metax:
+    display_name: MetaX (沐曦)
+    platforms: [c500, c550, c600u]
+    exclusive_domains: [metax]
+    exclusive_technologies: [maca, mctlass, mctriton]
+    sdks: ["3.8.2.6", "3.10.1.11", "3.10.2.6"]
+    anchor_tokens:
+      - c500
+      - c550
+      - c600
+      - c600u
+      - mxc500
+      - maca
+      - metax
+      - mxcc
+      - mx-smi
+      - mctracer
+      - mcprofiler
+      - cycletrace
+      - mcsim
+      - mccl
+      - mxvs
+      - xcore1000
+      - xcore1008
+      - xcore1500
+      - xcore1600
+      - wave64
+      - peu
+      - vpg
+      - bsm
+      - wsm
+      - gvm
+      - lds_trans
+      - mctlass
+      - mctriton
+      - mcoplib
+      - mcflashinfer
+      - mcflashmla
+      - vllm_metax
+      - metax-maca
+      - 沐曦
+      - 曦云

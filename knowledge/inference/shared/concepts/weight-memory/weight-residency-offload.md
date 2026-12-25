@@ -37,6 +37,8 @@ aliases:
 - 权重驻留与卸载（Weight Residency & Offload）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

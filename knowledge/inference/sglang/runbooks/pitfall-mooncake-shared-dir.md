@@ -44,6 +44,8 @@ aliases:
 - pitfall-mooncake-shared-dir
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 多 rank/跨节点共用 SSD offload 叶子目录时服务运行但缓存内容错乱、重启命中旧数据、输出异常且无报错；独立目录正常。
 steps:

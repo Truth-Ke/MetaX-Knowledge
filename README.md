@@ -30,6 +30,9 @@ python3 .agents/skills/knowledge-query/scripts/knowledge_query.py \
 # MetaX 原生 CLI：由项目配置自动定位知识仓
 python3 .metax-knowledge/bin/knowledge_query.py discover --json
 python3 .metax-knowledge/bin/knowledge_query.py search "C500 RMSNorm" --platform c500 --json
+python3 .metax-knowledge/bin/knowledge_query.py search "C500 RMSNorm" --vendor metax --vendor-only --json
+python3 .metax-knowledge/bin/knowledge_query.py search "radix cache" --vendor shared --json
+python3 .metax-knowledge/bin/knowledge_query.py search "mcTriton wave64" --status all --json
 python3 .metax-knowledge/bin/knowledge_query.py read <card-id> --json
 ```
 
@@ -46,13 +49,15 @@ Agent 提示示例：
 - 普通 `search` 默认只返回 `status: stable` 的知识。知识库允许 stable / draft / deprecated 混合存在，实际数量与分布以 `discover --json` 为准（兼容入口返回全部 `statuses`；MetaX 入口按 `--status` 视图计数）；不要写死卡数或假设全库只有一种状态。
 - 生命周期由 `status` 决定，`workflow_stage` 与 `status` 一致，没有独立 `review` 状态：新卡默认 `draft`；作者提交 PR，维护者复核来源、scope、证据与 stable 门禁后，在 PR 中把 `status` 改为 `stable` 并合并，PR 历史即复核记录。不再逐卡生成 `submit`/`approve`/`reject`/`retire` 事件；旧 `scripts/knowledge_review.py` 写命令已退役，会非零退出并提示 PR 流程；历史 `logs/reviews/` 事件只读、不参与加载或门禁。
 - `verified` 与 `status` 相互独立且可选：如存在只记录真实复核人或过程与时间（如 `process:codex-source-review` 或实际 `human:<id>`），无真实记录就省略，不得伪造。
-- 需要尚未复核的草稿线索时显式加 `--status draft`，并在回答中标注生命周期、`workflow_stage` 与未决条件；不要把 draft 当作 stable。
+- 需要尚未复核的草稿线索时显式加 `--status draft`（或 `--status all` 返回 `stable + draft`，排除 `deprecated`，同分 `stable` 优先并对 `draft` 施加 `0.85×` 折扣），并在回答中标注生命周期、`workflow_stage`、`verification_level` 与未决条件；默认 `stable` 视图在零命中或首位低分时仅通过非破坏性 `draft_hints` 字段给出最多 3 条草稿提示，不混入 `hits`。
+- 核验分层标签：`verify.unverified` / `verify.cross_checked` / `verify.hardware_tested`（单卡互斥，`tag.verify_conflict` 门禁校验）。新卡默认带 `verify.unverified`；独立核验入口见 `scripts/knowledge_verify.py`，领域准入门禁见 `scripts/knowledge_scope_gate.py`。
+- **多厂商解耦与沐曦硬件独占范围**：每张卡在 frontmatter 显式声明 `vendor`（`metax` 或 `shared`）与 `hardware_binding`（`vendor_specific` / `hardware_agnostic`），厂商平台、独占域/技术与门禁锚点统一登记在 [`governance/registries/vendors.yaml`](governance/registries/vendors.yaml)（由 [`scripts/metax_knowledge/vendors.py`](scripts/metax_knowledge/vendors.py) 提供 `VendorKnowledgePlugin` 解耦接口）。查询支持 `--vendor`、`--hardware-binding`、`--vendor-only`，按 `--platform` 自动推导厂商并执行跨厂商硬隔离（后续接入其他芯片厂商时，沐曦专属卡永不跨厂商泄漏，跨芯片共享卡继续复用）。详见 [多厂商解耦架构](docs/multi_vendor_architecture.md)。
 - `local_only` 是来源许可/访问元数据标记，不是正确性缺陷或草稿标志：stable 与 draft 都可 `local_only`；查询 JSON/文本会标注 `local_only`。
 - 实质修改按天记录在 `logs/YYYY-MM-DD.md`（改动、影响范围与验证结果）；排版修订不要求日志，查询临时记录写入 `artifacts/`。
 
 ## 知识导航
 
-[`knowledge/index.md`](knowledge/index.md) 是中文入口，按“领域 → 技术栈 → Profile → 主题”组织（领域包括推理、内核开发、沐曦平台）。每个目录的 `index.md` 由导航生成器维护，包含中文导语、状态视图、主题分组与稳定版速查；stable / draft 分区展示，计数动态计算。新卡与新目录会被自动发现；需要正式中文标题、导语或主题归类时，在 `governance/registries/navigation.yaml` 登记后运行：
+[`knowledge/index.md`](knowledge/index.md) 是中文入口，按“领域 → 技术栈 → Profile → 主题”组织（领域包括推理、内核开发、沐曦平台、MACA 运行时，覆盖 `kernel/mctriton/{apis,guides}`、`kernel/mctlass/{apis,guides,examples}`、`kernel/shared/{concepts,operators,optimizations,guides,runbooks,examples,interoperability}` 与 `runtime/maca/{apis,guides,examples}`）。每个目录的 `index.md` 由导航生成器维护，包含中文导语、状态视图、主题分组与稳定版速查；stable / draft 分区展示，计数动态计算。新卡与新目录会被自动发现；需要正式中文标题、导语或主题归类时，在 `governance/registries/navigation.yaml` 登记后运行：
 
 ```bash
 python3 scripts/navigation.py
@@ -137,7 +142,7 @@ bash check.sh
 | `sources/` | 来源 registry、固定 snapshot、observation 与脱敏证据 |
 | `scripts/` | 查询、索引、lint、ingest、导航与安装工具 |
 | `.agents/skills/` | 规范 Skill 源（Codex/Claude 共用），`.claude/skills` 链接到同一份定义 |
-| `docs/` | 安装、兼容性、导航、许可、发布回退与交接 |
+| `docs/` | 安装、兼容性、多厂商解耦架构、导航、许可、发布回退与交接 |
 | `recipes/` | 查询、贡献、源码追踪、排障、审计、版本扫描与 Issue 分诊配方 |
 | `evals/` | 当前 stable 知识检索评测与安装测试 |
 | `logs/` | 按日记录实质变更 |

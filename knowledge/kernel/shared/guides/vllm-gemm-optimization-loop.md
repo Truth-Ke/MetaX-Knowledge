@@ -176,6 +176,8 @@ aliases:
 - profiler CSV 到插件闭环
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: four-step-dataflow
   kind: doc

@@ -18,6 +18,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - mccl-multinode-rdma-diagnostics
 - MCCL 多机环境变量矩阵

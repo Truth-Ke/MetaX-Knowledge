@@ -71,6 +71,8 @@ aliases:
 - 微批重叠（Microbatch Overlap）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

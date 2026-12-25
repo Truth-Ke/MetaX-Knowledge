@@ -51,6 +51,8 @@ aliases:
 - DNOC read latency 500
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: six-dimensions
   kind: doc

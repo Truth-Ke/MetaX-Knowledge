@@ -74,6 +74,8 @@ aliases:
 - disaggregation transport
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: transfer-model
   kind: doc

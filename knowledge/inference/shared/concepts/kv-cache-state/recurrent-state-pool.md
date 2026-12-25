@@ -53,6 +53,8 @@ aliases:
 - state checkpoint pool
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: recurrent-model
   kind: doc

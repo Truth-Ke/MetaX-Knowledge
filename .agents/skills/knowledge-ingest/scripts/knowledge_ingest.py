@@ -269,7 +269,7 @@ def create(args: argparse.Namespace) -> int:
     if issues:
         first = issues[0]
         raise ValueError(f"{first['code']}: {first['message']}")
-    scope_res = evaluate_card_scope(metadata, body, relative.as_posix())
+    scope_res = evaluate_card_scope(metadata, body, relative.as_posix(), gov=gov)
     if not scope_res["ok"]:
         first_v = scope_res["violations"][0]
         raise ValueError(f"scope_gate.{first_v['rule']}: {first_v['message']}")

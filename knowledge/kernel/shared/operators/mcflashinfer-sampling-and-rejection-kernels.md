@@ -100,6 +100,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: mcflashinfer-pivot-sampling
   operator: sampling_from_prob

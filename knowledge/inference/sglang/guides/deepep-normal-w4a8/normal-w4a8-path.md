@@ -74,6 +74,8 @@ aliases:
 - DeepEP normal INT4 W4A8
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: path-predicate
   kind: code

@@ -57,6 +57,8 @@ aliases:
 - overlap ratio
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: ccm-handoff-overlap
   kind: doc

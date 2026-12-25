@@ -115,6 +115,8 @@ aliases:
 - CLI capability scan
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: engine-commands
   kind: code

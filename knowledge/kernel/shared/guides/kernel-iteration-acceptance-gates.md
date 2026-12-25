@@ -58,6 +58,8 @@ aliases:
 - runtime_ratio 验证
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: hard-correctness-same-entry-gates
   kind: doc

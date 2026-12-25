@@ -69,6 +69,8 @@ aliases:
 - VPT row vs reduction
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: thread-capacity-byte-ladder
   kind: doc

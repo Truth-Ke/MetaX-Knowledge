@@ -105,6 +105,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 contracts: []
 variants:
 - id: la-mcoplib-delta-chunk

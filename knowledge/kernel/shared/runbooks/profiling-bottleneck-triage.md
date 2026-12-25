@@ -71,6 +71,8 @@ aliases:
 - 单点收敛优化方向
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - trace-report 分析已生成，但 bound.primary 为 mixed/unclear、多个模式并列或不知道先改哪一项
 - 同一份分析结果有多个 A–H 候选信号，需要用优先级、排除条件与证据边界收敛到单个 edit

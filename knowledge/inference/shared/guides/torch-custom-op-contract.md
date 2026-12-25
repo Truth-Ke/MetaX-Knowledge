@@ -93,6 +93,8 @@ aliases:
 - Dynamo custom op strategy
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: custom-op-contract
   kind: code

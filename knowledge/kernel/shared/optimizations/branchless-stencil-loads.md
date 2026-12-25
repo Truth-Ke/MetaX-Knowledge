@@ -58,6 +58,8 @@ aliases:
 - 中心值填充边界
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: identity-padding-max-load
   kind: doc

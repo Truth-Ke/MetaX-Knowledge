@@ -47,6 +47,8 @@ aliases:
 - sampling params normalization
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: post-init-normalization
   kind: code

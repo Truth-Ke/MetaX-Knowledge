@@ -94,6 +94,8 @@ aliases:
 - 精度 RCA
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: symptom-and-accuracy
   kind: doc

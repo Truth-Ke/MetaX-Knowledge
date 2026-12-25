@@ -88,6 +88,8 @@ aliases:
 - 精度冒烟
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: ladder-overview
   kind: doc

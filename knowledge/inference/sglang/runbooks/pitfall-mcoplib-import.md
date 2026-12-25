@@ -39,6 +39,8 @@ aliases:
 - pitfall-mcoplib-import
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 未安装 mcoplib 的环境 import sglang/相关模块直接 ModuleNotFoundError/ImportError；报错栈落在 layernorm.py 的 mcoplib 导入。
 steps:

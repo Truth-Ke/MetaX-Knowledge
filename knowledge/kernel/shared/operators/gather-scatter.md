@@ -41,6 +41,8 @@ aliases:
 - atomic
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 contracts:
 - id: scatter-add-rows-fp32
   operator: scatter-add

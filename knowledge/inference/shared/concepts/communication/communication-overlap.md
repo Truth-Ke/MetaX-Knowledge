@@ -49,6 +49,8 @@ aliases:
 - single batch overlap
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: overlap-model
   kind: doc

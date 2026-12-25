@@ -131,6 +131,8 @@ aliases:
 - per-usecase-ref
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: kernel-filter-semantics
   kind: doc

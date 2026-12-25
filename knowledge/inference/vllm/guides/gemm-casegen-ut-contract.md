@@ -92,6 +92,8 @@ aliases:
 - step2 单测契约
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: step02-csv-filter-and-build
   kind: code

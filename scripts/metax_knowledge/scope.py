@@ -6,10 +6,11 @@ import json
 import re
 
 from .loader import REPO_ROOT, KnowledgeError, load_governance, normalize_branch
+from .vendors import load_vendor_registry, vendor_for_platform
 
 SCOPE_FIELDS = ("platform", "sdk", "framework", "branch")
-QUERY_SCOPE_DIMS = ("platform", "sdk", "framework", "branch", "commit")
-ALLOWED_SCOPE_DIMS = ("platform", "sdk", "framework", "branch", "workload", "commit")
+QUERY_SCOPE_DIMS = ("platform", "sdk", "framework", "branch", "commit", "vendor")
+ALLOWED_SCOPE_DIMS = ("platform", "sdk", "framework", "branch", "workload", "commit", "vendor")
 GENERIC_SCOPE_VALUES = ("", "unknown", "any", "all", "none")
 WILDCARD_SCOPE_DIMS = frozenset({"platform", "framework", "sdk"})
 STRICT_SCOPE_KINDS = frozenset({"optimization", "hardware_fact"})
@@ -20,6 +21,7 @@ _QUERY_KEY_ALIASES = {
     "framework": ("framework", "frameworks"),
     "branch": ("branch", "branches"),
     "commit": ("commit", "commits"),
+    "vendor": ("vendor", "vendors"),
 }
 
 _KEY_ALIASES = {
@@ -39,6 +41,8 @@ _KEY_ALIASES = {
     "workload_ids": "workload",
     "commit": "commit",
     "commits": "commit",
+    "vendor": "vendor",
+    "vendors": "vendor",
 }
 _NESTED_KEYS = ("environment", "context", "scope")
 _DEFAULT_GOV: dict | None = None
@@ -186,6 +190,57 @@ def scope_applies(
     return True
 
 
+def _evaluate_vendor_isolation(
+    source: dict[str, list[str]],
+    query_norm: dict[str, list[str]],
+    *,
+    gov: dict | None = None,
+) -> dict | None:
+    """Detect conflicting vendor ownership; absence of vendor metadata is not a conflict."""
+    explicit = bool(query_norm.get("vendor"))
+    requested_vendors: list[str] = []
+    if explicit:
+        requested_vendors = list(query_norm["vendor"])
+    elif query_norm.get("platform"):
+        mapped = sorted({
+            v for v in (vendor_for_platform(p, gov) for p in query_norm["platform"]) if v
+        })
+        if len(mapped) == 1:
+            requested_vendors = mapped
+    if not requested_vendors:
+        return None
+    requested = requested_vendors[0]
+    shared_vendor = load_vendor_registry(gov)["shared_vendor"]
+    source_vendors = [
+        v for v in (source.get("vendor") or []) if v and v not in GENERIC_SCOPE_VALUES
+    ]
+    source_platforms = [
+        p for p in (source.get("platform") or []) if p and p not in GENERIC_SCOPE_VALUES
+    ]
+    platform_vendors = sorted({
+        v for v in (vendor_for_platform(p, gov) for p in source_platforms) if v
+    })
+    conflict_source = None
+    if source_vendors:
+        sv = source_vendors[0]
+        if requested == shared_vendor:
+            if sv != shared_vendor:
+                conflict_source = sv
+        elif sv != shared_vendor and sv != requested:
+            conflict_source = sv
+    if conflict_source is None:
+        for pv in platform_vendors:
+            if requested == shared_vendor or pv != requested:
+                conflict_source = pv
+                break
+    return {
+        "explicit": explicit,
+        "requested": requested,
+        "source_vendor": conflict_source,
+        "source": ",".join(source_vendors + platform_vendors) or "unknown",
+    }
+
+
 def evaluate_scope_states(
     source_scope,
     query_scope: dict,
@@ -220,7 +275,7 @@ def evaluate_scope_states(
     exact_hits = 0
     checks = 0
     for dim in allowed_dims:
-        if dim not in query_norm:
+        if dim == "vendor" or dim not in query_norm:
             continue
         checks += 1
         raw_requested = None
@@ -269,6 +324,27 @@ def evaluate_scope_states(
             "exact": state == "match" and not wildcard,
             "wildcard": wildcard,
         }
+    if "vendor" in allowed_dims:
+        vendor_eval = _evaluate_vendor_isolation(source, query_norm, gov=gov)
+        if vendor_eval is not None:
+            conflict = vendor_eval["source_vendor"] is not None
+            if vendor_eval["explicit"]:
+                checks += 1
+            state = "conflict" if conflict else "match"
+            dimensions["vendor"] = {
+                "state": state,
+                "requested": vendor_eval["requested"],
+                "source": [vendor_eval["source"]] if conflict else list(source.get("vendor") or []),
+                "exact": state == "match" and vendor_eval["explicit"],
+                "wildcard": False,
+            }
+            if conflict:
+                difference["vendor"] = {
+                    "requested": vendor_eval["requested"],
+                    "source": vendor_eval["source"],
+                }
+            elif vendor_eval["explicit"]:
+                exact_hits += 1
     if difference:
         overall = "conflict"
     elif missing:

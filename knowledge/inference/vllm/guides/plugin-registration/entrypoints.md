@@ -75,6 +75,8 @@ aliases:
 platforms:
 - unknown
 - any
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: entrypoints
   kind: code

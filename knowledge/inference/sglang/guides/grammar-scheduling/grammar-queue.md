@@ -52,6 +52,8 @@ aliases:
 - grammar queue ready sync
 platforms:
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: backend-and-queue
   kind: code

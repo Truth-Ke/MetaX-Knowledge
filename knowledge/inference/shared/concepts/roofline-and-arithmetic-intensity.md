@@ -60,6 +60,8 @@ aliases:
 - Roofline 与算术强度（Roofline and Arithmetic Intensity）
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: principle
   kind: doc

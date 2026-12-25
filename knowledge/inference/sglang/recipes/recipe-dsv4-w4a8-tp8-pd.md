@@ -151,6 +151,8 @@ aliases:
 - recipe-dsv4-w4a8-tp8-pd
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 scope:
   engine: sglang-maca
   branch: v0522

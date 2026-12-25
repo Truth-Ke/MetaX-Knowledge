@@ -47,6 +47,8 @@ aliases:
 - 阶段耗时分析
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: ap-clock-counter-steps
   kind: doc

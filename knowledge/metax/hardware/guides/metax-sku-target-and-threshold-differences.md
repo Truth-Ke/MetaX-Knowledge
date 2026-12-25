@@ -82,6 +82,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: sku-normalization-c500-c550
   kind: config

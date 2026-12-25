@@ -77,6 +77,8 @@ aliases:
 - trace-report 失败清理
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: collect-run-stages
   kind: code

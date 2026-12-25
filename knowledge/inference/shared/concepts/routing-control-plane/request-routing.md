@@ -67,6 +67,8 @@ aliases:
 - 请求路由（Request Routing）
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: principle
   kind: doc

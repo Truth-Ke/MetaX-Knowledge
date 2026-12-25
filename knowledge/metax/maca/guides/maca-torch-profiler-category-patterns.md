@@ -80,6 +80,8 @@ aliases:
 - splitkv_combine trace 类别误伤
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: gpu-event-filter-and-annotation
   kind: code

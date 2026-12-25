@@ -81,6 +81,8 @@ aliases:
 platforms:
 - unknown
 - any
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: gpu-event-and-category
   kind: code

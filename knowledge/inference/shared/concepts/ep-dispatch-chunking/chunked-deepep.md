@@ -33,6 +33,8 @@ aliases:
 - bounded deepep dispatch combine chunks
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: generic-rule
   kind: code

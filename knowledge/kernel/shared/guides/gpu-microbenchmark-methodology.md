@@ -171,6 +171,8 @@ aliases:
 - bandwidth unit conversion
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: method-latency-pointer-chase
   kind: code

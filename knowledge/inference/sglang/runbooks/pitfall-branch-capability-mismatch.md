@@ -49,6 +49,8 @@ aliases:
 - pitfall-branch-capability-mismatch
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - 按另一条分支的文档/开关配服务：参数被忽略、启动报未知参数、构建报 torch 版本不满足或行为不符；例如把 cr1 旧构建配置套到 v0522，或对 DSV4.1 开 v0522 拒绝的特性。
 steps:

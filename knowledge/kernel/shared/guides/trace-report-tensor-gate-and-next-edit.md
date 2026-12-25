@@ -36,6 +36,8 @@ aliases:
 - kernel-type gate
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: tensor-gate-and-edit
   kind: code

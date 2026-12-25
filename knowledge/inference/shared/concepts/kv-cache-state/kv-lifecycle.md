@@ -46,6 +46,8 @@ aliases:
 - preemption and recompute
 platforms:
 - unknown
+vendor: shared
+hardware_binding: hardware_agnostic
 claims:
 - id: kvlife-invariants
   kind: doc

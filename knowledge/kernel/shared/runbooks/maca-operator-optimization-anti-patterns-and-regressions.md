@@ -18,6 +18,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 symptoms:
 - '移植 32-lane shuffle/ballot/reduce 到 wave64 后出现只丢高半 lane 的错值或挂死'
 - 'kernel launch 报 Triton OutOfResources 或 C++ 动态共享内存设置失败，接近 64 KiB 边界'

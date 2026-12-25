@@ -69,6 +69,8 @@ aliases:
 - api-mctlass-cute-layer
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - There is no single CuTe tree. SDK, FlashMLA, flashattn and McFlashInfer each ship 71 files with different line numbers; every locator must carry its tree prefix.
 - 'CuTe is not exclusive to the consumer repos: public mcTlass 3d125cdd has include/mctlass only, but installed MACA 3.8.2.6 ships SDK-3.8.2.6/include/cute. Consumer copies are SDK-derived with MACA edits (60-62/71 byte-identical).'

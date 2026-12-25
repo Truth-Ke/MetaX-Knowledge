@@ -455,7 +455,7 @@ class TagsScopeExclusionAndRoutesTests(unittest.TestCase):
                 self.assertIn("tags_json", cols)
                 self.assertEqual(
                     con.execute("SELECT value FROM metadata WHERE key='index_format_version'").fetchone()[0],
-                    "3",
+                    "4",
                 )
                 tags = {row[0] for row in con.execute("SELECT tag FROM card_tags WHERE card_id='inference/sglang/guides/tag-alpha'")}
                 self.assertEqual(tags, {"task.lookup", "topic.attention"})

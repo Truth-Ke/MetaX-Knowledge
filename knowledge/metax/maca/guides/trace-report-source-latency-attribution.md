@@ -104,6 +104,8 @@ aliases:
 - lineinfo 源码行归因
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: source-latency-strict-inputs
   kind: doc

@@ -60,6 +60,8 @@ aliases:
 - Qwen decode anchors
 platforms:
 - unknown
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: maca-c500-spec-conflict
   kind: config

@@ -54,6 +54,8 @@ aliases:
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - 'Version boundary: 32/39 public 2.20.2 core utility headers are byte-identical to SDK MCTLASS 2.10.0; the 7 differing headers are bfloat16.h, device_kernel.h, functional.h, half.h, numeric_conversion.h, numeric_types.h and uint128.h. Label every locator with its tree; never attach a public line to an SDK-only symbol.'
 - 'Matrix is not the tensor abstraction: 15 fixed specializations 1x2..4x4, no 1x1 and no dynamic shape; storage is public Array<Element,kCount> in row-major order; Layout = layout::RowMajor is an unused tag with no stride member and no resize/data()/begin() API.'

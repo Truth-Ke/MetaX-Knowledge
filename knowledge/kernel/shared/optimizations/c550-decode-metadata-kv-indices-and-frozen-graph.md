@@ -18,6 +18,8 @@ local_only: true
 platforms:
 - c500
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - c550-decode-metadata-fastpath
 - c550-split-policy-while-ablation

@@ -69,6 +69,8 @@ aliases:
 - porting
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: observed-mxcc-env
   kind: doc

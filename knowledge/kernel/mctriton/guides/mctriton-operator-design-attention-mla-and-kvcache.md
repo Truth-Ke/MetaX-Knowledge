@@ -15,6 +15,8 @@ platforms:
 - c500
 - c550
 - c600u
+vendor: metax
+hardware_binding: vendor_specific
 aliases:
 - mctriton attention mla kv cache design
 - maca decode attention triton design

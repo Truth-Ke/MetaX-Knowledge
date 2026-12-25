@@ -45,6 +45,8 @@ aliases:
 - memcpy_async
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: compiler-hints-and-launch-bounds
   kind: doc

@@ -89,6 +89,8 @@ aliases:
 - trace-report metrics_all 字段
 platforms:
 - c500
+vendor: metax
+hardware_binding: vendor_specific
 claims:
 - id: disabled-interpretations
   kind: doc

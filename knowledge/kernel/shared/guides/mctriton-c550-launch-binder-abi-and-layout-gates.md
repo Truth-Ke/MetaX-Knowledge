@@ -86,6 +86,8 @@ aliases:
 - mctriton-loop-unroll-factor-spills
 platforms:
 - c550
+vendor: metax
+hardware_binding: vendor_specific
 constraints:
 - launch binder 与缓存收益只在 C550-PL（MACA 3.10 / triton 3.6.0+metax）测量；换 Triton backend 版本、warp size 或设备后必须重测 binder 成本与参数绑定 ABI。
 - 任何直接 `_c_launch` 调用必须与编译元数据中的 runtime/constexpr 参数个数逐个对齐；参数数量不匹配时禁止通过 try/except 吞错后继续计时。
