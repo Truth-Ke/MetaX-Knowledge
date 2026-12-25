@@ -1,6 +1,6 @@
 kind: repo
 canonical_uri: https://github.com/wopeizl/knowledge
-owner: wopeizl/knowledge (shared offline MetaX C500/operator/vLLM knowledge subset)
+owner: wopeizl/knowledge (shared offline multi-vendor accelerator, operator, and vLLM/PyTorch knowledge bundle)
 access: public
 license: cleared
-license_note: Shared curated offline MetaX C500/operator/vLLM subset bundle; individual third-party notices preserved in upstream .github/licenses/. Technical claims merged here are re-authored with pinned commit/file SHA-256 and preserve reference_only historical boundaries.
+license_note: Shared curated offline multi-vendor knowledge bundle (MetaX, Ascend, Iluvatar, PPU, Biren, Cambricon, Hygon DCU, NVIDIA, Kunlun, Enflame); individual third-party notices (BoltOPs, Moe, TileKernels, cannbot-docs, composable_kernel, hanlab) preserved in upstream .github/licenses/. Technical claims merged here are re-authored with pinned commit/file SHA-256 and preserve reference_only historical boundaries.

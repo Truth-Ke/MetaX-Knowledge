@@ -34,11 +34,12 @@ from .textmatch import (
 )
 from .verify import UNVERIFIED_WARNING, VERIFICATION_SCORE_MULT, card_verification_level
 from .vendors import (
+    ALL_VENDORS_SENTINEL,
     HARDWARE_BINDINGS,
-    all_allowed_vendors,
+    all_allowed_vendor_filters,
     load_vendor_registry,
     resolve_card_vendor,
-    vendor_for_platform,
+    resolve_effective_vendor,
     vendor_matches,
 )
 
@@ -130,8 +131,9 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         out["branch"] = normalize_branch(str(raw["branch"]), repo.gov)
     if raw.get("framework") is not None:
         val = str(raw["framework"]).strip().lower()
-        if val not in [f for f in values.get("frameworks", []) if f != "none"]:
-            raise KnowledgeError("arg.unknown_framework", f"unknown framework: {val}", hint="已登记框架：sglang、vllm", exit_code=2)
+        allowed_frameworks = [f for f in values.get("frameworks", []) if f != "none"]
+        if val not in allowed_frameworks:
+            raise KnowledgeError("arg.unknown_framework", f"unknown framework: {val}", hint=f"已登记框架：{'、'.join(allowed_frameworks)}", exit_code=2)
         out["framework"] = val
     if raw.get("sdk") is not None:
         val = str(raw["sdk"]).strip().lower()
@@ -145,7 +147,7 @@ def normalize_filters(raw: dict, repo, *, allow_empty: bool = False) -> dict:
         out["commit"] = val
     if raw.get("vendor") is not None:
         val = str(raw["vendor"]).strip().lower()
-        allowed_vendors = all_allowed_vendors(repo.gov)
+        allowed_vendors = all_allowed_vendor_filters(repo.gov)
         if val not in allowed_vendors:
             raise KnowledgeError(
                 "arg.unknown_vendor",
@@ -218,13 +220,24 @@ def _visible(card_row, status_filter: str) -> bool:
     return card_row["status"] == status_filter
 
 
+def _scope_filters(filters: dict) -> dict:
+    out = {}
+    for k in SCOPE_FILTER_KEYS:
+        if k not in filters:
+            continue
+        if k == "vendor" and str(filters[k]).strip().lower() == ALL_VENDORS_SENTINEL:
+            continue
+        out[k] = filters[k]
+    return out
+
+
 def _scope_match(claim_scope: dict, filters: dict, repo) -> bool:
     """Delegate claim scope matching to the canonical 3-state evaluator.
 
     Only an overall ``match`` state passes; ``conflict`` and ``unknown`` are
     both rejected (preserving strict platform/branch/framework/sdk/commit semantics).
     """
-    query_scope = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+    query_scope = _scope_filters(filters)
     if not query_scope:
         return True
     states = evaluate_scope_states(
@@ -488,12 +501,16 @@ def _row_vendor_binding(row, gov=None) -> tuple[str, str]:
     )
 
 
-def _effective_vendor_filter(filters: dict, gov) -> str | None:
-    if filters.get("vendor"):
-        return str(filters["vendor"]).strip().lower()
-    if filters.get("platform"):
-        return vendor_for_platform(str(filters["platform"]), gov)
-    return None
+def _effective_vendor_filter(filters: dict, gov, *, default_to_primary: bool = True) -> str | None:
+    return resolve_effective_vendor(
+        vendor=filters.get("vendor"),
+        platform=filters.get("platform"),
+        domain=filters.get("domain"),
+        technology=filters.get("technology"),
+        hardware_binding=_hardware_binding_filter(filters),
+        gov=gov,
+        default_to_primary=default_to_primary,
+    )
 
 
 def _hardware_binding_filter(filters: dict) -> str | None:
@@ -504,8 +521,8 @@ def _hardware_binding_filter(filters: dict) -> str | None:
     return None
 
 
-def _row_passes_vendor(row, filters: dict, gov) -> bool:
-    requested_vendor = _effective_vendor_filter(filters, gov)
+def _row_passes_vendor(row, filters: dict, gov, *, default_to_primary: bool = True) -> bool:
+    requested_vendor = _effective_vendor_filter(filters, gov, default_to_primary=default_to_primary)
     hardware_binding = _hardware_binding_filter(filters)
     vendor_only = bool(filters.get("vendor_only"))
     if not requested_vendor and not hardware_binding and not vendor_only:
@@ -522,7 +539,15 @@ def _row_passes_vendor(row, filters: dict, gov) -> bool:
     )
 
 
-def _row_passes_metadata(row, filters: dict, required_tags: set[str], status_filter: str, *, gov=None) -> bool:
+def _row_passes_metadata(
+    row,
+    filters: dict,
+    required_tags: set[str],
+    status_filter: str,
+    *,
+    gov=None,
+    default_to_primary: bool = True,
+) -> bool:
     if not _visible(row, status_filter):
         return False
     if "domain" in filters and row["domain"] != filters["domain"]:
@@ -533,7 +558,7 @@ def _row_passes_metadata(row, filters: dict, required_tags: set[str], status_fil
         return False
     if required_tags and not required_tags <= _row_tags(row):
         return False
-    if not _row_passes_vendor(row, filters, gov):
+    if not _row_passes_vendor(row, filters, gov, default_to_primary=default_to_primary):
         return False
     return True
 
@@ -618,7 +643,7 @@ def _search_core(
     local_only_ids = []
     excluded_offline: list[dict] = []
     required_tags = {str(tag).casefold() for tag in (filters.get("tags") or [])}
-    scope_filters = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+    scope_filters = _scope_filters(filters)
     exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
 
     # Filter by visibility/domain/technology/profile/tags/exclusions FIRST so
@@ -927,6 +952,7 @@ def _search_core(
                 f"(top: {draft_hints[0]['id']}); re-run with --status draft "
                 "or --status all to inspect unverified drafts"
             )
+    effective_vendor = _effective_vendor_filter(filters, repo.gov, default_to_primary=True) or ALL_VENDORS_SENTINEL
     return {
         "hits": hits,
         "draft_hints": draft_hints,
@@ -934,6 +960,7 @@ def _search_core(
         "unpruned_total": unpruned_total,
         "pruned_count": pruned_count,
         "status_view": status_filter,
+        "effective_vendor": effective_vendor,
         "usage_hit_ids": usage_hit_ids,
         "local_only_hit_ids": visible_local_only_ids,
         "unverified_hit_ids": visible_unverified_ids,
@@ -1122,7 +1149,7 @@ def cmd_matrix(
         filters = normalize_filters(raw_filters, repo, allow_empty=True)
         status_filter = filters["status"]
         required_tags = {str(tag).casefold() for tag in (filters.get("tags") or [])}
-        scope_filters = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+        scope_filters = _scope_filters(filters)
         warnings: list[str] = []
         exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
         candidates = []
@@ -1183,7 +1210,8 @@ def cmd_matrix(
                 "gaps": fm.get("gaps") or [],
                 "workflow_stage": row["workflow_stage"],
             })
-        return {"rows": rows_out, "total": len(rows_out), "status_view": status_filter}
+        effective_vendor = _effective_vendor_filter(filters, repo.gov, default_to_primary=True) or ALL_VENDORS_SENTINEL
+        return {"rows": rows_out, "total": len(rows_out), "status_view": status_filter, "effective_vendor": effective_vendor}
     finally:
         con.close()
 
@@ -1221,12 +1249,12 @@ def _discover_core(
 ):
     status_filter = filters["status"]
     required_tags = {str(tag).casefold() for tag in (filters.get("tags") or [])}
-    scope_filters = {k: filters[k] for k in SCOPE_FILTER_KEYS if k in filters}
+    scope_filters = _scope_filters(filters)
     warnings: list[str] = []
     exclusions = _load_active_exclusions(knowledge_home, apply_exclusions, warnings)
     base_rows = []
     for row in rows:
-        if not _row_passes_metadata(row, filters, required_tags, status_filter, gov=repo.gov):
+        if not _row_passes_metadata(row, filters, required_tags, status_filter, gov=repo.gov, default_to_primary=False):
             continue
         if _match_active_exclusion(row, exclusions, scope_filters, repo) is not None:
             continue
@@ -1324,6 +1352,8 @@ def _discover_core(
             unknown_platform_cards += 1
         if not explicit_branches:
             unknown_branch_cards += 1
+    vendor_registry = load_vendor_registry(repo.gov)
+    effective_vendor = _effective_vendor_filter(filters, repo.gov, default_to_primary=False) or ALL_VENDORS_SENTINEL
     return {
         "cards": len(matched),
         "domains": dict(sorted(domains.items())),
@@ -1336,6 +1366,8 @@ def _discover_core(
         "branches": dict(sorted(branches.items())),
         "vendors": dict(sorted(vendors.items())),
         "hardware_bindings": dict(sorted(hardware_bindings.items())),
+        "default_vendor": vendor_registry["default_vendor"],
+        "effective_vendor": effective_vendor,
         "unknown": {"platform_cards": unknown_platform_cards, "branch_cards": unknown_branch_cards},
         "local_only_cards": local_only_cards,
         "status_view": status_filter,

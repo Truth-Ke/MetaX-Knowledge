@@ -1,9 +1,26 @@
-platforms: [c500, c550, c600u]
-vendors: [metax, shared]
+platforms:
+  - c500
+  - c550
+  - c600u
+  - ascend-910b2
+  - ascend-910c
+  - ascend-950
+  - iluvatar-bi-v150
+  - ppu-zw810e
+  - biren-br106m
+  - cambricon-mlu590
+  - dcu-bw1000
+  - dcu-bw200
+  - nvidia-h100
+  - nvidia-h200
+  - nvidia-b200
+  - kunlun-p800
+  - enflame-s60
+vendors: [metax, ascend, iluvatar, ppu, biren, cambricon, hygon, nvidia, kunlun, enflame, shared]
 hardware_bindings: [vendor_specific, hardware_agnostic]
 statuses: [draft, stable, deprecated]
 support_statuses: [supported, partially_supported, experimental, internal_only, unsupported, unknown]
-frameworks: [sglang, vllm, none]
+frameworks: [sglang, vllm, pytorch, none]
 sdks: ["3.8.2.6", "3.10.1.11", "3.10.2.6"]
 branches:
   cr1: [release/v0.5.22-cr1]

@@ -12,6 +12,7 @@ import re
 from typing import Any, Protocol, runtime_checkable
 
 DEFAULT_SHARED_VENDOR = "shared"
+ALL_VENDORS_SENTINEL = "all"
 HARDWARE_BINDINGS = ("vendor_specific", "hardware_agnostic")
 VENDORS_SCHEMA_VERSION = "metax-knowledge.vendors.v1"
 
@@ -124,6 +125,11 @@ def registered_vendors(gov: dict | None = None) -> set[str]:
 def all_allowed_vendors(gov: dict | None = None) -> set[str]:
     registry = load_vendor_registry(gov)
     return set(registry["vendors"]) | {registry["shared_vendor"]}
+
+
+def all_allowed_vendor_filters(gov: dict | None = None) -> set[str]:
+    """Allowed values for query --vendor filter (includes 'all' cross-vendor sentinel)."""
+    return all_allowed_vendors(gov) | {ALL_VENDORS_SENTINEL}
 
 
 @runtime_checkable
@@ -308,6 +314,55 @@ def vendor_matches(
     if cv == shared and cb == "hardware_agnostic" and include_shared:
         return True
     return False
+
+
+def resolve_effective_vendor(
+    *,
+    vendor: str | None = None,
+    platform: str | list[str] | tuple[str, ...] | set[str] | None = None,
+    domain: str | None = None,
+    technology: str | None = None,
+    hardware_binding: str | None = None,
+    gov: dict | None = None,
+    default_to_primary: bool = True,
+) -> str | None:
+    """Resolve the active vendor scope for queries (defaulting to primary vendor 'metax').
+
+    Priority:
+      1. Explicit ``vendor``: ``'all'`` returns ``None`` (cross-vendor view);
+         any concrete vendor or ``'shared'`` is returned normalized.
+      2. Explicit ``platform`` (single or sequence): if all concrete platforms
+         belong to one registered vendor, returns that vendor; if mixed vendors,
+         returns ``None`` so platform filtering resolves the intersection.
+      3. Exclusive ``domain`` / ``technology`` route (e.g. ``--domain ascend``):
+         returns the route-owning vendor.
+      4. Default fallback when ``default_to_primary=True``: returns
+         ``default_vendor`` (``'metax'``) unless ``hardware_binding`` is
+         ``'hardware_agnostic'`` (which already restricts to shared cards).
+    """
+    v_norm = _norm_id(vendor)
+    if v_norm:
+        return None if v_norm == ALL_VENDORS_SENTINEL else v_norm
+    if platform is not None:
+        items = list(platform) if isinstance(platform, (list, tuple, set)) else [platform]
+        owners = sorted({
+            owner
+            for item in items
+            if (owner := vendor_for_platform(str(item), gov)) is not None
+        })
+        if len(owners) == 1:
+            return owners[0]
+        if len(owners) > 1:
+            return None
+    if domain or technology:
+        route_owner = exclusive_vendor_for_route(str(domain or ""), str(technology or ""), gov)
+        if route_owner:
+            return route_owner
+    if not default_to_primary:
+        return None
+    if _norm_id(hardware_binding) == "hardware_agnostic":
+        return None
+    return load_vendor_registry(gov)["default_vendor"]
 
 
 def dynamic_vendor_anchor_regex(gov: dict | None = None) -> re.Pattern[str]:

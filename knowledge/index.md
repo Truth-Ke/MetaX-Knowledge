@@ -20,7 +20,7 @@ okf_version: "0.2"
 ## 状态视图
 
 - **稳定版（stable）**：476 张。独立审核通过的稳定版本。
-- **草稿（draft）**：80 张。未经独立 stable 审核的草稿结论，引用时请核对来源、适用范围与未决条件。
+- **草稿（draft）**：116 张。未经独立 stable 审核的草稿结论，引用时请核对来源、适用范围与未决条件。
 - **已废弃（deprecated）**：2 张。仅保留历史导航，不作为推荐入口。
 
 ### 稳定版卡片速查
@@ -506,18 +506,31 @@ okf_version: "0.2"
 
 ### 按领域进入
 
-- [推理](inference/index.md) — 推理引擎在沐曦平台上的能力契约、模型源码接口与优化历史，以及跨框架通用推理机制（共 260 张：稳定版 250 · 草稿 10）
-- [内核开发](kernel/index.md) — 沐曦内核开发的跨技术共享知识与 mcTlass 模板库接口/使用指南（共 225 张：稳定版 169 · 草稿 56）
+- [推理](inference/index.md) — 推理引擎在沐曦平台上的能力契约、模型源码接口与优化历史，以及跨框架通用推理机制（共 273 张：稳定版 250 · 草稿 23）
+- [内核开发](kernel/index.md) — 沐曦内核开发的跨技术共享知识与 mcTlass 模板库接口/使用指南（共 240 张：稳定版 169 · 草稿 71）
 - [沐曦平台](metax/index.md) — 沐曦硬件架构、执行模型、MACA 软件栈概念、工具指南与实机观测（共 61 张：稳定版 49 · 草稿 10 · 已废弃 2）
 - [MACA 运行时](runtime/index.md) — MACA Runtime API 的调用顺序、精确符号参考、流/事件/启动语义与 C500 最小 smoke（共 12 张：稳定版 8 · 草稿 4）
+
+### 自动发现的子主题
+
+- [ascend](ascend/index.md) — 自动发现的子目录，待补充导航登记（共 4 张：草稿 4）
+- [cambricon](cambricon/index.md) — 自动发现的子目录，待补充导航登记（共 1 张：草稿 1）
+- [enflame](enflame/index.md) — 自动发现的子目录，待补充导航登记（共 1 张：草稿 1）
+- [hygon](hygon/index.md) — 自动发现的子目录，待补充导航登记（共 1 张：草稿 1）
+- [nvidia](nvidia/index.md) — 自动发现的子目录，待补充导航登记（共 1 张：草稿 1）
 <!-- END MANAGED NAVIGATION -->
 
 <!-- BEGIN GENERATED INDEX -->
 ## 子目录
 
+- [ascend](ascend/index.md)
+- [cambricon](cambricon/index.md)
+- [enflame](enflame/index.md)
+- [hygon](hygon/index.md)
 - [inference](inference/index.md)
 - [kernel](kernel/index.md)
 - [metax](metax/index.md)
+- [nvidia](nvidia/index.md)
 - [runtime](runtime/index.md)
 
 ## 直属知识卡

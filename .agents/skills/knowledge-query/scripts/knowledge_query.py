@@ -22,7 +22,16 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import compat  # noqa: E402
-from metax_knowledge.loader import KnowledgeError, normalize_branch  # noqa: E402
+from metax_knowledge.loader import KnowledgeError, load_governance as load_full_governance, normalize_branch  # noqa: E402
+from metax_knowledge.vendors import (  # noqa: E402
+    ALL_VENDORS_SENTINEL,
+    HARDWARE_BINDINGS,
+    all_allowed_vendor_filters,
+    load_vendor_registry,
+    resolve_card_vendor,
+    resolve_effective_vendor,
+    vendor_matches,
+)
 from metax_knowledge.query import (  # noqa: E402
     DRAFT_ALL_SCORE_MULT,
     DRAFT_HINT_LIMIT,
@@ -124,6 +133,8 @@ def apply_default_platform(args: argparse.Namespace) -> None:
     if (
         args.command != "search"
         or args.platform
+        or getattr(args, "vendor", None)
+        or getattr(args, "hardware_binding", None) == "hardware_agnostic"
         or args.include_unlocated
         or args.technology == "platforms"
     ):
@@ -156,6 +167,17 @@ def validate_filters(
         raise ValueError(f"unknown target technology: {args.target_technology}")
     if args.card_type and args.card_type not in profiles:
         raise ValueError(f"unknown knowledge type: {args.card_type}")
+    vendor_arg = getattr(args, "vendor", None)
+    if vendor_arg is not None:
+        allowed_vendors = all_allowed_vendor_filters({"values": values})
+        # Validate against full vendor registry when passed via args._gov
+        if getattr(args, "_gov", None) is not None:
+            allowed_vendors = all_allowed_vendor_filters(args._gov)
+        if str(vendor_arg).strip().lower() not in allowed_vendors:
+            raise ValueError(f"unknown vendor: {vendor_arg}")
+    binding_arg = getattr(args, "hardware_binding", None)
+    if binding_arg is not None and str(binding_arg).strip().lower() not in HARDWARE_BINDINGS:
+        raise ValueError(f"unknown hardware_binding: {binding_arg}")
     platforms = {str(value).lower() for value in (values.get("platforms") or [])}
     allowed_platforms = platforms | {"agnostic"}
     unknown_platforms = sorted(set(args.platform) - allowed_platforms)
@@ -180,6 +202,7 @@ def validate_filters(
     platform_identification = args.technology == "platforms"
     if (
         not args.platform
+        and not vendor_arg
         and not args.include_unlocated
         and not platform_identification
         and not all_platforms
@@ -767,6 +790,12 @@ def result_entry(
         "type": metadata.get("type"),
         "profile": card["profile"],
         "status": metadata.get("status"),
+        "vendor": resolve_card_vendor(
+            metadata, domain=card["domain"], technology=card["technology"], gov=getattr(args, "_gov", None)
+        )["vendor"],
+        "hardware_binding": resolve_card_vendor(
+            metadata, domain=card["domain"], technology=card["technology"], gov=getattr(args, "_gov", None)
+        )["hardware_binding"],
         "local_only": metadata.get("local_only") is True,
         "distribution_scope": (
             "local_only" if metadata.get("local_only") is True else "normal"
@@ -816,6 +845,12 @@ def request_payload(args: argparse.Namespace, mapped_task: str | None) -> dict[s
     }
     if getattr(args, "all_platforms", False):
         filters["all_platforms"] = True
+    if getattr(args, "vendor", None) is not None:
+        filters["vendor"] = str(args.vendor).strip().lower()
+    if getattr(args, "hardware_binding", None) is not None:
+        filters["hardware_binding"] = str(args.hardware_binding).strip().lower()
+    if getattr(args, "vendor_only", False):
+        filters["vendor_only"] = True
     if getattr(args, "scope", None) is not None:
         filters["scope"] = args.scope
     payload = {
@@ -843,6 +878,8 @@ def search_payload(
 ) -> dict[str, Any]:
     args.platform = [platform.lower() for platform in args.platform]
     values, routes, profiles = load_governance(root)
+    full_gov = load_full_governance(root)
+    args._gov = full_gov
     scope, scope_constraints = load_scope_args(args, values)
     validate_filters(
         values,
@@ -859,6 +896,23 @@ def search_payload(
         for route in routes
         if isinstance(route, dict) and route.get("technology") == args.technology
     }
+    vendor_only = bool(getattr(args, "vendor_only", False))
+    effective_binding = (
+        str(args.hardware_binding).strip().lower()
+        if getattr(args, "hardware_binding", None)
+        else ("vendor_specific" if vendor_only else None)
+    )
+    platform_hint = list(args.platform) + sorted((scope_constraints or {}).get("platforms") or [])
+    effective_vendor = resolve_effective_vendor(
+        vendor=getattr(args, "vendor", None),
+        platform=platform_hint or None,
+        domain=args.domain,
+        technology=args.technology if args.technology != "platforms" else None,
+        hardware_binding=effective_binding,
+        gov=full_gov,
+        default_to_primary=True,
+    )
+    shared_vendor = load_vendor_registry(full_gov)["shared_vendor"]
     full_scope_constraints = None
     full_include_platform = False
     if scope is not None:
@@ -875,6 +929,18 @@ def search_payload(
     scope_claim_map: dict[str, list[str]] = {}
     for card in cards:
         if not base_matches(card, args, mapped_task, selected_route_domains):
+            continue
+        card_v = resolve_card_vendor(
+            card["fm"], domain=card["domain"], technology=card["technology"], gov=full_gov
+        )
+        if not vendor_matches(
+            card_v["vendor"],
+            card_v["hardware_binding"],
+            requested_vendor=effective_vendor,
+            hardware_binding_filter=effective_binding,
+            include_shared=not vendor_only,
+            shared_vendor=shared_vendor,
+        ):
             continue
         if not platform_eligible(card, args, values):
             continue
@@ -1007,6 +1073,7 @@ def search_payload(
         "filters": request["filters"],
         "limit": args.limit,
         "count": len(results),
+        "effective_vendor": effective_vendor or ALL_VENDORS_SENTINEL,
         "index": provenance,
         "results": results,
         "hits": results,
@@ -1034,10 +1101,20 @@ def search_payload(
 
 
 def discover_payload(root: Path, cards: list[dict], meta: dict[str, Any]) -> dict[str, Any]:
+    full_gov = load_full_governance(root)
+    vendor_registry = load_vendor_registry(full_gov)
+    vendor_counts = Counter(
+        resolve_card_vendor(
+            card["fm"], domain=card["domain"], technology=card["technology"], gov=full_gov
+        )["vendor"]
+        for card in cards
+    )
     return {
         "schema_version": "knowledge-discovery.v1",
         "root": str(root),
         "cards": len(cards),
+        "default_vendor": vendor_registry["default_vendor"],
+        "vendors": dict(sorted(vendor_counts.items())),
         "domains": dict(sorted(Counter(card["domain"] for card in cards).items())),
         "technologies": dict(
             sorted(Counter(card["technology"] or "none" for card in cards).items())
@@ -1132,6 +1209,9 @@ def build_parser() -> argparse.ArgumentParser:
     search_cmd.add_argument("--task")
     search_cmd.add_argument("--tag", action="append", default=[])
     search_cmd.add_argument("--platform", action="append", default=[])
+    search_cmd.add_argument("--vendor")
+    search_cmd.add_argument("--hardware-binding")
+    search_cmd.add_argument("--vendor-only", action="store_true")
     search_cmd.add_argument("--all-platforms", action="store_true")
     search_cmd.add_argument("--include-unlocated", action="store_true")
     search_cmd.add_argument("--include-shared", action="store_true")

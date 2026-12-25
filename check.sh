@@ -87,7 +87,11 @@ with QueryBatch(Path.cwd()) as batch:
         cid = card["id"]
         assert batch.read(cid, status=status)["status"] == status
         query = (card["fm"].get("aliases") or [cid])[0]
-        hits = batch.search({"query": query, "status": status}, limit=20)["hits"]
+        vendor = (card["fm"].get("vendor") or "").strip().lower()
+        search_filters = {"query": query, "status": status}
+        if vendor and vendor not in ("metax", "shared"):
+            search_filters["vendor"] = vendor
+        hits = batch.search(search_filters, limit=20)["hits"]
         assert any(h["id"] == cid for h in hits), (cid, hits[:1])
 print(json.dumps({"ok": True, "status_counts": counts}))
 PY

@@ -3,13 +3,13 @@
 <!-- BEGIN MANAGED NAVIGATION -->
 本目录收录不依赖单一技术实现的内核知识：按编程指南、算子参考、优化方法、排障手册、迁移互操作和可运行样例组织。
 
-> 状态（含子目录）：稳定版（stable）144 张 · 草稿（draft）47 张 · 已废弃（deprecated）0 张。
+> 状态（含子目录）：稳定版（stable）144 张 · 草稿（draft）62 张 · 已废弃（deprecated）0 张。
 
 ## 主题导航
 
 ### 编程与工具指南
 
-- [编程与工具指南](guides/index.md) — mxcc 编译器、MACA C++ 与 builtin、环境/版本证据、独立单测与验收方法、mcTlass、mcTriton、TileLang、Profiler 原生工具与 trace-report 采集配置、C500 瓶颈诊断与报告解读、微基准指南（共 49 张：稳定版 43 · 草稿 6）
+- [编程与工具指南](guides/index.md) — mxcc 编译器、MACA C++ 与 builtin、环境/版本证据、独立单测与验收方法、mcTlass、mcTriton、TileLang、Profiler 原生工具与 trace-report 采集配置、C500 瓶颈诊断与报告解读、微基准指南（共 55 张：稳定版 43 · 草稿 12）
 
 ### 算子参考
 
@@ -17,7 +17,7 @@
 
 ### 优化方法
 
-- [优化方法](optimizations/index.md) — 决策模型、GEMM shape 特征、流水线、共享内存与占用率、访存向量化、融合、调度负载均衡、归约与坐标解码/行归一化模式（共 64 张：稳定版 38 · 草稿 26）
+- [优化方法](optimizations/index.md) — 决策模型、GEMM shape 特征、流水线、共享内存与占用率、访存向量化、融合、调度负载均衡、归约与坐标解码/行归一化模式（共 73 张：稳定版 38 · 草稿 35）
 
 ### 排障手册
 

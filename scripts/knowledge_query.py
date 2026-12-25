@@ -246,16 +246,29 @@ def main(argv=None):
             return emit(args, command, data, index_fingerprint=fingerprint, filters=filters)
         if command == "search":
             filters = filters_from(args)
-            if not filters.get("platform"):
-                fallback = default_platform()
-                if fallback:
-                    filters["platform"] = fallback.lower()
             batch = Q.QueryBatch(
                 root,
                 knowledge_home=getattr(args, "knowledge_home", None),
                 apply_exclusions=False if getattr(args, "include_excluded", False) else None,
             )
             try:
+                if not filters.get("platform"):
+                    fallback = default_platform()
+                    if fallback:
+                        from metax_knowledge.vendors import exclusive_vendor_for_route, vendor_for_platform
+                        fb_norm = fallback.lower()
+                        fb_vendor = vendor_for_platform(fb_norm, batch.repo.gov)
+                        req_vendor = str(filters.get("vendor") or "").strip().lower() or None
+                        route_vendor = exclusive_vendor_for_route(
+                            str(filters.get("domain") or ""),
+                            str(filters.get("technology") or ""),
+                            batch.repo.gov,
+                        )
+                        hw_binding = str(filters.get("hardware_binding") or "").strip().lower() or None
+                        vendor_compatible = (req_vendor is None or req_vendor == fb_vendor)
+                        route_compatible = (route_vendor is None or route_vendor == fb_vendor)
+                        if vendor_compatible and route_compatible and hw_binding != "hardware_agnostic":
+                            filters["platform"] = fb_norm
                 filters = Q.normalize_filters(filters, batch.repo)
                 data = batch.search(filters, limit=args.limit)
                 fingerprint = batch.fingerprint

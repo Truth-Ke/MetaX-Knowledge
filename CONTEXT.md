@@ -10,7 +10,7 @@
 | 信任记录（可选） | `verified: {by, at}` | 可选，只在确有真实复核人或过程与时间时填写；stable 可省略，不得伪造或补造人类 actor；不要求匹配历史事件 |
 | 支持状态 | `support_status` | `supported / partially_supported / experimental / internal_only / unsupported / unknown`，与发布状态独立 |
 | 验证分层 | `verify.*` / `verification` | `verify.unverified` / `verify.cross_checked` / `verify.hardware_tested` 单卡互斥；新卡默认 `verify.unverified`，独立核验入口见 `scripts/knowledge_verify.py` |
-| 厂商与硬件绑定 | `vendor` / `hardware_binding` | `metax`（或未来已登记厂商）+ `vendor_specific` 表示硬件独占，`shared` + `hardware_agnostic` 表示跨芯片共享；由 `governance/registries/vendors.yaml` 与 `vendors.py` 驱动跨厂商硬隔离 |
+| 厂商与硬件绑定 | `vendor` / `hardware_binding` | 具体厂商（当前已登记 10 厂商：`metax`/`ascend`/`iluvatar`/`ppu`/`biren`/`cambricon`/`hygon`/`nvidia`/`kunlun`/`enflame`）+ `vendor_specific` 表示硬件独占，`shared` + `hardware_agnostic` 表示跨芯片共享；查询默认芯片为 `metax`（沐曦，含 `shared`），需查其他芯片时显式指定 `--platform`/`--vendor`/`--domain`，跨厂商全局查用 `--vendor all` |
 
 - **证据与复核独立**：`sources` + `claims[].scope/evidence` 说明结论可回到哪里、适用于哪里；维护者 PR 复核（及可选 `verified`）说明是否经过复核。文档、代码与通用概念不需要硬件观测；只有 experimental/实验 claim 的 stable 需要匹配 scope 的完整观测与可核验原始哈希。
 - **目录与信任独立**：`knowledge/<domain>/<technology>/<profile>/<topic>/<slug>.md` 只表达主题归属与 Profile 类型；主题目录不表达来源批次或发布状态。

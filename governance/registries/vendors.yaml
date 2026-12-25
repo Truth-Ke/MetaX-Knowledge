@@ -47,3 +47,145 @@ vendors:
       - metax-maca
       - 沐曦
       - 曦云
+  ascend:
+    display_name: Huawei Ascend (昇腾)
+    platforms: [ascend-910b2, ascend-910c, ascend-950]
+    exclusive_domains: [ascend]
+    exclusive_technologies: [cann]
+    sdks: []
+    anchor_tokens:
+      - ascend
+      - ascend-910b2
+      - ascend-910c
+      - ascend-950
+      - ascend910_9382
+      - 910b2
+      - 910c
+      - davinci
+      - cann
+      - ascendc
+      - ascend-c
+      - catlass
+      - hccl
+      - npugraph
+      - pypto
+      - triton-ascend
+      - vllm-ascend
+      - fixpipe
+      - 昇腾
+  iluvatar:
+    display_name: Iluvatar CoreX (天数智芯)
+    platforms: [iluvatar-bi-v150]
+    exclusive_domains: [iluvatar]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - iluvatar
+      - iluvatar-bi-v150
+      - bi-v150
+      - corex
+      - ivcore
+      - 天数智芯
+  ppu:
+    display_name: T-Head PPU (平头哥)
+    platforms: [ppu-zw810e]
+    exclusive_domains: [ppu]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - ppu
+      - ppu-zw810e
+      - zw810e
+      - 平头哥
+  biren:
+    display_name: Biren (壁仞)
+    platforms: [biren-br106m]
+    exclusive_domains: [biren]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - biren
+      - biren-br106m
+      - br106m
+      - birensupa
+      - supa-cpp
+      - brcc
+      - libbesu
+      - 壁仞
+  cambricon:
+    display_name: Cambricon MLU (寒武纪)
+    platforms: [cambricon-mlu590]
+    exclusive_domains: [cambricon]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - cambricon
+      - cambricon-mlu590
+      - mlu590
+      - mlu
+      - bangc
+      - cnrt
+      - cnnl
+      - 寒武纪
+  hygon:
+    display_name: Hygon DCU (海光)
+    platforms: [dcu-bw1000, dcu-bw200]
+    exclusive_domains: [hygon]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - hygon
+      - dcu
+      - dcu-bw1000
+      - dcu-bw200
+      - bw1000
+      - bw200
+      - gfx936
+      - hipprof
+      - boltops
+      - 海光
+  nvidia:
+    display_name: NVIDIA
+    platforms: [nvidia-h100, nvidia-h200, nvidia-b200]
+    exclusive_domains: [nvidia]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - nvidia
+      - nvidia-h100
+      - nvidia-h200
+      - nvidia-b200
+      - h100
+      - h200
+      - b200
+      - hopper
+      - blackwell
+      - sm90
+      - sm100
+      - tmem
+      - nvfp4
+      - ncu
+  kunlun:
+    display_name: Kunlunxin (昆仑芯)
+    platforms: [kunlun-p800]
+    exclusive_domains: [kunlun]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - kunlun
+      - kunlunxin
+      - kunlun-p800
+      - p800
+      - 昆仑芯
+  enflame:
+    display_name: Enflame (燧原)
+    platforms: [enflame-s60]
+    exclusive_domains: [enflame]
+    exclusive_technologies: []
+    sdks: []
+    anchor_tokens:
+      - enflame
+      - enflame-s60
+      - s60
+      - dsm
+      - 燧原

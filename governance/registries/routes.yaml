@@ -6,7 +6,14 @@ routes:
   - {domain: inference, technology: shared, profiles: [concepts, guides]}
   - {domain: inference, technology: sglang, profiles: [capabilities, recipes, guides, concepts, runbooks, debugging]}
   - {domain: inference, technology: vllm, profiles: [guides, concepts]}
+  - {domain: inference, technology: pytorch, profiles: [guides]}
   - {domain: inference, technology: models, profiles: [optimizations, concepts, guides]}
   - {domain: metax, technology: maca, profiles: [concepts, guides, interoperability]}
   - {domain: metax, technology: hardware, profiles: [guides]}
   - {domain: runtime, technology: maca, profiles: [apis, guides, examples]}
+  - {domain: ascend, technology: hardware, profiles: [guides]}
+  - {domain: ascend, technology: cann, profiles: [guides, concepts]}
+  - {domain: hygon, technology: hardware, profiles: [guides]}
+  - {domain: nvidia, technology: hardware, profiles: [guides]}
+  - {domain: cambricon, technology: hardware, profiles: [guides]}
+  - {domain: enflame, technology: hardware, profiles: [guides]}

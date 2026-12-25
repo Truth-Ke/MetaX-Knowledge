@@ -8,23 +8,26 @@
 
 | 字段 | 取值 | 含义 |
 | --- | --- | --- |
-| `vendor` | 具体厂商 ID（当前 `metax`）或 `shared` | 知识归属的芯片厂商；`shared` 表示厂商无关 |
+| `vendor` | 具体厂商 ID（当前已登记 10 厂商：`metax`、`ascend`、`iluvatar`、`ppu`、`biren`、`cambricon`、`hygon`、`nvidia`、`kunlun`、`enflame`）或 `shared` | 知识归属的芯片厂商；`shared` 表示厂商无关 |
 | `hardware_binding` | `vendor_specific` / `hardware_agnostic` | 是否强绑定特定厂商硬件、平台常量或工具链 |
 
 默认一致性规则（`knowledge_lint.py` 以 `vendor.binding_mismatch` / `registry.value` 强制）：
 
 1. `vendor: shared` 只能搭配 `hardware_binding: hardware_agnostic`；具体厂商只能搭配 `vendor_specific`。
-2. 落在厂商独占域/技术路径（`metax/*`、`runtime/maca/*`、`kernel/mctlass/*`、`kernel/mctriton/*`）的卡必须是该厂商 + `vendor_specific`。
-3. 声明了具体厂商平台（如 `c500`、`c550`、`c600u`）的卡不能标 `shared` 或 `hardware_agnostic`，且 `vendor` 必须覆盖平台归属。
+2. 落在厂商独占域/技术路径（如 `metax/*`、`runtime/maca/*`、`kernel/mctlass/*`、`kernel/mctriton/*`、`ascend/*`、`hygon/*`、`nvidia/*`、`cambricon/*`、`enflame/*`）的卡必须是该厂商 + `vendor_specific`。
+3. 声明了具体厂商平台（如 `c500`/`c550`/`c600u`、`ascend-910b2`/`910c`/`950`、`nvidia-h100`/`h200`/`b200`、`dcu-bw1000`/`bw200`、`cambricon-mlu590`、`iluvatar-bi-v150`、`ppu-zw810e`、`biren-br106m`、`kunlun-p800`、`enflame-s60`）的卡不能标 `shared` 或 `hardware_agnostic`，且 `vendor` 必须覆盖平台归属。
 4. `claims[].scope.vendor` 如出现，也必须是已登记厂商或 `shared`。
 
-查询隔离规则（`vendor_matches`）：
+查询隔离规则（`resolve_effective_vendor` + `vendor_matches`）：
 
-- 未传厂商过滤：全部返回。
+- **默认芯片/厂商为 `metax`（沐曦）**：调用 `search` / `matrix` / `unified_search` / 兼容 CLI `search` 时，若未显式传 `--vendor`、`--platform` 或其他厂商的独占 `--domain`/`--technology`，`resolve_effective_vendor()` 自动采用 `vendors.yaml` 的 `default_vendor: metax`，仅返回 `metax` 卡与 `shared / hardware_agnostic` 卡，**绝不泄漏其他 9 个厂商的 `vendor_specific` 卡及 `draft_hints`**。
+- **跨厂商全局视图**：显式传 `--vendor all`（或 `vendor="all"`）可关闭厂商隔离，跨全部 10 个厂商与 `shared` 检索；未过滤的 `discover` 返回全仓目录分布，并在结果中标明 `default_vendor: "metax"` 与 `vendors` 明细。
+- **自动厂商推导**：传 `--platform <chip>`（如 `ascend-910b2`、`nvidia-b200`、`dcu-bw1000`）或独占域/技术（如 `--domain nvidia`、`--technology cann`）时自动推导对应厂商；若项目配置了默认平台（如 `c500`），显式传入其他 `--vendor`、`--vendor all`、`--hardware-binding hardware_agnostic` 或异厂商 `--domain` 时不会被默认平台静默覆盖。
 - `requested_vendor` 为具体厂商（例如 `nvidia`）：仅返回该厂商卡，以及 `vendor: shared` 且 `hardware_binding: hardware_agnostic` 的卡（`include_shared=True` 时）。
 - 其他厂商的 `vendor_specific` 卡**永不命中**，即使其 claim 声明 `scope.platforms: any`。
 - `--vendor shared`：只返回 `shared` 卡。
 - `--vendor-only`：禁止共享卡并强制 `hardware_binding=vendor_specific`。
+- `search`、`matrix`、`discover`、`unified_search` 与兼容 CLI `search` 均在返回 JSON 中携带 `effective_vendor` 字段。
 
 旧卡缺少显式字段时，`resolve_card_vendor()` 按确定性规则回退：独占路由 → `fm.platforms` → `claims[].scope.platforms` → 否则 `shared/hardware_agnostic`。
 
@@ -75,11 +78,11 @@ assert not vendor_matches("metax", "vendor_specific", requested_vendor="nvidia")
 
 ## 4. 查询与在线事件接口
 
-CLI 新增过滤参数（离线 `search`、`discover`、`matrix`、`unified` 均支持）：
+CLI 新增过滤参数（离线 `search`、`discover`、`matrix`、`unified` 与兼容 CLI `search` 均支持）：
 
 | 参数 | 说明 |
 | --- | --- |
-| `--vendor <id>` | 已登记厂商 ID 或 `shared`；未知值退出码 `2`（`arg.unknown_vendor`） |
+| `--vendor <id\|shared\|all>` | 已登记厂商 ID、`shared` 或 `all`（跨厂商全局视图）；省略时默认 `metax`（沐曦）；未知值退出码 `2`（`arg.unknown_vendor`） |
 | `--hardware-binding <value>` | `vendor_specific` / `hardware_agnostic`；未知值退出码 `2`（`arg.unknown_hardware_binding`） |
 | `--vendor-only` | 仅返回具体厂商的 `vendor_specific` 卡，排除共享卡 |
 
@@ -94,10 +97,38 @@ CLI 新增过滤参数（离线 `search`、`discover`、`matrix`、`unified` 均
 python3 scripts/knowledge_query.py search --query "C500 RMSNorm" \
   --vendor metax --vendor-only --platform c500 --json
 
-# 按平台自动推导厂商：c500 -> metax，允许 shared 但阻断其他厂商 vendor_specific 卡
+# 按平台自动推导厂商：c500 -> metax，允许 shared 但阻断其他 9 个厂商的 vendor_specific 卡
 python3 scripts/knowledge_query.py search --query "SGLang SamplingParams" \
   --platform c500 --status all --json
 
-# 查看厂商与绑定方式分布
+# 默认芯片为 metax（沐曦）：不传 --vendor/--platform 时仅返回 metax + shared，永不泄漏其他 9 厂商
+python3 scripts/knowledge_query.py search --query "vLLM 模型迁移基线" --status all --json
+
+# 跨厂商全局检索：显式传 --vendor all
+python3 scripts/knowledge_query.py search --query "LLM 算子构建与精度探针矩阵" --vendor all --status all --json
+
+# 定向查询已合入的其他厂商 draft 卡（自动隔离 MetaX 与其他厂商）
+python3 scripts/knowledge_query.py search --query "SM100 TMEM 128 lane" \
+  --platform nvidia-b200 --status all --json
+python3 scripts/knowledge_query.py search --query "gfx936 flash grouped moe" \
+  --vendor hygon --vendor-only --status draft --json
+
+# 查看 10 厂商 + shared 与绑定方式分布（含 default_vendor: metax）
 python3 scripts/knowledge_query.py discover --status all --json
 ```
+
+## 5. 当前已登记的 10 厂商与平台覆盖（594 卡）
+
+| 厂商 (`vendor`) | 平台 ID (`platforms`) | 独占路由 / 技术 | 卡数 (`stable` / `draft`) |
+| --- | --- | --- | --- |
+| `metax` | `c500`, `c550`, `c600u` | `metax/*`, `runtime/maca/*`, `kernel/{mctlass,mctriton}/*` | 312 stable + 80 draft (+2 deprecated) |
+| `shared` | `any` / 省略（跨芯片共享） | — | 164 stable |
+| `ascend` | `ascend-910b2`, `ascend-910c`, `ascend-950` | `ascend/{hardware,cann}/*` | 12 draft |
+| `hygon` | `dcu-bw1000`, `dcu-bw200` | `hygon/hardware/*` | 4 draft |
+| `cambricon` | `cambricon-mlu590` | `cambricon/hardware/*` | 4 draft |
+| `ppu` | `ppu-zw810e` | `ppu`（按需建目录） | 4 draft |
+| `iluvatar` | `iluvatar-bi-v150` | `iluvatar`（按需建目录） | 3 draft |
+| `biren` | `biren-br106m` | `biren`（按需建目录） | 3 draft |
+| `nvidia` | `nvidia-h100`, `nvidia-h200`, `nvidia-b200` | `nvidia/hardware/*` | 3 draft |
+| `kunlun` | `kunlun-p800` | `kunlun`（按需建目录） | 2 draft |
+| `enflame` | `enflame-s60` | `enflame/hardware/*` | 1 draft |

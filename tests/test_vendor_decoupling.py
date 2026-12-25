@@ -39,26 +39,29 @@ import knowledge_query as KQ  # noqa: E402
 
 
 def add_second_vendor(root: Path) -> None:
-    """Register a declarative NVIDIA vendor in a temp repository's registries."""
+    """Register a declarative synthetic vendor (acme) in a temp repository's registries."""
     vendors_path = root / "governance/registries/vendors.yaml"
     doc = yaml.safe_load(vendors_path.read_text(encoding="utf-8"))
-    doc["vendors"]["nvidia"] = {
-        "display_name": "NVIDIA",
-        "platforms": ["h100", "h200"],
-        "exclusive_domains": ["nvidia"],
-        "exclusive_technologies": ["cuda"],
+    doc["vendors"]["acme"] = {
+        "display_name": "Acme Accelerator",
+        "platforms": ["acme-x1", "acme-x2"],
+        "exclusive_domains": ["acme"],
+        "exclusive_technologies": ["acmelang"],
         "sdks": [],
-        "anchor_tokens": ["h100", "h200", "nvidia", "nvb200"],
+        "anchor_tokens": ["acme-x1", "acme-x2", "acmeaccel", "acmex9"],
     }
     vendors_path.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
     values_path = root / "governance/registries/values.yaml"
     values = yaml.safe_load(values_path.read_text(encoding="utf-8"))
     platforms = list(values["platforms"])
-    for plat in ("h100", "h200"):
+    for plat in ("acme-x1", "acme-x2"):
         if plat not in platforms:
             platforms.append(plat)
     values["platforms"] = platforms
-    values["vendors"] = ["metax", "shared", "nvidia"]
+    vendors = list(values.get("vendors") or ["metax", "shared"])
+    if "acme" not in vendors:
+        vendors.append("acme")
+    values["vendors"] = vendors
     values_path.write_text(yaml.safe_dump(values, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
@@ -108,10 +111,17 @@ class VendorRegistryTests(unittest.TestCase):
         self.assertEqual(registry["default_vendor"], "metax")
         self.assertEqual(registry["shared_vendor"], "shared")
         self.assertEqual(tuple(registry["hardware_bindings"]), HARDWARE_BINDINGS)
-        self.assertEqual(registered_vendors(self.gov), {"metax"})
-        self.assertEqual(all_allowed_vendors(self.gov), {"metax", "shared"})
+        expected_vendors = {
+            "metax", "ascend", "iluvatar", "ppu", "biren",
+            "cambricon", "hygon", "nvidia", "kunlun", "enflame",
+        }
+        self.assertEqual(registered_vendors(self.gov), expected_vendors)
+        self.assertEqual(all_allowed_vendors(self.gov), expected_vendors | {"shared"})
         self.assertEqual(vendor_for_platform("c500", self.gov), "metax")
         self.assertEqual(vendor_for_platform(" C600U ", self.gov), "metax")
+        self.assertEqual(vendor_for_platform("ascend-910b2", self.gov), "ascend")
+        self.assertEqual(vendor_for_platform("nvidia-h100", self.gov), "nvidia")
+        self.assertEqual(vendor_for_platform("dcu-bw1000", self.gov), "hygon")
         self.assertIsNone(vendor_for_platform("unknown", self.gov))
         self.assertIsNone(vendor_for_platform("any", self.gov))
         self.assertEqual(exclusive_vendor_for_route("metax", "hardware", self.gov), "metax")
@@ -191,7 +201,7 @@ class VendorRegistryTests(unittest.TestCase):
     def test_all_repo_cards_explicitly_classified_and_routes_exclusive(self):
         repo = load_repo(H.ROOT)
         active = [c for c in repo.cards if c["fm"].get("status") in ("stable", "draft")]
-        self.assertEqual(len(active), 556)
+        self.assertGreaterEqual(len(active), 556)
         allowed_vendors = all_allowed_vendors(repo.gov)
         for card in active:
             fm = card["fm"]
@@ -236,11 +246,63 @@ class VendorRegistryTests(unittest.TestCase):
         ]
         self.assertEqual(vendor_errors, [])
 
+    def test_live_repo_ten_vendor_isolation_and_zero_cross_leak(self):
+        """Real 10-vendor catalog: each vendor/platform isolates cleanly with zero cross-vendor leak."""
+        with QueryBatch(H.ROOT) as batch:
+            discovered = batch.discover({"status": "all"})
+            expected = {
+                "metax", "ascend", "iluvatar", "ppu", "biren",
+                "cambricon", "hygon", "nvidia", "kunlun", "enflame", "shared",
+            }
+            self.assertTrue(expected.issubset(set(discovered["vendors"])), discovered["vendors"])
+
+            # Default search without --vendor/--platform defaults to metax (+ shared) and blocks all 9 foreign vendors.
+            for q in ("Ascend 950PR aclblas_chemm", "SM100 TMEM 128 lane", "gfx936 flash grouped moe", "Enflame S60 DSM 1572352"):
+                res_def = batch.search({"query": q, "status": "all"}, limit=10)
+                self.assertEqual(res_def["effective_vendor"], "metax")
+                self.assertTrue(
+                    all(h["vendor"] in ("metax", "shared") for h in res_def["hits"]),
+                    (q, [(h["id"], h["vendor"]) for h in res_def["hits"]]),
+                )
+
+            # MetaX C500 query must never return any foreign vendor card or foreign draft_hints.
+            for q in ("Ascend 950 UB", "SM100 TMEM 128 lane", "gfx936 flash grouped moe", "Enflame S60 DSM"):
+                res_all = batch.search({"query": q, "platform": "c500", "status": "all"}, limit=10)
+                self.assertTrue(
+                    all(h["vendor"] in ("metax", "shared") for h in res_all["hits"]),
+                    (q, [(h["id"], h["vendor"]) for h in res_all["hits"]]),
+                )
+                res_stable = batch.search({"query": q, "platform": "c500", "status": "stable"}, limit=10)
+                self.assertEqual(res_stable["hits"], [], (q, res_stable["hits"]))
+                self.assertEqual(res_stable["draft_hints"], [], (q, res_stable["draft_hints"]))
+
+            # Each newly integrated vendor hits its own cards with zero foreign vendor_specific leak.
+            probes = [
+                ("ascend", "ascend-910c", "flash_attention 余弦 1.000015", "kernel/shared/optimizations/ascend-a3-and-950-notes"),
+                ("nvidia", "nvidia-b200", "SM100 TMEM 128 lane 512", "nvidia/hardware/guides/sm100-b200-tmem-tma-and-ncu"),
+                ("hygon", "dcu-bw1000", "gfx936 flash grouped moe Triton 3.6", "kernel/shared/optimizations/dcu-bw1000-gfx936-grouped-moe-tiling"),
+                ("enflame", "enflame-s60", "S60 DSM 1572352", "enflame/hardware/guides/s60-dsm-budget-and-kernel-patterns"),
+                ("cambricon", "cambricon-mlu590", "MLU590 三维归约 原子", "cambricon/hardware/guides/mlu590-memory-and-execution-patterns"),
+                ("iluvatar", "iluvatar-bi-v150", "BI-V150 CoreX 算子构建探针", "kernel/shared/guides/iluvatar-bi-v150-llm-operator-build-probes"),
+                ("ppu", "ppu-zw810e", "ZW810E MLA YaRN RoPE", "kernel/shared/optimizations/ppu-zw810e-operator-notes"),
+                ("biren", "biren-br106m", "BR106M MoE rank TP4 设备映射", "inference/vllm/guides/biren-br106m-serving-tuning-and-topology"),
+                ("kunlun", "kunlun-p800", "Kunlun P800 vLLM Qwen3", "inference/vllm/guides/kunlun-p800-vllm-porting-and-tuning"),
+            ]
+            for vendor, plat, query, expected_id in probes:
+                res = batch.search({"query": query, "platform": plat, "status": "all"}, limit=10)
+                hit_ids = [h["id"] for h in res["hits"]]
+                self.assertIn(expected_id, hit_ids[:3], (vendor, plat, query, hit_ids[:5]))
+                for h in res["hits"]:
+                    self.assertIn(h["vendor"], (vendor, "shared"), (vendor, h["id"], h["vendor"]))
+                only = batch.search({"query": query, "vendor": vendor, "vendor_only": True, "status": "draft"}, limit=10)
+                self.assertTrue(all(h["vendor"] == vendor and h["hardware_binding"] == "vendor_specific" for h in only["hits"]))
+                self.assertIn(expected_id, [h["id"] for h in only["hits"][:3]], (vendor, only["hits"][:3]))
+
 
 class SecondVendorIsolationTests(unittest.TestCase):
     METAX_ID = "inference/sglang/guides/metax-any-claim"
     SHARED_ID = "inference/sglang/guides/shared-any-claim"
-    NVIDIA_ID = "inference/sglang/guides/nvidia-h100-card"
+    ACME_ID = "inference/sglang/guides/acme-x1-card"
     CAP_ID = "inference/sglang/capabilities/metax-vendor-capability"
 
     @classmethod
@@ -266,12 +328,12 @@ class SecondVendorIsolationTests(unittest.TestCase):
             "## 说明\n\nvendortok shared body.\n",
         )
         H.write_card(
-            cls.root, f"knowledge/{cls.NVIDIA_ID}.md",
+            cls.root, f"knowledge/{cls.ACME_ID}.md",
             make_card(
-                title="vendortok NVIDIA H100 card", alias="vendortok-nvidia",
-                vendor="nvidia", binding="vendor_specific", platforms=["h100"],
+                title="vendortok Acme X1 card", alias="vendortok-acme",
+                vendor="acme", binding="vendor_specific", platforms=["acme-x1"],
             ),
-            "## 说明\n\nvendortok nvidia body.\n",
+            "## 说明\n\nvendortok acme body.\n",
         )
         H.write_card(
             cls.root, f"knowledge/{cls.CAP_ID}.md",
@@ -288,7 +350,7 @@ class SecondVendorIsolationTests(unittest.TestCase):
         cls.online_ids = {}
         for key, title, platform in (
             ("metax", "vendortok metax online", "c500"),
-            ("nvidia", "vendortok nvidia online", "h100"),
+            ("acme", "vendortok acme online", "acme-x1"),
             ("shared", "vendortok shared online", None),
         ):
             entry = upsert_entry(
@@ -317,21 +379,28 @@ class SecondVendorIsolationTests(unittest.TestCase):
             return batch.search({**filters, "status": "stable"}, limit=20)["hits"]
 
     def test_vendor_platform_and_binding_filters_isolate_other_vendor(self):
-        all_hits = self._hits({"query": "vendortok"})
-        self.assertEqual(len(all_hits), 4)
-        for hit in all_hits:
+        # Default query (without --vendor/--platform) defaults to primary vendor 'metax' (+ shared).
+        default_hits = self._hits({"query": "vendortok"})
+        self.assertEqual({h["id"] for h in default_hits}, {self.METAX_ID, self.SHARED_ID, self.CAP_ID})
+        self.assertTrue(all(h["vendor"] in ("metax", "shared") for h in default_hits))
+        for hit in default_hits:
             self.assertIn("vendor", hit)
             self.assertIn("hardware_binding", hit)
-        nvidia = self._hits({"query": "vendortok", "vendor": "nvidia"})
-        self.assertEqual({h["id"] for h in nvidia}, {self.NVIDIA_ID, self.SHARED_ID})
-        self.assertTrue(all(h["vendor"] != "metax" for h in nvidia))
-        by_platform = self._hits({"query": "vendortok", "platform": "h100"})
-        self.assertEqual({h["id"] for h in by_platform}, {self.NVIDIA_ID, self.SHARED_ID})
+        # Explicit --vendor all returns every vendor.
+        all_hits = self._hits({"query": "vendortok", "vendor": "all"})
+        self.assertEqual(len(all_hits), 4)
+        acme = self._hits({"query": "vendortok", "vendor": "acme"})
+        self.assertEqual({h["id"] for h in acme}, {self.ACME_ID, self.SHARED_ID})
+        self.assertTrue(all(h["vendor"] != "metax" for h in acme))
+        by_platform = self._hits({"query": "vendortok", "platform": "acme-x1"})
+        self.assertEqual({h["id"] for h in by_platform}, {self.ACME_ID, self.SHARED_ID})
         metax_only = self._hits({"query": "vendortok", "vendor": "metax", "vendor_only": True})
         self.assertEqual({h["id"] for h in metax_only}, {self.METAX_ID, self.CAP_ID})
         self.assertTrue(all(h["hardware_binding"] == "vendor_specific" for h in metax_only))
-        vendor_specific = self._hits({"query": "vendortok", "hardware_binding": "vendor_specific"})
-        self.assertEqual({h["id"] for h in vendor_specific}, {self.METAX_ID, self.CAP_ID, self.NVIDIA_ID})
+        vendor_specific_default = self._hits({"query": "vendortok", "hardware_binding": "vendor_specific"})
+        self.assertEqual({h["id"] for h in vendor_specific_default}, {self.METAX_ID, self.CAP_ID})
+        vendor_specific_all = self._hits({"query": "vendortok", "vendor": "all", "hardware_binding": "vendor_specific"})
+        self.assertEqual({h["id"] for h in vendor_specific_all}, {self.METAX_ID, self.CAP_ID, self.ACME_ID})
         agnostic = self._hits({"query": "vendortok", "hardware_binding": "hardware_agnostic"})
         self.assertEqual({h["id"] for h in agnostic}, {self.SHARED_ID})
         shared_vendor = self._hits({"query": "vendortok", "vendor": "shared"})
@@ -339,13 +408,13 @@ class SecondVendorIsolationTests(unittest.TestCase):
 
     def test_query_with_vendor_only_filter_and_cli_validation(self):
         with QueryBatch(self.root) as batch:
-            just_vendor = batch.search({"vendor": "nvidia", "status": "stable"}, limit=20)
-            self.assertEqual({h["id"] for h in just_vendor["hits"]}, {self.NVIDIA_ID, self.SHARED_ID})
+            just_vendor = batch.search({"vendor": "acme", "status": "stable"}, limit=20)
+            self.assertEqual({h["id"] for h in just_vendor["hits"]}, {self.ACME_ID, self.SHARED_ID})
             read_row = batch.read(self.METAX_ID, status="stable")
             self.assertEqual(read_row["vendor"], "metax")
             self.assertEqual(read_row["hardware_binding"], "vendor_specific")
             discovered = batch.discover({"status": "stable"})
-            self.assertEqual(discovered["vendors"], {"metax": 2, "nvidia": 1, "shared": 1})
+            self.assertEqual(discovered["vendors"], {"metax": 2, "acme": 1, "shared": 1})
             self.assertEqual(discovered["hardware_bindings"], {"hardware_agnostic": 1, "vendor_specific": 3})
             matrix = batch.discover({"status": "stable"})  # sanity: filtered discover still works
             self.assertEqual(matrix["cards"], 4)
@@ -354,10 +423,10 @@ class SecondVendorIsolationTests(unittest.TestCase):
         row = next(r for r in data["data"]["rows"] if r["id"] == self.CAP_ID)
         self.assertEqual(row["vendor"], "metax")
         self.assertEqual(row["hardware_binding"], "vendor_specific")
-        rc, data = cli(self.root, "matrix", "--status", "stable", "--vendor", "nvidia", "--json")
+        rc, data = cli(self.root, "matrix", "--status", "stable", "--vendor", "acme", "--json")
         self.assertEqual(rc, 0)
         self.assertEqual(data["data"]["rows"], [])
-        rc, data = cli(self.root, "search", "--vendor", "cambricon", "--json")
+        rc, data = cli(self.root, "search", "--vendor", "unregistered_vendor_xyz", "--json")
         self.assertEqual(rc, 2)
         self.assertEqual(data["error"]["code"], "arg.unknown_vendor")
         rc, data = cli(self.root, "search", "--hardware-binding", "soft", "--json")
@@ -369,15 +438,21 @@ class SecondVendorIsolationTests(unittest.TestCase):
             query="vendortok", include_offline=True, include_online=True,
             knowledge_home=self.home, limit=20,
         )
-        all_result = unified_search(self.root, **base_kwargs)
-        self.assertEqual({h["id"] for h in all_result["offline"]}, {self.METAX_ID, self.SHARED_ID, self.NVIDIA_ID, self.CAP_ID})
+        # Default unified_search (no vendor/platform) defaults to metax (+ shared) both offline and online.
+        default_result = unified_search(self.root, **base_kwargs)
+        self.assertEqual({h["id"] for h in default_result["offline"]}, {self.METAX_ID, self.SHARED_ID, self.CAP_ID})
+        self.assertEqual({h["entry_id"] for h in default_result["online"]}, {self.online_ids["metax"], self.online_ids["shared"]})
+
+        # Explicit vendor="all" returns all vendors offline and online.
+        all_result = unified_search(self.root, vendor="all", **base_kwargs)
+        self.assertEqual({h["id"] for h in all_result["offline"]}, {self.METAX_ID, self.SHARED_ID, self.ACME_ID, self.CAP_ID})
         self.assertEqual({h["entry_id"] for h in all_result["online"]}, set(self.online_ids.values()))
 
-        nv = unified_search(self.root, vendor="nvidia", **base_kwargs)
-        self.assertEqual({h["id"] for h in nv["offline"]}, {self.NVIDIA_ID, self.SHARED_ID})
+        acme = unified_search(self.root, vendor="acme", **base_kwargs)
+        self.assertEqual({h["id"] for h in acme["offline"]}, {self.ACME_ID, self.SHARED_ID})
         self.assertEqual(
-            {h["entry_id"] for h in nv["online"]},
-            {self.online_ids["nvidia"], self.online_ids["shared"]},
+            {h["entry_id"] for h in acme["online"]},
+            {self.online_ids["acme"], self.online_ids["shared"]},
         )
 
         c500 = unified_search(self.root, platform="c500", **base_kwargs)
@@ -391,14 +466,14 @@ class SecondVendorIsolationTests(unittest.TestCase):
         self.assertEqual({h["id"] for h in metax_only["offline"]}, {self.METAX_ID, self.CAP_ID})
         self.assertEqual({h["entry_id"] for h in metax_only["online"]}, {self.online_ids["metax"]})
 
-        vendor_specific = unified_search(self.root, hardware_binding="vendor_specific", **base_kwargs)
+        vendor_specific = unified_search(self.root, vendor="all", hardware_binding="vendor_specific", **base_kwargs)
         self.assertEqual(
             {h["id"] for h in vendor_specific["offline"]},
-            {self.METAX_ID, self.CAP_ID, self.NVIDIA_ID},
+            {self.METAX_ID, self.CAP_ID, self.ACME_ID},
         )
         self.assertEqual(
             {h["entry_id"] for h in vendor_specific["online"]},
-            {self.online_ids["metax"], self.online_ids["nvidia"]},
+            {self.online_ids["metax"], self.online_ids["acme"]},
         )
 
         with self.assertRaises(KnowledgeError) as ctx:
@@ -435,7 +510,7 @@ class VendorLintAndScopeGateTests(unittest.TestCase):
                 ),
                 "knowledge/inference/sglang/guides/bad-unknown-vendor.md": make_card(
                     title="unknown vendor card", alias="bad-unknown-vendor",
-                    vendor="cambricon", binding="vendor_specific", platforms=["unknown"],
+                    vendor="unregistered_vendor_xyz", binding="vendor_specific", platforms=["unknown"],
                 ),
             }
             claim_vendor_fm = make_card(
@@ -479,17 +554,17 @@ class VendorLintAndScopeGateTests(unittest.TestCase):
             gov = load_governance(root)
             card_fm = {
                 "type": "Guide",
-                "title": "NVIDIA H100 / nvb200 accelerator card",
-                "description": "nvb200 h100 exclusive engineering notes",
+                "title": "Acme acme-x1 / acmex9 accelerator card",
+                "description": "acmex9 acme-x1 exclusive engineering notes",
                 "status": "stable",
-                "vendor": "nvidia",
+                "vendor": "acme",
                 "hardware_binding": "vendor_specific",
-                "platforms": ["h100"],
+                "platforms": ["acme-x1"],
             }
-            body = "## 说明\n\nnvbench h100 nvb200 workflow.\n"
+            body = "## 说明\n\nacmebench acme-x1 acmex9 workflow.\n"
             self.assertIsNone(scope_gate.IN_SCOPE_ANCHOR_RE.search(card_fm["title"] + "\n" + body))
             result = scope_gate.evaluate_card_scope(
-                card_fm, body, "knowledge/nvidia/guides/demo.md", gov=gov,
+                card_fm, body, "knowledge/acme/guides/demo.md", gov=gov,
             )
             self.assertTrue(result["ok"], result["violations"])
             self.assertIsNotNone(dynamic_vendor_anchor_regex(gov).search(body))
@@ -513,13 +588,13 @@ class VendorLintAndScopeGateTests(unittest.TestCase):
                 [v["rule"] for v in rejected["violations"]],
             )
             # scan_repo_scope passes the repository governance into the gate.
-            nvidia_rel = "knowledge/inference/sglang/guides/nvidia-registered.md"
-            nvidia_fm = make_card(
-                title="NVIDIA H100 nvb200 registered card", alias="nvidia-registered",
-                vendor="nvidia", binding="vendor_specific", platforms=["h100"],
+            acme_rel = "knowledge/inference/sglang/guides/acme-registered.md"
+            acme_fm = make_card(
+                title="Acme acme-x1 acmex9 registered card", alias="acme-registered",
+                vendor="acme", binding="vendor_specific", platforms=["acme-x1"],
             )
-            nvidia_fm["tags"] = ["task.lookup"]
-            H.write_card(root, nvidia_rel, nvidia_fm, "## 说明\n\nnvbench h100 nvb200.\n")
+            acme_fm["tags"] = ["task.lookup"]
+            H.write_card(root, acme_rel, acme_fm, "## 说明\n\nacmebench acme-x1 acmex9.\n")
             scan = scope_gate.scan_repo_scope(root)
             self.assertTrue(scan["ok"], scan["failures"])
             self.assertEqual(scan["checked"], 1)

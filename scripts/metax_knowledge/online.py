@@ -15,9 +15,11 @@ from .scope import SCOPE_FIELDS, canonical_scope_value, query_scope_match, scope
 from .textmatch import QueryPlan, score_fields
 from .trace import utcnow
 from .vendors import (
+    ALL_VENDORS_SENTINEL,
     HARDWARE_BINDINGS,
-    all_allowed_vendors,
+    all_allowed_vendor_filters,
     load_vendor_registry,
+    resolve_effective_vendor,
     vendor_for_platform,
     vendor_matches,
 )
@@ -853,12 +855,19 @@ def _default_online_gov() -> dict:
 
 def _online_vendor_matches(item: dict, filters: dict, gov: dict) -> bool:
     """Apply vendor isolation to an Online entry using its platform inference."""
-    requested_vendor = filters.get("vendor")
-    if not requested_vendor and filters.get("platform"):
-        requested_vendor = vendor_for_platform(filters["platform"], gov)
     hardware_binding = filters.get("hardware_binding")
     vendor_only = bool(filters.get("vendor_only"))
-    if not requested_vendor and not hardware_binding and not vendor_only:
+    effective_binding = hardware_binding or ("vendor_specific" if vendor_only else None)
+    requested_vendor = resolve_effective_vendor(
+        vendor=filters.get("vendor"),
+        platform=filters.get("platform"),
+        domain=filters.get("domain"),
+        technology=filters.get("technology"),
+        hardware_binding=effective_binding,
+        gov=gov,
+        default_to_primary=True,
+    )
+    if not requested_vendor and not effective_binding and not vendor_only:
         return True
     shared_vendor = load_vendor_registry(gov)["shared_vendor"]
     entry_platform = item.get("platform")
@@ -869,7 +878,7 @@ def _online_vendor_matches(item: dict, filters: dict, gov: dict) -> bool:
         entry_vendor,
         entry_binding,
         requested_vendor=requested_vendor,
-        hardware_binding_filter=hardware_binding or ("vendor_specific" if vendor_only else None),
+        hardware_binding_filter=effective_binding,
         include_shared=not vendor_only,
         shared_vendor=shared_vendor,
     )
@@ -927,6 +936,8 @@ def search_online(
     vendor_filters = {
         "vendor": str(vendor).strip().lower() if vendor else None,
         "platform": platform,
+        "domain": domain,
+        "technology": technology,
         "hardware_binding": str(hardware_binding).strip().lower() if hardware_binding else None,
         "vendor_only": bool(vendor_only),
     }
@@ -1425,11 +1436,11 @@ def unified_search(
         resolved_gov = load_governance(candidate_root)
     except Exception:
         resolved_gov = _default_online_gov()
-    if vendor is not None and vendor not in all_allowed_vendors(resolved_gov):
+    if vendor is not None and vendor not in all_allowed_vendor_filters(resolved_gov):
         raise KnowledgeError(
             "arg.unknown_vendor",
             f"unknown vendor: {vendor}",
-            hint=f"已登记厂商：{', '.join(sorted(all_allowed_vendors(resolved_gov)))}",
+            hint=f"已登记厂商：{', '.join(sorted(all_allowed_vendor_filters(resolved_gov)))}",
             exit_code=2,
         )
     query_scope = {
@@ -1586,8 +1597,21 @@ def unified_search(
         for hit in offline_hits
         if hit.get("unverified") and (hit.get("id") or hit.get("card_id"))
     )
+    effective_vendor = (
+        resolve_effective_vendor(
+            vendor=vendor,
+            platform=platform,
+            domain=domain,
+            technology=technology,
+            hardware_binding=hardware_binding or ("vendor_specific" if vendor_only else None),
+            gov=resolved_gov,
+            default_to_primary=True,
+        )
+        or ALL_VENDORS_SENTINEL
+    )
     return {
         "schema_version": UNIFIED_SCHEMA,
+        "effective_vendor": effective_vendor,
         "offline": offline_hits,
         "online": online_hits,
         "counts": {"offline": len(offline_hits), "online": len(online_hits)},
